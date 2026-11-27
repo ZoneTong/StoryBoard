@@ -6,7 +6,7 @@
 
 ## 功能
 
-特色能力在前，常规能力在后；每条只写入口与用途，快捷键统一见「快捷键」一节。
+功能按使用频率排列；快捷键统一见「快捷键」一节。
 
 - **常见图形、曲线与自定义图形**：顶部工具栏和插入菜单提供 18 种图形，以及直线、直线箭头、花括号、弧线、正弦波；插入后可调大小、半轴、角度和描线。把 `.sbcanvas` 模板放进配置目录的 `shapes` 子目录，就会出现在「常见图形 → 自定义图形」，随包附 25 个儿童简笔画预设。
   ![工具栏上的常见图形按钮](docs/shape-menu.png)
@@ -25,12 +25,12 @@
 - **页眉页脚与页码**：导出弹窗可给每页加上下页边，页眉居中、页脚靠左、页码靠右（页脚为空时居中）；批量导出按页序自动编号，文字跨会话记住。
 - **内嵌图片压缩**：插图、换图、换背景与保存时，图片只留显示尺寸 2 倍的像素，单边超过 4096 封顶；平铺模式保留原分辨率。`.sbcanvas` 体积随显示面积走，而不是原图分辨率。
 - **自动备份与恢复**：画布有未保存改动时自动备份；异常退出后下次启动可选择恢复或忽略，保存、丢弃或关闭后备份自动清理。
-- **设置、语言与日志**：设置对话框统一画笔、画布、线稿化等默认值；界面支持简体中文 / English，可跟随系统；运行日志固定使用英文，不随界面语言变化，可在设置里选择详细程度，默认只记录错误与告警，每个画布独立一份文件，文件头记录画布 uid 与名称，事件行不再重复画布前缀，图元属性变化属于事件级别且只记录实际变化的属性值，日志保留最近 14 天，便于反馈问题。
+- **设置、语言与日志**：设置对话框统一画笔、画布、线稿化等默认值；界面支持简体中文 / English，可跟随系统。运行日志固定英文，可在设置选择级别，默认只记错误与告警；每个画布独立一份文件，保留最近 14 天。
   ![画板配置](docs/settings.png)
 
 ## 快捷键
 
-应用内「帮助 → 快捷键一览…」（`F1`）按菜单分组实时列出所有绑定并允许改键，冲突时提示占用者。这里只列常用项与本项目自创的组合；自创键位取自英文词义（image / insert、Lineart），与模式键同族的加 `Shift` 以避开文字加粗。
+应用内「帮助 → 快捷键一览…」（`F1`）可按菜单分组查看并改键，冲突时提示占用者。下表只列常用项与自创键位。
 
 | 类别 | 操作 | 快捷键 |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ StoryBoard.exe examples/demo-canvas.sbcanvas
 
 ### 图片线稿化
 
-`--lineart 图片.png --lineart-out 输出.sbcanvas`：按当前档位把图片转成曲线画布，默认均衡档、1 px 最细条带、线宽固定 1（折线，不做平滑），长边超过 11800 px 时等比缩小，输出画布四周留 20 px 边距，失败打印原因并返回非 0。参数语义与「设置 → 图片线稿化」一致，档位 0–3 对应保留细节 / 均衡（默认）/ 线条干净 / 大块概括：
+`--lineart 图片.png --lineart-out 输出.sbcanvas`：按当前档位转为曲线画布，默认均衡档、1 px 最细条带、线宽 1，长边超过 11800 px 等比缩小，四周留 20 px 边距；失败打印原因并返回非 0。参数与「设置 → 图片线稿化」一致，档位 0–3 对应保留细节 / 均衡（默认）/ 线条干净 / 大块概括：
 
 | 档位 | 颜色级数 | 同色合并 | 相邻合并 | 最小色块 | 简化容差 |
 | --- | --- | --- | --- | --- | --- |
@@ -71,7 +71,7 @@ StoryBoard.exe examples/demo-canvas.sbcanvas
 | 线条干净 | 6 | 64 | 56 | 20 px | 0.8 px |
 | 大块概括 | 6 | 80 | 56 | 32 px | 1.0 px |
 
-档位默认值经离线相似度实验（对原图 Sobel 边缘比对笔画重合度，四档 f1 约 0.89–0.93）粗选：颜色级数固定 6，差异集中在同色 / 相邻合并距离与简化容差。
+四档默认值由离线相似度实验粗选（Sobel 边缘笔画重合度 f1 约 0.89–0.93）；颜色级数固定 6，差异在同色 / 相邻合并距离与简化容差。
 
 ```bash
 StoryBoard.exe --lineart input.png                          # 输出 input.sbcanvas，均衡档
@@ -109,9 +109,9 @@ StoryBoard.exe --lineart input.png --lineart-min-area 40 --lineart-max-regions 8
 
 ## 构建与运行
 
-要求 Qt 6.5+、C++17、CMake 3.21+、GCC 15（Windows / Linux）或 Qt 官方 AppleClang（macOS）。项目名自动取仓库根目录名，`project()`、可执行目标、Windows 版本资源与便携包目录都从它派生；版本只在 `CMakeLists.txt` 的 `project(... VERSION ...)` 维护，当前 **0.4.4**。
+要求 Qt 6.5+、C++17、CMake 3.21+、GCC 15（Windows / Linux）或 Qt 官方 AppleClang（macOS）。项目名自动取仓库根目录名，目标名、版本资源与包目录随之派生；版本只在 `CMakeLists.txt` 的 `project(... VERSION ...)` 维护，当前 **0.4.4**。
 
-源文件按文件夹收集：目录清单在 `CMakeLists.txt` 的 `STORYBOARD_SOURCE_FOLDERS`，目录内增删文件由 `CONFIGURE_DEPENDS` 自动同步；新增子目录时在清单里加一行。
+源码按文件夹收集：清单在 `STORYBOARD_SOURCE_FOLDERS`，增删文件由 `CONFIGURE_DEPENDS` 自动同步；新增子目录加一行。
 
 Linux / macOS：
 
@@ -137,11 +137,11 @@ APP=$(basename "$PWD")
 ./build/bin/$APP
 ```
 
-`translations/*.ts` 由构建时的 `lrelease` 编译成 `.qm`，产物在构建目录并随资源编进可执行文件，源码目录只保留 `.ts`。
+构建时 `lrelease` 把 `translations/*.ts` 编成 `.qm` 并随资源打包；源码只保留 `.ts`。
 
 ## 打包
 
-打包脚本在 bash 下运行，从根目录名推导应用名；发布时加 `--no-archive` 只保留目录：
+脚本在 bash 下运行，应用名取自根目录名；加 `--no-archive` 只保留目录：
 
 ```bash
 bash scripts/package-portable.sh --help
@@ -163,7 +163,7 @@ APP=$(basename "$PWD")
 QT_QPA_PLATFORM=offscreen ./build/bin/$APP --self-test build/selftest.txt
 ```
 
-自检全部通过时 `SUMMARY` 行为 `0 failed`，通过数以实际跑出来的为准；其他平台同样以实际 `SUMMARY` 为准。自检需要平台插件目录下的 offscreen 插件，打包脚本会自动补齐。
+全部通过时 `SUMMARY` 行为 `0 failed`，通过数按实际报告。自检需 offscreen 插件，打包脚本会自动补齐。
 
 ## 开发约定
 
@@ -175,7 +175,7 @@ QT_QPA_PLATFORM=offscreen ./build/bin/$APP --self-test build/selftest.txt
 | 快捷键 | 一个动作一个主键，标准键可作副键；一览窗口与 README 都按「文件 → 视图 → 编辑 → 插入 → 帮助」分组，新动作插进所属分组 |
 | 翻译 | `translations/*.ts` 手工维护，不直接跑 `lupdate`；`scripts/check-translations.py` 只读对账源码里的 `tr` / 文本调用与 ts 条目 |
 | 文件名 | 用 `<领域><职责>` 命名，禁用 `Helpers` / `Utils` / `Common` 等兜底名；只在超行数时按职责边界拆文件 |
-| 文档 | README 每条功能三句话以内并写明入口，快捷键只在「快捷键」一节出现，不重复 |
+| 文档 | 以简洁为主，命令行与时间照实保留；每条功能三句话以内并写明入口，快捷键只在一节 |
 
 命名风格细节：
 
@@ -188,7 +188,7 @@ QT_QPA_PLATFORM=offscreen ./build/bin/$APP --self-test build/selftest.txt
 | 全局变量 | `g_` + 小驼峰 | `g_translator` |
 | 枚举值与常量 | 全大写（下划线分隔） | `START_ANGLE`、`BackgroundLayerId` 例外 |
 
-Qt 虚函数覆盖、`signals` 段的信号、与同名类型冲突的成员函数（`canvasScene`、`shapeType` 等）写在 `.clang-tidy` 白名单里，保持 Qt 惯例小写。
+Qt 虚函数覆盖、`signals` 信号与同名类型冲突的成员函数（`canvasScene`、`shapeType` 等）列入 `.clang-tidy` 白名单。
 
 ```bash
 find src -type f \( -name '*.cpp' -o -name '*.h' \) -print0 | xargs -0 clang-format -i
@@ -196,7 +196,7 @@ bash scripts/naming-check.sh src/ArcItem.cpp
 git config core.hooksPath .githooks        # 让命名检查随提交自动跑
 ```
 
-改名用 `--fix` 时务必逐个 TU 串行，多进程并行会同时写同一头文件、产生错位替换。
+用 `--fix` 改名时逐个 TU 串行，避免并行写同一头文件。
 
 ## 项目结构
 
