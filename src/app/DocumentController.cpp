@@ -374,6 +374,7 @@ bool DocumentController::LoadCanvasFile(const QString& path, bool showErrors, QS
 
     if (!importedExcalidraw) {
         m_window->m_settings.lastCanvasPath = absolutePath;
+        m_window->m_settings.RememberRecent(absolutePath);
     }
     m_window->m_tabs->UpdateTabLabel(target);
     LifecycleLog::LogCanvas(target->LogUid(), logLabel,
@@ -453,6 +454,7 @@ bool DocumentController::SaveToFile(const QString& path)
                                 QDir::toNativeSeparators(m_window->m_filePath));
     }
     m_window->m_settings.lastCanvasPath = m_window->m_filePath;
+    m_window->m_settings.RememberRecent(m_window->m_filePath);
     m_window->m_settings.Save();
     m_window->m_undo->setClean();
     if (m_window->m_scene) {
@@ -682,35 +684,45 @@ void DocumentController::UpdateCanvasesMenu()
     }
 
     QList<QAction*> items;
-    // 需求 37：设置留在文件菜单里；最近画布列表每次都重新读目录。
+    // 需求 37：设置留在文件菜单里；最近画布按打开 / 保存的先后排序，不再扫目录。
     items.append(m_window->m_settingsAct);
     items.append(nullptr); // 占位：之后换成真正的分隔线
 
-    QDir directory(AppSettings::CanvasesDir());
-    const QFileInfoList files = directory.entryInfoList({QStringLiteral("*.sbcanvas")}, QDir::Files, QDir::Time);
-    if (files.isEmpty()) {
-        QAction* emptyAction = new QAction(MainWindow::tr("(Canvas folder is empty)"), m_window->m_fileMenu);
+    // 已删除的文件先从列表里剔掉，避免菜单里留一条点不开的死链。
+    QStringList existingPaths;
+    for (const QString& path : m_window->m_settings.recentCanvases) {
+        if (QFileInfo::exists(path)) {
+            existingPaths.append(path);
+        }
+    }
+    m_window->m_settings.recentCanvases = existingPaths;
+
+    QAction* recentTitle = new QAction(MainWindow::tr("Recent canvases"), m_window->m_fileMenu);
+    recentTitle->setObjectName(QStringLiteral("RecentCanvasTitleAction"));
+    recentTitle->setEnabled(false);
+    items.append(recentTitle);
+
+    const QString currentPath = m_window->m_tabs && m_window->m_tabs->Current()
+                                    ? m_window->m_tabs->Current()->FilePath()
+                                    : m_window->m_filePath;
+    if (existingPaths.isEmpty()) {
+        QAction* emptyAction = new QAction(MainWindow::tr("(No recent canvases yet)"), m_window->m_fileMenu);
+        emptyAction->setObjectName(QStringLiteral("RecentCanvasEmptyAction"));
         emptyAction->setEnabled(false);
         items.append(emptyAction);
     } else {
-        const int maximum = qMin(15, static_cast<int>(files.size()));
-        for (int i = 0; i < maximum; ++i) {
-            const QFileInfo info = files.at(i);
+        for (const QString& path : existingPaths) {
+            const QFileInfo info(path);
             QAction* action = new QAction(IconFactory::Make(IconId::SAVE, QColor(90, 98, 112), 16),
                                           info.completeBaseName(), m_window->m_fileMenu);
+            action->setObjectName(QStringLiteral("RecentCanvasItemAction"));
             action->setCheckable(true);
-            action->setChecked(info.absoluteFilePath() == m_window->m_filePath);
+            action->setChecked(info.absoluteFilePath() == currentPath);
             action->setToolTip(QDir::toNativeSeparators(info.absoluteFilePath()));
             const QString filePath = info.absoluteFilePath();
             QObject::connect(action, &QAction::triggered, m_window,
                              [this, filePath]() { LoadCanvasFile(filePath, true); });
             items.append(action);
-        }
-        if (files.size() > maximum) {
-            QAction* moreAction =
-                new QAction(MainWindow::tr("… %1 canvases in total").arg(files.size()), m_window->m_fileMenu);
-            moreAction->setEnabled(false);
-            items.append(moreAction);
         }
     }
 

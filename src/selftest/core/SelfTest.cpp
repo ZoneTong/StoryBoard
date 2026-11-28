@@ -99,6 +99,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunBatchExportTests(ctx);
     selftest::RunLineArtConverterTests(ctx);
     selftest::RunLineArtBackgroundTests(ctx);
+    selftest::RunRecentCanvasTests(ctx);
     selftest::RunAlignmentTests(ctx);
     selftest::RunAlignmentMenuTests(ctx);
     selftest::RunGroupBoolOpsTests(ctx);

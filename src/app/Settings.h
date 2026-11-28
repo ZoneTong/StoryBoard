@@ -26,7 +26,13 @@ class AppSettings {
     bool exportFitViewSize = false;
     QString lastImageDir;
     QString lastCanvasPath;
+    // 最近打开 / 保存过的画布（绝对路径，[0] 最新）。最多 MAX_RECENT_CANVASES 条，
+    // 只在打开与保存成功时更新；文件已不存在时，重建文件菜单会顺手剔掉。
+    QStringList recentCanvases;
     QString canvasesDirectory;
+    static constexpr int MAX_RECENT_CANVASES = 10;
+    // 把 path 提到列表最前（已存在则先删掉旧位置），超过上限截尾。
+    void RememberRecent(const QString& path);
     QByteArray windowGeometry;
     // 右侧卡片的上下顺序（QDockWidget 的 objectName：视图模式卡 / 图层卡）。
     // 编辑面板的位置单独记录，右侧两张卡由用户拖拽换位后自动写回，启动时恢复。

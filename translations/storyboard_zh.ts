@@ -2823,6 +2823,14 @@ In edit mode, items on visible, unlocked layers can be edited</source>
         <source>Open canvases folder</source>
         <translation>打开画布文件夹</translation>
     </message><message>
+        <location filename="../src/app/DocumentController.cpp" line="700"/>
+        <source>Recent canvases</source>
+        <translation>最近画布</translation>
+    </message><message>
+        <location filename="../src/app/DocumentController.cpp" line="708"/>
+        <source>(No recent canvases yet)</source>
+        <translation>（暂无最近画布）</translation>
+    </message><message>
         <location filename="../src/ui/mainwindow/MainWindowAppController.cpp" line="105"/>
         <source>A lightweight canvas app for freehand strokes, image items, overview navigation, canvas files and export.</source>
         <translation>一个支持自由笔画、图片图元、全景查看、画布文件与导出的轻量故事板应用。</translation>

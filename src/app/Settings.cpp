@@ -285,6 +285,13 @@ void MergeSettings(SettingsMap& values, const AppSettings& settings)
                   settings.exportFitViewSize ? QStringLiteral("true") : QStringLiteral("false"));
     values.insert(QStringLiteral("paths/image"), settings.lastImageDir);
     values.insert(QStringLiteral("paths/canvas"), settings.lastCanvasPath);
+    // 最近画布按序号逐条写：老条目先清掉，列表缩短时不会留下残项。
+    for (int i = 0; i < AppSettings::MAX_RECENT_CANVASES; ++i) {
+        values.remove(QStringLiteral("paths/recent%1").arg(i));
+    }
+    for (int i = 0; i < settings.recentCanvases.size() && i < AppSettings::MAX_RECENT_CANVASES; ++i) {
+        values.insert(QStringLiteral("paths/recent%1").arg(i), settings.recentCanvases.at(i));
+    }
     values.insert(QStringLiteral("paths/canvasesDirectory"), settings.canvasesDirectory);
 
     values.insert(QStringLiteral("window/geometryBase64"), QString::fromLatin1(settings.windowGeometry.toBase64()));
@@ -380,6 +387,13 @@ void AppSettings::Load()
     exportFitViewSize = BoolFromMap(values, QStringLiteral("export/fitViewSize"), exportFitViewSize);
     lastImageDir = values.value(QStringLiteral("paths/image"), lastImageDir);
     lastCanvasPath = values.value(QStringLiteral("paths/canvas"), lastCanvasPath);
+    recentCanvases.clear();
+    for (int i = 0; i < MAX_RECENT_CANVASES; ++i) {
+        const QString path = values.value(QStringLiteral("paths/recent%1").arg(i)).trimmed();
+        if (!path.isEmpty()) {
+            recentCanvases.append(path);
+        }
+    }
     canvasesDirectory = values.value(QStringLiteral("paths/canvasesDirectory"), canvasesDirectory);
     windowGeometry = QByteArray::fromBase64(values.value(QStringLiteral("window/geometryBase64")).toLatin1());
     dockOrder = values.value(QStringLiteral("layout/dockOrder")).split(QLatin1Char(','), Qt::SkipEmptyParts);
@@ -446,6 +460,32 @@ bool AppSettings::SaveLineArt() const
     SettingsMap values = ReadSettingsFile(path);
     MergeLineArtSettings(values, *this);
     return WriteSettingsFile(path, values);
+}
+
+void AppSettings::RememberRecent(const QString& path)
+{
+    const QString absolute = QFileInfo(path).absoluteFilePath();
+    if (absolute.isEmpty()) {
+        return;
+    }
+    // 同一文件重复打开只留一条；比较用绝对路径，Windows 上大小写不敏感。
+    QStringList filtered;
+    filtered.reserve(recentCanvases.size());
+    for (const QString& entry : recentCanvases) {
+#ifdef Q_OS_WIN
+        const bool same = entry.compare(absolute, Qt::CaseInsensitive) == 0;
+#else
+        const bool same = entry == absolute;
+#endif
+        if (!same) {
+            filtered.append(entry);
+        }
+    }
+    filtered.prepend(absolute);
+    recentCanvases = filtered;
+    while (recentCanvases.size() > MAX_RECENT_CANVASES) {
+        recentCanvases.removeLast();
+    }
 }
 
 void AppSettings::CopyLineArtFrom(const AppSettings& other)
