@@ -1,10 +1,14 @@
 #include "io/ImportExportController.h"
 
+#include "app/CanvasSession.h"
+#include "app/CanvasTabsController.h"
 #include "app/DocumentController.h"
 #include "app/I18n.h"
 #include "app/Settings.h"
 #include "app/TestMode.h"
 #include "canvas/CanvasView.h"
+#include "io/BatchPageExport.h"
+#include "io/ExportWriter.h"
 #include "items/CanvasItem.h"
 #include "items/lines/CurveItem.h"
 #include "items/properties/ImageFill.h"
@@ -25,13 +29,8 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QImageReader>
-#include <QImageWriter>
 #include <QMessageBox>
 #include <QMimeData>
-#include <QPageLayout>
-#include <QPageSize>
-#include <QPainter>
-#include <QPdfWriter>
 #include <QPixmap>
 #include <QPushButton>
 #include <QRectF>
@@ -50,17 +49,6 @@ void ReportWarning(QWidget* parent, const QString& title, const QString& text)
         return;
     }
     QMessageBox::warning(parent, title, text);
-}
-
-// JPEG / PDF 不保留透明通道：导出前把透明区域合成到白底上，避免透出黑色。
-QImage FlattenOnWhite(const QImage& source)
-{
-    QImage result(source.size(), QImage::Format_ARGB32_Premultiplied);
-    result.fill(Qt::white);
-    QPainter painter(&result);
-    painter.drawImage(QPointF(0.0, 0.0), source);
-    painter.end();
-    return result;
 }
 
 QString ImageFilter()
@@ -96,6 +84,14 @@ void ImportExportController::ExportCanvas()
 
     ExportDialog dialog(m_window->m_scene, startDirectory, m_window, m_window->m_view,
                         m_window->m_settings.exportFitViewSize);
+    // 把全部打开的画布交给弹窗，多于一份时才开放「全部打开的画布」这一档。
+    QList<CanvasScene*> scenes;
+    QStringList pageNames;
+    for (CanvasSession* session : m_window->Tabs()->Sessions()) {
+        scenes.append(session->Scene());
+        pageNames.append(session->DisplayName());
+    }
+    dialog.SetPageSources(scenes, pageNames);
     const int dialogResult = dialog.exec();
 
     const ExportDialog::Options options = dialog.options();
@@ -110,6 +106,13 @@ void ImportExportController::ExportCanvas()
 
     m_window->m_settings.lastExportDir = QFileInfo(options.filePath).absolutePath();
     m_window->m_settings.Save();
+
+    // 全部画布：按标签顺序整本落盘（PDF 一个文档多页 / 图片一页一个文件）。
+    if (options.allCanvases) {
+        BatchPageExport exporter(m_window, options);
+        exporter.Run();
+        return;
+    }
 
     if (options.separateLayers) {
         const QStringList paths = options.filePaths;
@@ -174,44 +177,14 @@ bool ImportExportController::ExportToFile(const QString& path, const QRectF& are
     }
 
     // PNG 保留透明背景；JPEG / PDF 不支持透明，先合成白底。
-    const QImage image = format == QStringLiteral("PNG") ? rawImage : FlattenOnWhite(rawImage);
-
-    bool success = false;
     QString errorMessage;
+    bool success = false;
     if (format == QStringLiteral("PDF")) {
-        {
-            QPdfWriter writer(path);
-            writer.setResolution(96);
-            writer.setTitle(MainWindow::tr("StoryBoard Canvas"));
-            writer.setCreator(QStringLiteral("StoryBoard"));
-            writer.setPageMargins(QMarginsF(0.0, 0.0, 0.0, 0.0), QPageLayout::Point);
-            const qreal widthPoints = image.width() * 72.0 / 96.0;
-            const qreal heightPoints = image.height() * 72.0 / 96.0;
-            writer.setPageSize(QPageSize(QSizeF(widthPoints, heightPoints), QPageSize::Point,
-                                         QStringLiteral("StoryBoard"), QPageSize::ExactMatch));
-            QPainter painter(&writer);
-            if (painter.isActive()) {
-                painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-                painter.drawImage(QRectF(0.0, 0.0, writer.width(), writer.height()), image);
-                painter.end();
-                success = true;
-            } else {
-                errorMessage = MainWindow::tr("Could not create the PDF output.");
-            }
-        }
-        if (success && QFileInfo(path).size() <= 0) {
-            success = false;
-            errorMessage = MainWindow::tr("Failed to write the PDF file.");
-        }
+        success = ExportWriter::WritePdf(path, QList<QImage>{ExportWriter::OnWhite(rawImage)},
+                                         MainWindow::tr("StoryBoard Canvas"), &errorMessage);
     } else {
-        QImageWriter writer(path, format == QStringLiteral("JPEG") ? "JPEG" : "PNG");
-        if (format == QStringLiteral("JPEG")) {
-            writer.setQuality(92);
-        }
-        success = writer.write(image);
-        if (!success) {
-            errorMessage = writer.errorString();
-        }
+        const QImage image = format == QStringLiteral("PNG") ? rawImage : ExportWriter::OnWhite(rawImage);
+        success = ExportWriter::WriteImage(path, image, format, &errorMessage);
     }
 
     if (!success) {

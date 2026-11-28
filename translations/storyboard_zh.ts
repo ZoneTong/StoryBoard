@@ -470,6 +470,42 @@
 %1</source>
         <translation>文件已存在，是否覆盖？
 %1</translation>
+    </message><message>
+        <source>Export pages</source>
+        <translation>导出页</translation>
+    </message><message>
+        <source>Current canvas</source>
+        <translation>当前画布</translation>
+    </message><message>
+        <source>All open canvases</source>
+        <translation>全部打开的画布</translation>
+    </message><message>
+        <source>All open canvases (%1)</source>
+        <translation>全部打开的画布（%1）</translation>
+    </message><message>
+        <source>All pages are merged into one PDF document</source>
+        <translation>全部页面合并为一个 PDF 文档</translation>
+    </message><message>
+        <source>Output file (base name for each page)</source>
+        <translation>输出文件（作为每页的基础名）</translation>
+    </message><message>
+        <source>Each page gets its own file, numbered from _01</source>
+        <translation>每页各生成一个文件，从 _01 开始编号</translation>
+    </message><message>
+        <source>%1 pages · up to %2 × %3 px</source>
+        <translation>%1 页 · 最大 %2 × %3 px</translation>
+    </message></context>
+
+<context>
+    <name>ExportWriter</name><message>
+        <source>Nothing to export.</source>
+        <translation>没有可导出的内容。</translation>
+    </message><message>
+        <source>Could not create the PDF output.</source>
+        <translation>无法创建 PDF 输出。</translation>
+    </message><message>
+        <source>Failed to write the PDF file.</source>
+        <translation>写入 PDF 文件失败。</translation>
     </message></context>
 
 <context>
@@ -3403,6 +3439,42 @@ In edit mode, items on visible, unlocked layers can be edited</source>
     </message><message>
         <source>Clipboard content comes from a newer StoryBoard version; pasted the known fields</source>
         <translation>剪贴板内容来自更新的 StoryBoard 版本，已粘贴可识别的字段</translation>
+    </message><message>
+        <source>Page %1</source>
+        <translation>第 %1 页</translation>
+    </message><message>
+        <source>Page %1 (%2)</source>
+        <translation>第 %1 页（%2）</translation>
+    </message><message>
+        <source>There is no open canvas to export.</source>
+        <translation>没有可导出的打开画布。</translation>
+    </message><message>
+        <source>Exporting page %1 of %2…</source>
+        <translation>正在导出第 %1 / %2 页…</translation>
+    </message><message>
+        <source>%1 could not be rendered.</source>
+        <translation>%1 渲染失败。</translation>
+    </message><message>
+        <source>Could not export the canvases:
+%1
+
+%2</source>
+        <translation>无法导出这些画布：
+%1
+
+%2</translation>
+    </message><message>
+        <source>Exported %1 page(s): %2</source>
+        <translation>已导出 %1 页：%2</translation>
+    </message><message>
+        <source>%1 has no output path.</source>
+        <translation>%1 没有输出路径。</translation>
+    </message><message>
+        <source>Exported %1 page file(s)</source>
+        <translation>已导出 %1 个页面文件</translation>
+    </message><message>
+        <source>All %1 pages were exported successfully.</source>
+        <translation>全部 %1 页已成功导出。</translation>
     </message></context>
 <context>
     <name>QCoreApplication</name><message>

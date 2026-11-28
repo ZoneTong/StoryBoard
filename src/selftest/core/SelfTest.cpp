@@ -96,6 +96,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunFillStylePatternTests(ctx);
     selftest::RunCanvasOcclusionBoundaryTests(ctx);
     selftest::RunLayerExportPanelTests(ctx);
+    selftest::RunBatchExportTests(ctx);
     selftest::RunLineArtConverterTests(ctx);
     selftest::RunAlignmentTests(ctx);
     selftest::RunAlignmentMenuTests(ctx);

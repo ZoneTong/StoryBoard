@@ -55,6 +55,15 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     form->setContentsMargins(16, 18, 16, 16);
     form->setSpacing(10);
     form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    m_form = form;
+
+    // 导出页档位：只有传进多份画布时才露面，单标签窗口保持原来的「当前画布」口径。
+    m_pageScopeCombo = new QComboBox(group);
+    m_pageScopeCombo->setObjectName(QStringLiteral("ExportPageScopeCombo"));
+    m_pageScopeCombo->addItem(tr("Current canvas"), false);
+    m_pageScopeCombo->addItem(tr("All open canvases"), true);
+    form->addRow(tr("Export pages"), m_pageScopeCombo);
+    form->setRowVisible(m_pageScopeCombo, false);
 
     m_scopeCombo = new QComboBox(group);
     m_scopeCombo->setObjectName(QStringLiteral("ExportScopeCombo"));
@@ -72,6 +81,7 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     form->addRow(tr("Output scale"), m_scaleSpin);
 
     m_formatCombo = new QComboBox(group);
+    m_formatCombo->setObjectName(QStringLiteral("ExportFormatCombo"));
     m_formatCombo->addItem(tr("PNG image"), QStringLiteral("PNG"));
     m_formatCombo->addItem(tr("JPEG image"), QStringLiteral("JPEG"));
     m_formatCombo->addItem(tr("PDF document"), QStringLiteral("PDF"));
@@ -91,6 +101,7 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     fileRow->addWidget(m_pathEdit, 1);
     fileRow->addWidget(browseButton);
     form->addRow(tr("Output file"), fileRow);
+    m_pathLabel = qobject_cast<QLabel*>(form->labelForField(fileRow));
 
     // 输出尺寸与它的“自适应尺寸”勾选项同一行：勾上后范围与比例改由当前视图决定，
     // 输出像素正好等于全景视图在屏幕上的像素尺寸。
@@ -133,16 +144,17 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     m_pathEdit->setCursorPosition(0);
     m_pathEdit->setToolTip(m_pathEdit->text());
 
+    connect(m_pageScopeCombo, &QComboBox::currentIndexChanged, this, [this]() { ApplyPageScopeState(); });
     connect(m_scopeCombo, &QComboBox::currentIndexChanged, this, [this]() { UpdateEstimatedSize(); });
     connect(m_layerModeCombo, &QComboBox::currentIndexChanged, this, [this]() {
-        m_pathEdit->setToolTip(SeparateLayersSelected() ? tr("Base path: each visible layer gets its own file")
-                                                        : m_pathEdit->text());
+        UpdatePathRowLabel();
         UpdateEstimatedSize();
     });
     connect(m_scaleSpin, &QDoubleSpinBox::valueChanged, this, [this]() { UpdateEstimatedSize(); });
     connect(m_fitViewCheck, &QCheckBox::toggled, this, [this](bool) { ApplyFitViewState(); });
     connect(m_formatCombo, &QComboBox::currentIndexChanged, this, [this]() {
         UpdatePathExtension();
+        UpdatePathRowLabel();
         UpdateEstimatedSize();
     });
     connect(browseButton, &QPushButton::clicked, this, &ExportDialog::BrowseForFile);
@@ -150,6 +162,116 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     ApplyFitViewState();
+}
+
+void ExportDialog::SetPageSources(const QList<CanvasScene*>& scenes, const QStringList& names)
+{
+    m_batchScenes = scenes;
+    m_batchNames = names;
+    if (m_batchScenes.size() > 1) {
+        m_pageScopeCombo->setItemText(1, tr("All open canvases (%1)").arg(m_batchScenes.size()));
+        m_form->setRowVisible(m_pageScopeCombo, true);
+    } else {
+        m_form->setRowVisible(m_pageScopeCombo, false);
+        m_pageScopeCombo->setCurrentIndex(0);
+    }
+    ApplyPageScopeState();
+}
+
+bool ExportDialog::BatchExportSelected() const
+{
+    return m_pageScopeCombo && m_pageScopeCombo->currentData().toBool() && m_batchScenes.size() > 1;
+}
+
+int ExportDialog::BatchPageCount() const
+{
+    return BatchExportSelected() ? static_cast<int>(m_batchScenes.size()) : 0;
+}
+
+void ExportDialog::ApplyPageScopeState()
+{
+    const bool batch = BatchExportSelected();
+    // 批量导出按画布分页，逐图层拆分的口径对不上，切过去时先回到合并模式并禁用。
+    if (batch) {
+        m_layerModeCombo->setCurrentIndex(0);
+    }
+    m_layerModeCombo->setEnabled(!batch);
+    UpdatePathRowLabel();
+    UpdateEstimatedSize();
+}
+
+void ExportDialog::UpdatePathRowLabel()
+{
+    if (!m_pathLabel) {
+        return;
+    }
+    if (BatchExportSelected()) {
+        if (SelectedFormat() == QStringLiteral("PDF")) {
+            m_pathLabel->setText(tr("Output file"));
+            m_pathEdit->setToolTip(tr("All pages are merged into one PDF document"));
+        } else {
+            m_pathLabel->setText(tr("Output file (base name for each page)"));
+            m_pathEdit->setToolTip(tr("Each page gets its own file, numbered from _01"));
+        }
+        return;
+    }
+    m_pathLabel->setText(tr("Output file"));
+    m_pathEdit->setToolTip(SeparateLayersSelected() ? tr("Base path: each visible layer gets its own file")
+                                                    : m_pathEdit->text());
+}
+
+QRectF ExportDialog::PageArea(const CanvasScene* scene) const
+{
+    if (!scene) {
+        return QRectF();
+    }
+    if (FitViewSelected()) {
+        // 自适应尺寸取本页可见图元并集的最小包围框，外留 2px 余量，空画布回退到画布矩形。
+        const QRectF content = scene->ContentRect();
+        if (content.isEmpty()) {
+            return scene->CanvasRect();
+        }
+        const qreal pad = scene_constants::EXPORT_FIT_PADDING;
+        return content.adjusted(-pad, -pad, pad, pad);
+    }
+    if (m_scopeCombo->currentIndex() == 1) {
+        QRectF content = scene->ContentRect();
+        if (content.isEmpty()) {
+            content = scene->CanvasRect();
+        }
+        return content.adjusted(-24.0, -24.0, 24.0, 24.0);
+    }
+    return scene->CanvasRect();
+}
+
+QStringList ExportDialog::BatchOutputPaths() const
+{
+    const QString basePath = m_pathEdit->text().trimmed();
+    const int count = BatchPageCount();
+    if (basePath.isEmpty() || count <= 0) {
+        return QStringList();
+    }
+    // PDF 是单文档多页，图片则一页一个文件，文件名在基础名后加两位以上序号。
+    if (SelectedFormat() == QStringLiteral("PDF")) {
+        return QStringList{basePath};
+    }
+
+    const QFileInfo baseInfo(basePath);
+    const QString baseName =
+        baseInfo.completeBaseName().isEmpty() ? QStringLiteral("StoryBoard") : baseInfo.completeBaseName();
+    const QString suffix = FormatSuffix(SelectedFormat());
+    const QDir directory(baseInfo.absolutePath());
+    const int width = qMax(2, static_cast<int>(QString::number(count).size()));
+
+    QStringList paths;
+    for (int i = 0; i < count; ++i) {
+        const QString number = QString::number(i + 1).rightJustified(width, QLatin1Char('0'));
+        // 序号在前保证按文件名排序就是页面顺序，画布名在后便于接收方认出每页。
+        const QString name = m_batchNames.value(i).trimmed();
+        const QString pageName = name.isEmpty() ? QString() : QStringLiteral("_") + SafeFileComponent(name, QString());
+        paths.append(directory.filePath(QStringLiteral("%1_%2%3.%4").arg(baseName, number, pageName, suffix)));
+    }
+    return paths;
 }
 
 void ExportDialog::ApplyFitViewState()
@@ -231,16 +353,19 @@ QString ExportDialog::FormatSuffix(const QString& format)
 
 QString ExportDialog::LayerFileComponent(const QString& name, int layerId)
 {
+    return SafeFileComponent(name, QStringLiteral("Layer%1").arg(layerId));
+}
+
+QString ExportDialog::SafeFileComponent(const QString& name, const QString& fallback)
+{
     QString clean = name.trimmed();
     clean.replace(QRegularExpression(QStringLiteral("[<>:\"/\\\\|?*\\x00-\\x1F]")), QStringLiteral("_"));
     clean = clean.simplified();
     while (!clean.isEmpty() && (clean.endsWith(QLatin1Char('.')) || clean.endsWith(QLatin1Char(' ')))) {
         clean.chop(1);
     }
-    if (clean.isEmpty()) {
-        clean = QStringLiteral("Layer%1").arg(layerId);
-    }
-    return clean.left(40);
+    clean = clean.left(40);
+    return clean.isEmpty() ? fallback : clean;
 }
 
 QStringList ExportDialog::OutputFilePaths() const
@@ -277,6 +402,18 @@ QStringList ExportDialog::OutputFilePaths() const
     return paths;
 }
 
+QStringList ExportDialog::TargetPaths() const
+{
+    if (BatchExportSelected()) {
+        return BatchOutputPaths();
+    }
+    if (SeparateLayersSelected()) {
+        return OutputFilePaths();
+    }
+    const QString basePath = m_pathEdit->text().trimmed();
+    return basePath.isEmpty() ? QStringList() : QStringList{basePath};
+}
+
 ExportDialog::Options ExportDialog::options() const
 {
     Options result;
@@ -294,11 +431,49 @@ ExportDialog::Options ExportDialog::options() const
             }
         }
     }
+
+    // 批量导出：每页的路径、范围与比例在这里定死，调用方只按顺序渲染落盘。
+    result.allCanvases = BatchExportSelected();
+    if (result.allCanvases) {
+        const QStringList pagePaths = BatchOutputPaths();
+        const bool singleDocument = result.format == QStringLiteral("PDF");
+        for (int i = 0; i < BatchPageCount(); ++i) {
+            Page page;
+            page.scene = m_batchScenes.at(i);
+            page.name = m_batchNames.value(i);
+            page.area = PageArea(page.scene);
+            page.scale = result.scale;
+            page.path = singleDocument ? result.filePath : pagePaths.value(i);
+            result.pages.append(page);
+        }
+    }
     return result;
 }
 
 void ExportDialog::UpdateEstimatedSize()
 {
+    if (BatchExportSelected()) {
+        // 各页尺寸可能不同：给出页数，像素数取最大那页，便于判断会不会超限。
+        constexpr int MAX_SIDE = 12000;
+        int maxWidth = 1;
+        int maxHeight = 1;
+        for (const CanvasScene* scene : m_batchScenes) {
+            const QRectF pageArea = PageArea(scene);
+            const qreal pageScale = ExportScale();
+            int width = qMax(1, qCeil(pageArea.width() * pageScale));
+            int height = qMax(1, qCeil(pageArea.height() * pageScale));
+            if (width > MAX_SIDE || height > MAX_SIDE) {
+                const qreal factor = qMin(static_cast<qreal>(MAX_SIDE) / width, static_cast<qreal>(MAX_SIDE) / height);
+                width = qMax(1, qCeil(width * factor));
+                height = qMax(1, qCeil(height * factor));
+            }
+            maxWidth = qMax(maxWidth, width);
+            maxHeight = qMax(maxHeight, height);
+        }
+        m_sizeLabel->setText(tr("%1 pages · up to %2 × %3 px").arg(BatchPageCount()).arg(maxWidth).arg(maxHeight));
+        return;
+    }
+
     if (FitViewSelected() && SeparateLayersSelected()) {
         // 逐层 + 自适应：每张图尺寸不同，这里不给单一像素数，只说明口径。
         QString perLayer = tr("Fit to each layer size");
@@ -418,37 +593,41 @@ void ExportDialog::ValidateAndAccept()
         return;
     }
 
-    if (SeparateLayersSelected()) {
-        const QStringList paths = OutputFilePaths();
-        if (paths.isEmpty()) {
-            QMessageBox::warning(this, tr("Export image"), tr("No visible layers to export."));
-            return;
-        }
+    if (SeparateLayersSelected() && OutputFilePaths().isEmpty()) {
+        QMessageBox::warning(this, tr("Export image"), tr("No visible layers to export."));
+        return;
+    }
 
-        QStringList existing;
-        for (const QString& outputPath : paths) {
-            if (QFileInfo::exists(outputPath)) {
-                existing.append(QDir::toNativeSeparators(outputPath));
-            }
+    const QStringList targets = TargetPaths();
+    if (targets.isEmpty()) {
+        QMessageBox::warning(this, tr("Export image"), tr("Choose an export path first."));
+        return;
+    }
+
+    QStringList existing;
+    for (const QString& outputPath : targets) {
+        if (QFileInfo::exists(outputPath)) {
+            existing.append(QDir::toNativeSeparators(outputPath));
         }
+    }
+    if (targets.size() == 1) {
         if (!existing.isEmpty()) {
-            QStringList preview = existing.mid(0, 5);
-            if (existing.size() > preview.size()) {
-                preview.append(QStringLiteral("…"));
-            }
             const QMessageBox::StandardButton answer = QMessageBox::question(
-                this, tr("Overwrite files"),
-                tr("Some output files already exist. Overwrite them?\n%1").arg(preview.join(QStringLiteral("\n"))),
+                this, tr("Overwrite file"), tr("The file already exists. Overwrite it?\n%1").arg(existing.constFirst()),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
             if (answer != QMessageBox::Yes) {
                 return;
             }
         }
-    } else if (info.exists()) {
-        const QMessageBox::StandardButton answer =
-            QMessageBox::question(this, tr("Overwrite file"),
-                                  tr("The file already exists. Overwrite it?\n%1").arg(QDir::toNativeSeparators(path)),
-                                  QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    } else if (!existing.isEmpty()) {
+        QStringList preview = existing.mid(0, 5);
+        if (existing.size() > preview.size()) {
+            preview.append(QStringLiteral("…"));
+        }
+        const QMessageBox::StandardButton answer = QMessageBox::question(
+            this, tr("Overwrite files"),
+            tr("Some output files already exist. Overwrite them?\n%1").arg(preview.join(QStringLiteral("\n"))),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
         if (answer != QMessageBox::Yes) {
             return;
         }

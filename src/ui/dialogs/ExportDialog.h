@@ -11,12 +11,23 @@ class CanvasView;
 class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
+class QFormLayout;
 class QLabel;
 class QLineEdit;
 
 class ExportDialog : public QDialog {
     Q_OBJECT
   public:
+    // 一页的输出口径：场景、显示名、落盘路径、导出范围与比例都在弹窗里定好，
+    // 调用方拿到后只管逐页渲染与写盘。
+    struct Page {
+        CanvasScene* scene = nullptr;
+        QString name;
+        QString path;
+        QRectF area;
+        qreal scale = 1.0;
+    };
+
     struct Options {
         QRectF area;
         qreal scale = 1.0;
@@ -27,10 +38,16 @@ class ExportDialog : public QDialog {
         bool fitViewSize = false;
         QStringList filePaths;
         QList<int> layerIds;
+        // 「全部打开的画布」档：pages 里按标签顺序一页一项；PDF 的 path 是同一个文档。
+        bool allCanvases = false;
+        QList<Page> pages;
     };
 
     explicit ExportDialog(CanvasScene* scene, const QString& startDirectory, QWidget* parent = nullptr,
                           CanvasView* view = nullptr, bool fitViewSize = false);
+
+    // 补充「全部打开的画布」候选：多于一份时才在弹窗里开放这一档。
+    void SetPageSources(const QList<CanvasScene*>& scenes, const QStringList& names);
 
     Options options() const;
 
@@ -43,11 +60,22 @@ class ExportDialog : public QDialog {
     bool FitViewSelected() const;
     // 勾选状态变化后同步两个被接管的控件与尺寸标签。
     void ApplyFitViewState();
+    bool BatchExportSelected() const;
+    int BatchPageCount() const;
+    // 单页的导出范围：批量导出时每张画布各取各的，口径与单页一致。
+    QRectF PageArea(const CanvasScene* scene) const;
+    // 批量导出时每一页的落盘路径；PDF 合并成一个文档，因此只返回一条。
+    QStringList BatchOutputPaths() const;
+    // 切换导出页档位后同步图层模式、路径行文案与尺寸标签。
+    void ApplyPageScopeState();
+    void UpdatePathRowLabel();
     QString SelectedFormat() const;
     QString FileFilter() const;
     bool SeparateLayersSelected() const;
     QStringList OutputFilePaths() const;
+    QStringList TargetPaths() const;
     static QString LayerFileComponent(const QString& name, int layerId);
+    static QString SafeFileComponent(const QString& name, const QString& fallback);
     static QString FormatSuffix(const QString& format);
     void UpdateEstimatedSize();
     void UpdatePathExtension();
@@ -56,11 +84,16 @@ class ExportDialog : public QDialog {
 
     CanvasScene* m_scene = nullptr;
     CanvasView* m_view = nullptr;
+    QFormLayout* m_form = nullptr;
+    QComboBox* m_pageScopeCombo = nullptr;
     QComboBox* m_scopeCombo = nullptr;
     QComboBox* m_layerModeCombo = nullptr;
     QDoubleSpinBox* m_scaleSpin = nullptr;
     QComboBox* m_formatCombo = nullptr;
     QLineEdit* m_pathEdit = nullptr;
     QLabel* m_sizeLabel = nullptr;
+    QLabel* m_pathLabel = nullptr;
     QCheckBox* m_fitViewCheck = nullptr;
+    QList<CanvasScene*> m_batchScenes;
+    QStringList m_batchNames;
 };
