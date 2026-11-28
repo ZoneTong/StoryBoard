@@ -6,6 +6,7 @@
 #include "app/Settings.h"
 #include "app/TestMode.h"
 #include "canvas/CanvasView.h"
+#include "io/HeadlessExport.h"
 #include "items/CanvasItem.h"
 #include "items/lines/CurveItem.h"
 #include "items/shapes/ShapeAbstractItem.h"
@@ -396,6 +397,9 @@ int Run(QApplication& app, const CommandLineOptions& options)
 {
     if (options.selfTest) {
         return RunSelfTest(app, options);
+    }
+    if (options.exportCanvas) {
+        return RunHeadlessCanvasExport(options);
     }
     if (options.renderDemo) {
         return RunRenderDemoCanvas(options);

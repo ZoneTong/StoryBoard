@@ -22,6 +22,10 @@ const QString BRUSH_WIDTH_MENU_SCREENSHOT = QStringLiteral("--brush-width-menu-s
 const QString FILL_STYLE_MENU_SCREENSHOT = QStringLiteral("--fill-style-menu-screenshot");
 const QString STYLE_MENU_SCREENSHOT = QStringLiteral("--style-menu-screenshot");
 const QString EXPORT_SCREENSHOT = QStringLiteral("--export-screenshot");
+const QString EXPORT_CANVAS = QStringLiteral("--export-canvas");
+const QString EXPORT_OUT = QStringLiteral("--export-out");
+const QString EXPORT_FORMATS = QStringLiteral("--export-formats");
+const QString EXPORT_DPI = QStringLiteral("--export-dpi");
 const QString LINE_ART = QStringLiteral("--lineart");
 const QString LINE_ART_OUT = QStringLiteral("--lineart-out");
 const QString LINE_ART_PRESET = QStringLiteral("--lineart-preset");
@@ -61,6 +65,7 @@ CommandLineOptions CommandLineOptions::Parse(const QStringList& arguments)
     options.styleMenuScreenshot = arguments.contains(STYLE_MENU_SCREENSHOT);
     options.exportScreenshot = arguments.contains(EXPORT_SCREENSHOT);
     options.lineArt = arguments.contains(LINE_ART);
+    options.exportCanvas = arguments.contains(EXPORT_CANVAS);
 
     options.selfTestPath = TakeOptionPath(arguments, SELF_TEST);
     options.renderDemoPath = TakeOptionPath(arguments, RENDER_DEMO);
@@ -77,6 +82,23 @@ CommandLineOptions CommandLineOptions::Parse(const QStringList& arguments)
     options.fillStyleMenuScreenshotPath = TakeOptionPath(arguments, FILL_STYLE_MENU_SCREENSHOT);
     options.styleMenuScreenshotPath = TakeOptionPath(arguments, STYLE_MENU_SCREENSHOT);
     options.exportScreenshotPath = TakeOptionPath(arguments, EXPORT_SCREENSHOT);
+    options.exportCanvasPath = TakeOptionPath(arguments, EXPORT_CANVAS);
+    options.exportOutPath = TakeOptionPath(arguments, EXPORT_OUT);
+    {
+        const QString formats = TakeOptionPath(arguments, EXPORT_FORMATS);
+        const QStringList parts = formats.split(QLatin1Char(','), Qt::SkipEmptyParts);
+        for (const QString& format : parts) {
+            const QString trimmed = format.trimmed().toLower();
+            if (!trimmed.isEmpty() && !options.exportFormats.contains(trimmed)) {
+                options.exportFormats.append(trimmed);
+            }
+        }
+        bool dpiOk = false;
+        const double dpi = TakeOptionPath(arguments, EXPORT_DPI).toDouble(&dpiOk);
+        if (dpiOk && dpi > 0.0) {
+            options.exportDpi = dpi;
+        }
+    }
 
     // ---- 命令行线稿化参数 ----
     options.lineArtInputPath = TakeOptionPath(arguments, LINE_ART);

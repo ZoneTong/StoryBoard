@@ -28,6 +28,8 @@ class CommandLineOptions {
     bool exportScreenshot = false;
     // 命令行线稿化：把图片按色块轮廓转成曲线图元并保存为 .sbcanvas 画布。
     bool lineArt = false;
+    // 无头导出：读画布直接出图，不开主窗口。
+    bool exportCanvas = false;
 
     QString selfTestPath;
     QString renderDemoPath;
@@ -46,6 +48,10 @@ class CommandLineOptions {
     QString exportScreenshotPath;
     QString lineArtInputPath;
     QString lineArtOutputPath;
+    QString exportCanvasPath;
+    QString exportOutPath;
+    QStringList exportFormats;
+    double exportDpi = 96.0;
 
     // 线稿化档位：0 保留细节 / 1 均衡（默认）/ 2 干净线条 / 3 粗块面。
     // 显式给出的细项覆盖档位里的对应值；最细条带默认 1px。
