@@ -38,6 +38,9 @@ void selftest::RunCanvasRenameTests(Context& ctx)
         ctx.Check(hasWidgets, QStringLiteral("标签栏右侧存在 + 按钮容器"),
                   hasWidgets ? tabs->CornerWidget()->objectName() : QStringLiteral("(missing)"));
         if (hasWidgets) {
+            ctx.Check(tabs->NewCanvasButton()->text() == QStringLiteral("+") &&
+                          tabs->NewCanvasButton()->toolButtonStyle() == Qt::ToolButtonTextOnly,
+                      QStringLiteral("+ 按钮使用加号字形"), tabs->NewCanvasButton()->text());
             const int before = tabs->Count();
             tabs->NewCanvasButton()->click();
             ctx.Check(tabs->Count() == before + 1, QStringLiteral("点 + 新建一个画布标签"),

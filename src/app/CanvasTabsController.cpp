@@ -7,11 +7,12 @@
 #include "canvas/CanvasView.h"
 #include "items/CanvasItem.h"
 #include "scene/CanvasScene.h"
-#include "ui/icons/IconFactory.h"
 #include "ui/mainwindow/MainWindow.h"
 
 #include <QFileInfo>
+#include <QFont>
 #include <QHBoxLayout>
+#include <QPalette>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTimer>
@@ -51,9 +52,15 @@ CanvasTabsController::CanvasTabsController(MainWindow* window) : m_window(window
     cornerLayout->setSpacing(0);
     m_newCanvasButton = new QToolButton(m_corner);
     m_newCanvasButton->setObjectName(QStringLiteral("NewCanvasButton"));
-    // 与文件菜单的「新建」同一枚图标（纸页 + 加号），比裸文字「+」更像标签栏自己的按钮。
-    m_newCanvasButton->setIcon(IconFactory::Make(IconId::NEW, QColor(58, 64, 80), 16));
-    m_newCanvasButton->setIconSize(QSize(16, 16));
+    // 标签栏右侧只放一个「＋」字形，不用文件菜单的纸页图标，避免和新标签的语义混淆。
+    m_newCanvasButton->setText(QStringLiteral("+"));
+    m_newCanvasButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    QFont plusFont = m_newCanvasButton->font();
+    plusFont.setPointSizeF(12.0);
+    m_newCanvasButton->setFont(plusFont);
+    QPalette plusPalette = m_newCanvasButton->palette();
+    plusPalette.setColor(QPalette::ButtonText, QColor(58, 64, 80));
+    m_newCanvasButton->setPalette(plusPalette);
     m_newCanvasButton->setAutoRaise(true);
     m_newCanvasButton->setFixedSize(26, 26);
     m_newCanvasButton->setToolTip(MainWindow::tr("Create an empty canvas (Ctrl+N)"));
