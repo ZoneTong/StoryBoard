@@ -879,6 +879,36 @@ ItemPropertyCommand::ItemPropertyCommand(CanvasScene* scene, const QList<CanvasI
     }
 }
 
+ItemFlagsCommand::ItemFlagsCommand(CanvasScene* scene, const QList<ItemFlagState>& before,
+                                   const QList<ItemFlagState>& after, const QString& text)
+    : m_scene(scene), m_before(before), m_after(after)
+{
+    setText(text);
+}
+
+void ItemFlagsCommand::undo()
+{
+    Apply(m_before);
+}
+
+void ItemFlagsCommand::redo()
+{
+    Apply(m_after);
+}
+
+void ItemFlagsCommand::Apply(const QList<ItemFlagState>& states)
+{
+    for (const ItemFlagState& state : states) {
+        if (!state.item) {
+            continue;
+        }
+        state.item->SetLocked(state.locked);
+        state.item->SetLink(state.link);
+    }
+    if (m_scene) {
+        m_scene->update();
+    }
+}
 void ItemPropertyCommand::undo()
 {
     Apply(m_before);

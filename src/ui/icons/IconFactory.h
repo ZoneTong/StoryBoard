@@ -34,6 +34,8 @@ enum class IconId {
     SHAPES,
     SMOOTH,
     LOCK,
+    // 图元链接：两个相扣的环，放在编辑面板的链接行。
+    LINK,
     // 编辑面板用的紧凑图标。
     LAYER_UP,
     LAYER_DOWN,

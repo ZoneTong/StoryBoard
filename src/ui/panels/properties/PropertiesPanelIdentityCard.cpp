@@ -9,11 +9,14 @@
 #include "ui/widgets/RowMetrics.h"
 #include "ui/widgets/rows/ValueRows.h"
 
+#include <QCheckBox>
 #include <QComboBox>
+#include <QDesktopServices>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QToolButton>
+#include <QUrl>
 #include <QVBoxLayout>
 
 namespace {
@@ -109,6 +112,77 @@ PropertiesPanelIdentityCard::PropertiesPanelIdentityCard(QWidget* parent) : QWid
     m_layerRow = new LayerHeightRow(this);
     layout->addWidget(m_layerRow);
 
+    // 锁定行：只拒改不拒选；锁住的图元仍能从这里和右键菜单解开。
+    m_lockRow = new QWidget(this);
+    m_lockRow->setObjectName(QStringLiteral("ItemLockRow"));
+    RowMetrics::ApplyRow(m_lockRow);
+    auto* lockLayout = new QHBoxLayout(m_lockRow);
+    lockLayout->setContentsMargins(0, 0, 0, 0);
+    lockLayout->setSpacing(4);
+    auto* lockIcon = new QToolButton(m_lockRow);
+    lockIcon->setObjectName(QStringLiteral("ItemRowIcon"));
+    lockIcon->setIcon(IconFactory::Make(IconId::LOCK, QColor(139, 144, 156), RowMetrics::GlyphSize()));
+    lockIcon->setIconSize(QSize(RowMetrics::GlyphSize(), RowMetrics::GlyphSize()));
+    lockIcon->setFixedSize(RowMetrics::IconButtonSize());
+    lockIcon->setAutoRaise(true);
+    lockIcon->setFocusPolicy(Qt::NoFocus);
+    lockIcon->setToolTip(PropertiesPanel::tr("Lock item"));
+    lockLayout->addWidget(lockIcon);
+    m_lockCheck = new QCheckBox(PropertiesPanel::tr("Lock item (selectable, not editable)"), m_lockRow);
+    m_lockCheck->setObjectName(QStringLiteral("ItemLockCheck"));
+    m_lockCheck->setToolTip(PropertiesPanel::tr("Lock item (selectable, not editable)"));
+    connect(m_lockCheck, &QCheckBox::toggled, this, [this](bool locked) {
+        if (!m_refreshing && m_item && locked != m_item->IsLocked()) {
+            emit lockChosen(locked);
+        }
+    });
+    lockLayout->addWidget(m_lockCheck, 1);
+    layout->addWidget(m_lockRow);
+
+    // 链接行：写进图元 JSON 的 link 字段，导出 Excalidraw 时原样带出。
+    m_linkRow = new QWidget(this);
+    m_linkRow->setObjectName(QStringLiteral("ItemLinkRow"));
+    RowMetrics::ApplyRow(m_linkRow);
+    auto* linkLayout = new QHBoxLayout(m_linkRow);
+    linkLayout->setContentsMargins(0, 0, 0, 0);
+    linkLayout->setSpacing(4);
+    auto* linkIcon = new QToolButton(m_linkRow);
+    linkIcon->setObjectName(QStringLiteral("ItemRowIcon"));
+    linkIcon->setIcon(IconFactory::Make(IconId::LINK, QColor(139, 144, 156), RowMetrics::GlyphSize()));
+    linkIcon->setIconSize(QSize(RowMetrics::GlyphSize(), RowMetrics::GlyphSize()));
+    linkIcon->setFixedSize(RowMetrics::IconButtonSize());
+    linkIcon->setAutoRaise(true);
+    linkIcon->setFocusPolicy(Qt::NoFocus);
+    linkIcon->setToolTip(PropertiesPanel::tr("Link"));
+    linkLayout->addWidget(linkIcon);
+    m_linkEdit = new QLineEdit(m_linkRow);
+    m_linkEdit->setObjectName(QStringLiteral("ItemLinkEdit"));
+    m_linkEdit->setPlaceholderText(PropertiesPanel::tr("https://…"));
+    m_linkEdit->setToolTip(PropertiesPanel::tr("Link"));
+    connect(m_linkEdit, &QLineEdit::editingFinished, this, [this]() {
+        const QString link = m_linkEdit->text().trimmed();
+        if (!m_refreshing && m_item && link != m_item->Link()) {
+            emit linkChosen(link);
+        }
+    });
+    linkLayout->addWidget(m_linkEdit, 1);
+    m_linkOpen = new QToolButton(m_linkRow);
+    m_linkOpen->setObjectName(QStringLiteral("ItemLinkOpen"));
+    m_linkOpen->setText(PropertiesPanel::tr("Open"));
+    m_linkOpen->setAutoRaise(true);
+    m_linkOpen->setToolTip(PropertiesPanel::tr("Open link"));
+    m_linkOpen->setEnabled(false);
+    connect(m_linkOpen, &QToolButton::clicked, this, [this]() {
+        const QUrl url = QUrl::fromUserInput(m_linkEdit->text().trimmed());
+        if (url.isValid() && !url.scheme().isEmpty()) {
+            QDesktopServices::openUrl(url);
+        }
+    });
+    connect(m_linkEdit, &QLineEdit::textChanged, this,
+            [this](const QString& text) { m_linkOpen->setEnabled(!text.trimmed().isEmpty()); });
+    linkLayout->addWidget(m_linkOpen);
+    layout->addWidget(m_linkRow);
+
     connect(m_nameRow, &TextValueRow::textChosen, this, [this](const QString& name) {
         if (!m_refreshing && m_item && name != m_item->Name()) {
             emit nameChosen(name);
@@ -138,6 +212,8 @@ void PropertiesPanelIdentityCard::Refresh(CanvasScene* scene, CanvasItem* item)
     const QString kind = item ? ItemTypeConversion::TypeOf(item) : QString();
     const bool convertible = enabled && !kind.isEmpty();
     m_typeRow->setVisible(convertible);
+    m_lockRow->setVisible(enabled);
+    m_linkRow->setVisible(enabled);
 
     // 所属图形行只对已绑定容器的文字出现；容器被删掉时仍显示原 uid，便于看出是孤儿。
     TextItem* text = dynamic_cast<TextItem*>(item);
@@ -148,6 +224,8 @@ void PropertiesPanelIdentityCard::Refresh(CanvasScene* scene, CanvasItem* item)
         m_refreshing = true;
         m_containerLabel->clear();
         m_nameRow->Refresh(QString());
+        m_linkEdit->clear();
+        m_linkOpen->setEnabled(false);
         m_layerRow->Refresh(nullptr, 0, 0, 0);
         m_refreshing = false;
         return;
@@ -167,6 +245,11 @@ void PropertiesPanelIdentityCard::Refresh(CanvasScene* scene, CanvasItem* item)
         }
     }
     m_nameRow->Refresh(item->Name());
+    m_lockCheck->setChecked(item->IsLocked());
+    if (!m_linkEdit->hasFocus()) {
+        m_linkEdit->setText(item->Link());
+    }
+    m_linkOpen->setEnabled(!m_linkEdit->text().trimmed().isEmpty());
 
     // 与属性窗一致：同层最高高度上再加一格；不改当前值，允许保留下来的空洞。
     int maximum = 0;

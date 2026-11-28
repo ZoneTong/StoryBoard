@@ -32,7 +32,7 @@ CanvasItem* CanvasViewHitTester::PreferredEditableItemAt(const QPoint& viewportP
         if (!canvasItem || !canvasItem->isVisible()) {
             continue;
         }
-        if (preferred.contains(canvasItem->LayerId()) && m_scene->IsItemEditable(canvasItem)) {
+        if (preferred.contains(canvasItem->LayerId()) && m_scene->IsItemSelectable(canvasItem)) {
             return canvasItem;
         }
     }
@@ -51,7 +51,7 @@ CanvasItem* CanvasViewHitTester::EditableItemAt(const QPoint& viewportPos) const
         if (!canvasItem || !canvasItem->isVisible()) {
             continue;
         }
-        if (!m_scene->IsItemEditable(canvasItem)) {
+        if (!m_scene->IsItemSelectable(canvasItem)) {
             continue;
         }
         // 重叠区域优先命中图层面板中已选图层里的图元，其余仍按叠放顺序取最上层。

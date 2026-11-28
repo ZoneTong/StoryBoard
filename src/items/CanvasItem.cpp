@@ -229,6 +229,35 @@ QString LogNumber(qreal value)
     }
     return text;
 }
+
+// 锁定角标：画在内容之上、选中框旁边，导出时不画，避免进成片。
+void DrawLockBadge(QPainter* painter, const QRectF& frame)
+{
+    if (frame.isEmpty()) {
+        return;
+    }
+    const QRectF badge(frame.right() - 24.0, frame.top() + 8.0, 14.0, 14.0);
+    painter->save();
+    painter->setOpacity(1.0);
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(QColor(58, 64, 80, 235));
+    painter->drawRoundedRect(badge, 3.5, 3.5);
+
+    const QPointF center = badge.center();
+    painter->setPen(QPen(Qt::white, 1.2));
+    QPainterPath shackle;
+    shackle.moveTo(center.x() - 2.8, center.y() - 0.6);
+    shackle.lineTo(center.x() - 2.8, center.y() - 2.8);
+    shackle.cubicTo(center.x() - 2.8, center.y() - 6.0, center.x() + 2.8, center.y() - 6.0, center.x() + 2.8,
+                    center.y() - 2.8);
+    shackle.lineTo(center.x() + 2.8, center.y() - 0.6);
+    painter->drawPath(shackle);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(Qt::white);
+    painter->drawRoundedRect(QRectF(center.x() - 3.6, center.y() - 1.0, 7.2, 5.2), 1.2, 1.2);
+    painter->restore();
+}
 } // namespace
 
 QString CanvasItem::LogTypeName() const
@@ -558,6 +587,12 @@ void CanvasItem::paint(QPainter* painter, const QStyleOptionGraphicsItem* option
     }
     PaintContent(painter);
     painter->restore();
+
+    if (m_locked && !IsExporting()) {
+        painter->save();
+        DrawLockBadge(painter, FrameRect());
+        painter->restore();
+    }
 
     if (isSelected() && !IsExporting()) {
         painter->save();

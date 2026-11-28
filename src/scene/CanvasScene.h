@@ -111,7 +111,13 @@ class CanvasScene : public QGraphicsScene {
     // 复制当前选中的可编辑图元（同层、偏移一点、名称自动取唯一值），整体一条撤销记录。
     // 返回实际生成的副本数量。
     int DuplicateSelectedItems();
-
+    // 锁定 / 链接：选中集合里任意图元都能改（含已锁定），各记一条撤销记录。
+    // 返回实际发生变化的图元数量。
+    int SetSelectedItemsLocked(bool locked);
+    int SetSelectedItemsLink(const QString& link);
+    // 供右键菜单 / 属性面板写单个或指定集合使用。
+    int SetItemsLocked(const QList<CanvasItem*>& items, bool locked);
+    int SetItemsLink(const QList<CanvasItem*>& items, const QString& link);
     // 剪贴板：把选中的可编辑图元序列化成 JSON 数组；粘贴时按数组重建并偏移选中。
     QJsonArray ClipboardItems() const;
     // 剪贴板信封：{format, version, items, images}。图片只收被选中图元实际引用的条目，
@@ -210,6 +216,9 @@ class CanvasScene : public QGraphicsScene {
     bool SetAllLayersVisible(bool visible);
     bool IsLayerLocked(int layerId) const;
     bool SetLayerLocked(int layerId, bool locked);
+    // 可选中：编辑模式、图层可见未锁即可，图元自身锁定不影响选中（锁定只拒改）。
+    bool IsItemSelectable(const CanvasItem* item) const;
+    // 可修改：在可选中之上再排除图元自身锁定；拖动、改属性、删除等都走这一条。
     bool IsItemEditable(const CanvasItem* item) const;
     // True when the active layer accepts new items (exists, visible, unlocked).
     bool IsActiveLayerWritable() const;

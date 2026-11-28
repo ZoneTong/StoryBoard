@@ -133,7 +133,10 @@ void CanvasScene::DeleteSelected()
     const QList<QGraphicsItem*> graphicsSelection = selectedItems();
     for (QGraphicsItem* graphicsItem : graphicsSelection) {
         if (auto* item = qgraphicsitem_cast<CanvasItem*>(graphicsItem)) {
-            selected.append(item);
+            // 锁定的图元可以选中查看，但不参与删除。
+            if (IsItemEditable(item)) {
+                selected.append(item);
+            }
         }
     }
     if (selected.isEmpty()) {
@@ -400,4 +403,72 @@ CanvasItem* CanvasScene::CreateItemForJson(const QJsonObject& json) const
         kind = QStringLiteral("straightline");
     }
     return CreateItem(kind, json.value(QStringLiteral("shapeType")).toString());
+}
+int CanvasScene::SetSelectedItemsLocked(bool locked)
+{
+    return SetItemsLocked(SelectedCanvasItems(), locked);
+}
+
+int CanvasScene::SetSelectedItemsLink(const QString& link)
+{
+    return SetItemsLink(SelectedCanvasItems(), link);
+}
+
+int CanvasScene::SetItemsLocked(const QList<CanvasItem*>& items, bool locked)
+{
+    if (items.isEmpty()) {
+        return 0;
+    }
+    QList<ItemFlagState> before;
+    QList<ItemFlagState> after;
+    for (CanvasItem* item : items) {
+        if (!item || item->scene() != this || item->IsLocked() == locked) {
+            continue;
+        }
+        before.append(ItemFlagState{item, item->IsLocked(), item->Link()});
+        after.append(ItemFlagState{item, locked, item->Link()});
+    }
+    if (after.isEmpty()) {
+        return 0;
+    }
+    const QString text = locked ? tr("Lock items") : tr("Unlock items");
+    if (auto* undo = UndoStack()) {
+        undo->push(new ItemFlagsCommand(this, before, after, text));
+    } else {
+        for (const ItemFlagState& state : std::as_const(after)) {
+            if (state.item) {
+                state.item->SetLocked(state.locked);
+            }
+        }
+    }
+    update();
+    return after.size();
+}
+
+int CanvasScene::SetItemsLink(const QList<CanvasItem*>& items, const QString& link)
+{
+    const QString trimmed = link.trimmed();
+    QList<ItemFlagState> before;
+    QList<ItemFlagState> after;
+    for (CanvasItem* item : items) {
+        if (!item || item->scene() != this || item->Link() == trimmed) {
+            continue;
+        }
+        before.append(ItemFlagState{item, item->IsLocked(), item->Link()});
+        after.append(ItemFlagState{item, item->IsLocked(), trimmed});
+    }
+    if (after.isEmpty()) {
+        return 0;
+    }
+    if (auto* undo = UndoStack()) {
+        undo->push(new ItemFlagsCommand(this, before, after, tr("Edit item link")));
+    } else {
+        for (const ItemFlagState& state : std::as_const(after)) {
+            if (state.item) {
+                state.item->SetLink(state.link);
+            }
+        }
+    }
+    update();
+    return after.size();
 }

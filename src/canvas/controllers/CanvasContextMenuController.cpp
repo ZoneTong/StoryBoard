@@ -8,8 +8,10 @@
 #include <QAction>
 #include <QContextMenuEvent>
 #include <QCoreApplication>
+#include <QDesktopServices>
 #include <QKeySequence>
 #include <QMenu>
+#include <QUrl>
 
 namespace {
 QString TrView(const char* text)
@@ -72,14 +74,19 @@ void CanvasContextMenuController::ShowMenu(QContextMenuEvent* event)
     menu.addSeparator();
 
     // 图元属性统一在编辑面板里改，画布侧不再单独开属性窗。
+    // 锁定 / 链接不受“可编辑”限制：锁住的图元也要能右键解开。
+    QAction* lockToggle = menu.addAction(item->IsLocked() ? TrView("Unlock item") : TrView("Lock item"));
+    QAction* openLink = item->Link().isEmpty() ? nullptr : menu.addAction(TrView("Open link"));
+    menu.addSeparator();
+    const bool editable = m_scene->IsItemEditable(item);
     QAction* duplicate = menu.addAction(TrView("Duplicate item"));
-    duplicate->setEnabled(item->isSelected());
+    duplicate->setEnabled(editable && item->isSelected());
     QAction* smooth = menu.addAction(TrView("Simplify curve"));
-    smooth->setEnabled(m_scene->CanSmoothSelectedStrokes());
+    smooth->setEnabled(editable && m_scene->CanSmoothSelectedStrokes());
     QAction* group = menu.addAction(TrView("Group selected items"));
-    group->setEnabled(m_scene->CanGroupSelectedItems());
+    group->setEnabled(editable && m_scene->CanGroupSelectedItems());
     QAction* ungroup = menu.addAction(TrView("Ungroup selected items"));
-    ungroup->setEnabled(m_scene->CanUngroupSelectedItems());
+    ungroup->setEnabled(editable && m_scene->CanUngroupSelectedItems());
 
     // 主窗口挂进来的动作组（例如布尔运算）与菜单栏、工具栏共用同一批 QAction。
     for (const ContextMenuGroup& group : std::as_const(m_groups)) {
@@ -105,19 +112,27 @@ void CanvasContextMenuController::ShowMenu(QContextMenuEvent* event)
 
     QAction* layerUp = menu.addAction(TrView("Move to the layer above"));
     QAction* layerDown = menu.addAction(TrView("Move to the layer below"));
-    layerUp->setEnabled(layerIndex >= 0 && layerIndex < m_scene->LayerCount() - 1);
-    layerDown->setEnabled(layerIndex > 1);
+    layerUp->setEnabled(editable && layerIndex >= 0 && layerIndex < m_scene->LayerCount() - 1);
+    layerDown->setEnabled(editable && layerIndex > 1);
     menu.addSeparator();
 
     QAction* remove = menu.addAction(TrView("Delete item"));
-    remove->setEnabled(item->isSelected());
+    remove->setEnabled(editable && item->isSelected());
 
     QAction* chosen = menu.exec(event->globalPos());
     if (!chosen) {
         return;
     }
 
-    if (chosen == duplicate) {
+    if (chosen == lockToggle) {
+        const int changed = m_scene->SetSelectedItemsLocked(!item->IsLocked());
+        if (changed > 0) {
+            emit m_view->statusMessage(item->IsLocked() ? TrView("Locked %n Item(s)", changed)
+                                                        : TrView("Unlocked %n Item(s)", changed));
+        }
+    } else if (openLink && chosen == openLink) {
+        QDesktopServices::openUrl(QUrl::fromUserInput(item->Link()));
+    } else if (chosen == duplicate) {
         const int duplicated = m_scene->DuplicateSelectedItems();
         if (duplicated > 0) {
             emit m_view->statusMessage(TrView("Duplicated %n Item(s)", duplicated));

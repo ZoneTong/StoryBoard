@@ -88,6 +88,10 @@ void PropertiesPanel::ApplyPropertyValues(const QMap<PropertyKey, QVariant>& val
     QList<QMap<PropertyKey, QVariant>> after;
     m_refreshing = true;
     for (CanvasItem* item : items) {
+        // 已锁定的图元只允许选中与解锁：属性写入在这里就拦掉，锁定时看到的值不会被改。
+        if (!item || !m_scene->IsItemEditable(item)) {
+            continue;
+        }
         const ItemPropertySet properties = item->Properties();
         QMap<PropertyKey, QVariant> beforeValues;
         QMap<PropertyKey, QVariant> afterValues;
@@ -154,6 +158,10 @@ void PropertiesPanel::ApplyFillMutation(const QString& text, const std::function
     QList<QMap<PropertyKey, QVariant>> after;
     m_refreshing = true;
     for (CanvasItem* item : items) {
+        // 已锁定的图元只允许选中与解锁：属性写入在这里就拦掉，锁定时看到的值不会被改。
+        if (!item || !m_scene->IsItemEditable(item)) {
+            continue;
+        }
         const ItemPropertySet properties = item->Properties();
         QMap<PropertyKey, QVariant> values;
         for (ItemProperty property : {ItemProperty::FILL_STYLE, ItemProperty::FILL_COLOR, ItemProperty::FILL_IMAGE,
@@ -168,6 +176,10 @@ void PropertiesPanel::ApplyFillMutation(const QString& text, const std::function
         mutate(fill);
     }
     for (CanvasItem* item : items) {
+        // 已锁定的图元只允许选中与解锁：属性写入在这里就拦掉，锁定时看到的值不会被改。
+        if (!item || !m_scene->IsItemEditable(item)) {
+            continue;
+        }
         const ItemPropertySet properties = item->Properties();
         QMap<PropertyKey, QVariant> values;
         for (ItemProperty property : {ItemProperty::FILL_STYLE, ItemProperty::FILL_COLOR, ItemProperty::FILL_IMAGE,
@@ -208,6 +220,10 @@ void PropertiesPanel::ApplyStrokeMutation(const QString& text, const std::functi
     QList<QMap<PropertyKey, QVariant>> after;
     m_refreshing = true;
     for (CanvasItem* item : items) {
+        // 已锁定的图元只允许选中与解锁：属性写入在这里就拦掉，锁定时看到的值不会被改。
+        if (!item || !m_scene->IsItemEditable(item)) {
+            continue;
+        }
         const ItemPropertySet properties = item->Properties();
         QMap<PropertyKey, QVariant> values;
         for (ItemProperty property :
@@ -222,6 +238,10 @@ void PropertiesPanel::ApplyStrokeMutation(const QString& text, const std::functi
         mutate(stroke);
     }
     for (CanvasItem* item : items) {
+        // 已锁定的图元只允许选中与解锁：属性写入在这里就拦掉，锁定时看到的值不会被改。
+        if (!item || !m_scene->IsItemEditable(item)) {
+            continue;
+        }
         const ItemPropertySet properties = item->Properties();
         QMap<PropertyKey, QVariant> values;
         for (ItemProperty property :
@@ -463,6 +483,10 @@ void PropertiesPanel::ApplyItemPlacement(const QPointF& position, const QSizeF& 
     QList<QMap<PropertyKey, QVariant>> after;
     m_refreshing = true;
     for (CanvasItem* item : items) {
+        // 已锁定的图元只允许选中与解锁：属性写入在这里就拦掉，锁定时看到的值不会被改。
+        if (!item || !m_scene->IsItemEditable(item)) {
+            continue;
+        }
         const ItemPropertySet properties = item->Properties();
         QMap<PropertyKey, QVariant> beforeValues;
         QMap<PropertyKey, QVariant> afterValues;

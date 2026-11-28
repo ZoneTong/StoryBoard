@@ -7,7 +7,9 @@ class CanvasItem;
 class CanvasScene;
 class LayerHeightRow;
 class QComboBox;
+class QCheckBox;
 class QLabel;
+class QLineEdit;
 class QToolButton;
 class TextValueRow;
 class QWidget;
@@ -30,6 +32,8 @@ class PropertiesPanelIdentityCard : public QWidget {
     void layerChosen(int layerId);
     void heightChosen(int height);
     void containerUnbindChosen();
+    void lockChosen(bool locked);
+    void linkChosen(const QString& link);
 
   private:
     QWidget* m_typeRow = nullptr;
@@ -37,6 +41,11 @@ class PropertiesPanelIdentityCard : public QWidget {
     QWidget* m_containerRow = nullptr;
     QLabel* m_containerLabel = nullptr;
     QToolButton* m_containerUnbind = nullptr;
+    QWidget* m_lockRow = nullptr;
+    QCheckBox* m_lockCheck = nullptr;
+    QWidget* m_linkRow = nullptr;
+    QLineEdit* m_linkEdit = nullptr;
+    QToolButton* m_linkOpen = nullptr;
     TextValueRow* m_nameRow = nullptr;
     LayerHeightRow* m_layerRow = nullptr;
     CanvasScene* m_scene = nullptr;

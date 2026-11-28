@@ -18,7 +18,8 @@ void DrawView(QPainter& painter, IconId)
     painter.drawEllipse(QPointF(12.0, 12.0), 3.1, 3.1);
 }
 
-void DrawLock(QPainter& painter, IconId){
+void DrawLock(QPainter& painter, IconId)
+{
     QPainterPath shackle;
     shackle.moveTo(8.0, 12.5);
     shackle.lineTo(8.0, 9.0);
@@ -122,12 +123,22 @@ void DrawFullScreen(QPainter& painter, IconId)
     painter.drawRect(QRectF(8.5, 8.5, 7.0, 7.0));
 }
 
+void DrawLink(QPainter& painter, IconId)
+{
+    painter.save();
+    painter.translate(12.0, 12.0);
+    painter.rotate(-45.0);
+    painter.drawRoundedRect(QRectF(-9.0, -4.0, 9.0, 8.0), 3.0, 3.0);
+    painter.drawRoundedRect(QRectF(0.0, -4.0, 9.0, 8.0), 3.0, 3.0);
+    painter.restore();
+}
+
 constexpr struct IconEntry {
     IconId id;
     void (*draw)(QPainter&, IconId);
 } ENTRIES[] = {
     {IconId::VIEW, DrawView},        {IconId::LOCK, DrawLock},
-    {IconId::FULLSCREEN, DrawFullScreen},
+    {IconId::LINK, DrawLink},        {IconId::FULLSCREEN, DrawFullScreen},
     {IconId::LAYER_UP, DrawLayerUp}, {IconId::LAYER_DOWN, DrawLayerDown},
     {IconId::ORDER_UP, DrawOrderUp}, {IconId::ORDER_DOWN, DrawOrderDown},
 };

@@ -170,6 +170,18 @@ PropertiesPanel::PropertiesPanel(CanvasScene* scene, QWidget* parent) : QWidget(
     connect(m_identityCard, &PropertiesPanelIdentityCard::nameChosen, this, &PropertiesPanel::ApplyItemName);
     connect(m_identityCard, &PropertiesPanelIdentityCard::layerChosen, this, &PropertiesPanel::ApplyItemLayer);
     connect(m_identityCard, &PropertiesPanelIdentityCard::heightChosen, this, &PropertiesPanel::ApplyItemHeight);
+    connect(m_identityCard, &PropertiesPanelIdentityCard::lockChosen, this, [this](bool locked) {
+        if (m_scene) {
+            m_scene->SetSelectedItemsLocked(locked);
+        }
+        Refresh();
+    });
+    connect(m_identityCard, &PropertiesPanelIdentityCard::linkChosen, this, [this](const QString& link) {
+        if (m_scene) {
+            m_scene->SetSelectedItemsLink(link);
+        }
+        Refresh();
+    });
     connect(m_identityCard, &PropertiesPanelIdentityCard::containerUnbindChosen, this,
             &PropertiesPanel::ApplyTextContainerUnbind);
     connect(m_geometryCard, &PropertiesPanelGeometryCard::geometryChosen, this, &PropertiesPanel::ApplyItemPlacement);
@@ -537,5 +549,6 @@ void PropertiesPanel::UpdateSummary()
     CanvasItem* item = items.first();
     m_titleLabel->setText(item->DisplayName());
     m_metaLabel->setText(
-        tr("%1 · layer %2 · height %3").arg(item->TypeDisplayName()).arg(item->LayerId()).arg(item->ZOrder()));
+        tr("%1 · layer %2 · height %3").arg(item->TypeDisplayName()).arg(item->LayerId()).arg(item->ZOrder()) +
+        (m_scene->IsItemEditable(item) ? QString() : tr(" · Locked; properties are read-only")));
 }

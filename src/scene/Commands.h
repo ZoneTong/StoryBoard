@@ -17,6 +17,7 @@
 #include <QPair>
 #include <QPixmap>
 #include <QPointer>
+#include <QString>
 #include <QUndoCommand>
 
 class CanvasItem;
@@ -345,6 +346,29 @@ class ItemPropertyCommand : public QUndoCommand {
     QList<QPointer<CanvasItem>> m_items;
     QList<QMap<PropertyKey, QVariant>> m_before;
     QList<QMap<PropertyKey, QVariant>> m_after;
+};
+
+// 图元锁定与链接是同一条「附加信息」：都允许直接改在已锁定图元上，
+// 否则锁住之后就再也解不开，所以这条命令不走 IsItemEditable 过滤。
+struct ItemFlagState {
+    QPointer<CanvasItem> item;
+    bool locked = false;
+    QString link;
+};
+
+class ItemFlagsCommand : public QUndoCommand {
+  public:
+    ItemFlagsCommand(CanvasScene* scene, const QList<ItemFlagState>& before, const QList<ItemFlagState>& after,
+                     const QString& text);
+    void undo() override;
+    void redo() override;
+
+  private:
+    void Apply(const QList<ItemFlagState>& states);
+
+    CanvasScene* m_scene = nullptr;
+    QList<ItemFlagState> m_before;
+    QList<ItemFlagState> m_after;
 };
 
 class LayerStateCommand : public QUndoCommand {

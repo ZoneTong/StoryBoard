@@ -118,7 +118,7 @@ int StyleController::ApplyPenStyleToSelection(Qt::PenStyle style, const QString&
     QList<QMap<PropertyKey, QVariant>> after;
     const QList<CanvasItem*> selected = m_window->m_scene->SelectedCanvasItems();
     for (CanvasItem* item : selected) {
-        if (!item->Properties().Contains(ItemProperty::STROKE_STYLE)) {
+        if (!m_window->m_scene->IsItemEditable(item) || !item->Properties().Contains(ItemProperty::STROKE_STYLE)) {
             continue;
         }
         QMap<PropertyKey, QVariant> beforeValues;
@@ -185,6 +185,9 @@ int StyleController::ApplyStrokeStyleToSelection(const QColor& color, qreal widt
     QList<CanvasItem*> items;
     const QList<CanvasItem*> selected = m_window->m_scene->SelectedCanvasItems();
     for (CanvasItem* item : selected) {
+        if (!m_window->m_scene->IsItemEditable(item)) {
+            continue;
+        }
         const ItemPropertySet properties = item->Properties();
         if (properties.Contains(ItemProperty::STROKE_COLOR) && properties.Contains(ItemProperty::STROKE_WIDTH)) {
             items.append(item);
@@ -239,6 +242,9 @@ void StyleController::ApplyFillToSelection()
     int outlineOnlyCount = 0;
     const QList<CanvasItem*> selected = m_window->m_scene->SelectedCanvasItems();
     for (CanvasItem* item : selected) {
+        if (!m_window->m_scene->IsItemEditable(item)) {
+            continue;
+        }
         auto* shape = dynamic_cast<ShapeAbstractItem*>(item);
         if (!shape) {
             continue;
