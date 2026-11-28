@@ -1,6 +1,7 @@
 #include "app/DocumentController.h"
 
 #include "app/AutoSaveService.h"
+#include "app/CanvasDirectoryMigrator.h"
 #include "app/CanvasSession.h"
 #include "app/CanvasTabsController.h"
 #include "app/LifecycleLog.h"
@@ -21,10 +22,12 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
 #include <QObject>
@@ -423,6 +426,261 @@ bool DocumentController::SaveCanvasAs()
         path += QStringLiteral(".sbcanvas");
     }
     return SaveToFile(path);
+}
+
+std::function<bool(const QString&, QString*)> DocumentController::s_renamePrompt;
+std::function<bool(int)> DocumentController::s_migrateConfirm;
+
+namespace {
+
+#ifdef Q_OS_WIN
+constexpr Qt::CaseSensitivity PATH_CASE = Qt::CaseInsensitive;
+#else
+constexpr Qt::CaseSensitivity PATH_CASE = Qt::CaseSensitive;
+#endif
+
+// 绝对路径比较：Windows 上大小写不敏感，Linux / macOS 区分。
+bool SamePath(const QString& left, const QString& right)
+{
+    if (left.isEmpty() || right.isEmpty()) {
+        return false;
+    }
+    const QString a = QDir::cleanPath(QFileInfo(left).absoluteFilePath());
+    const QString b = QDir::cleanPath(QFileInfo(right).absoluteFilePath());
+    return a.compare(b, PATH_CASE) == 0;
+}
+
+} // namespace
+
+void DocumentController::SetMigrateConfirmForTest(std::function<bool(int)> confirm)
+{
+    s_migrateConfirm = std::move(confirm);
+}
+
+void DocumentController::MigrateCanvasesDirectory(const QString& fromDir, const QString& toDir)
+{
+    const QString from = QFileInfo(fromDir).absoluteFilePath();
+    const QString to = QFileInfo(toDir).absoluteFilePath();
+    if (from.isEmpty() || to.isEmpty() || SamePath(from, to) || !QDir(from).exists()) {
+        return;
+    }
+    const int entryCount = QDir(from).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).size();
+    if (entryCount == 0) {
+        return;
+    }
+    bool confirmed = false;
+    if (s_migrateConfirm) {
+        confirmed = s_migrateConfirm(entryCount);
+    } else if (TestMode::IsSelfTestMode()) {
+        // 离屏自检不能弹模态框，按已确认处理。
+        confirmed = true;
+    } else {
+        const QMessageBox::StandardButton answer = QMessageBox::question(
+            m_window, MainWindow::tr("Move canvas folder"),
+            MainWindow::tr("Move %1 items from\n%2\nto\n%3?\nFiles are copied first and the old copies are "
+                           "removed only after the copy succeeds.")
+                .arg(entryCount)
+                .arg(QDir::toNativeSeparators(from), QDir::toNativeSeparators(to)),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+        confirmed = answer == QMessageBox::Yes;
+    }
+    if (!confirmed) {
+        return;
+    }
+
+    const CanvasDirectoryMigrator::Outcome outcome = CanvasDirectoryMigrator::MoveContents(from, to);
+    RelocateCanvasPaths(from, to);
+    if (outcome.failed == 0) {
+        m_window->statusBar()->showMessage(MainWindow::tr("Moved %1 items to the new canvas folder").arg(outcome.moved),
+                                           4000);
+        return;
+    }
+    ReportWarning(m_window, MainWindow::tr("Move canvas folder"),
+                  MainWindow::tr("%1 items moved, %2 failed.\n%3")
+                      .arg(outcome.moved)
+                      .arg(outcome.failed)
+                      .arg(outcome.errors.join(QLatin1Char('\n'))));
+}
+
+void DocumentController::RelocateCanvasPaths(const QString& fromDir, const QString& toDir)
+{
+    const QString from = QDir::cleanPath(QFileInfo(fromDir).absoluteFilePath());
+    const QString to = QDir::cleanPath(QFileInfo(toDir).absoluteFilePath());
+    if (from.isEmpty() || to.isEmpty()) {
+        return;
+    }
+    QList<QPair<QString, QString>> moved;
+    if (m_window->m_tabs) {
+        for (int i = 0; i < m_window->m_tabs->Count(); ++i) {
+            CanvasSession* session = m_window->m_tabs->SessionAt(i);
+            const QString path = session ? session->FilePath() : QString();
+            if (path.isEmpty()) {
+                continue;
+            }
+            const QString absolute = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
+            if (!absolute.startsWith(from + QLatin1Char('/'))) {
+                continue;
+            }
+            const QString relocated = QDir::cleanPath(to + absolute.mid(from.size()));
+            session->SetFilePath(relocated);
+            if (session == m_window->m_tabs->Current()) {
+                m_window->m_filePath = relocated;
+            }
+            m_window->m_tabs->UpdateTabLabel(session);
+            moved.append(qMakePair(absolute, relocated));
+        }
+    }
+    AppSettings& settings = m_window->m_settings;
+    const QString lastPath = settings.lastCanvasPath;
+    if (!lastPath.isEmpty()) {
+        const QString absolute = QDir::cleanPath(QFileInfo(lastPath).absoluteFilePath());
+        if (absolute.startsWith(from + QLatin1Char('/'))) {
+            settings.lastCanvasPath = QDir::cleanPath(to + absolute.mid(from.size()));
+            moved.append(qMakePair(absolute, settings.lastCanvasPath));
+        }
+    }
+    for (const auto& pair : moved) {
+        settings.ReplaceRecent(pair.first, pair.second);
+    }
+    if (!moved.isEmpty()) {
+        settings.Save();
+        UpdateTitle();
+        UpdateCanvasesMenu();
+    }
+}
+
+void DocumentController::SetRenamePromptForTest(std::function<bool(const QString&, QString*)> prompt)
+{
+    s_renamePrompt = std::move(prompt);
+}
+
+void DocumentController::PromptRenameCanvas()
+{
+    CanvasSession* session = m_window->m_tabs ? m_window->m_tabs->Current() : nullptr;
+    if (!session) {
+        return;
+    }
+    QString name;
+    if (!PromptRenameName(session->DisplayName(), &name)) {
+        return;
+    }
+    QString error;
+    if (!RenameCanvas(session, name, &error)) {
+        ReportWarning(m_window, MainWindow::tr("Rename canvas"), error);
+    }
+}
+
+bool DocumentController::PromptRenameName(const QString& current, QString* nameOut)
+{
+    if (s_renamePrompt) {
+        return s_renamePrompt(current, nameOut);
+    }
+    bool accepted = false;
+    const QString value = QInputDialog::getText(m_window, MainWindow::tr("Rename canvas"),
+                                                MainWindow::tr("Canvas name:"), QLineEdit::Normal, current, &accepted);
+    if (!accepted) {
+        return false;
+    }
+    if (nameOut) {
+        *nameOut = value;
+    }
+    return true;
+}
+
+bool DocumentController::RenameCanvas(CanvasSession* session, const QString& rawName, QString* errorOut)
+{
+    auto fail = [errorOut](const QString& message) {
+        if (errorOut) {
+            *errorOut = message;
+        }
+        return false;
+    };
+    if (!session) {
+        return fail(MainWindow::tr("No canvas is open."));
+    }
+    const QString name = rawName.trimmed();
+    if (name.isEmpty()) {
+        return fail(MainWindow::tr("Canvas name cannot be empty."));
+    }
+    if (name.contains(QLatin1Char('/')) || name.contains(QLatin1Char('\\'))) {
+        return fail(MainWindow::tr("Canvas name cannot contain path separators."));
+    }
+
+    const QString oldPath = session->FilePath();
+    // 还没有落过盘的画布：只换会话名，标签立刻跟着变；保存时走「另存为」。
+    if (oldPath.isEmpty()) {
+        if (session->DisplayName() == name) {
+            return true;
+        }
+        session->SetDisplayNameOverride(name);
+        if (m_window->m_tabs) {
+            m_window->m_tabs->UpdateTabLabel(session);
+        }
+        UpdateTitle();
+        return true;
+    }
+
+    // 已保存的画布：在原目录里直接改文件名，标签随后由文件基名推出。
+    QString suffix = QFileInfo(oldPath).completeSuffix();
+    QString base = name;
+    if (!suffix.isEmpty() && base.endsWith(QLatin1Char('.') + suffix, Qt::CaseInsensitive)) {
+        base.chop(suffix.size() + 1);
+        if (base.isEmpty()) {
+            return fail(MainWindow::tr("Canvas name cannot be empty."));
+        }
+    }
+    const QString target = QFileInfo(oldPath).absolutePath() + QLatin1Char('/') + base +
+                           (suffix.isEmpty() ? QString() : QLatin1Char('.') + suffix);
+    if (target == QFileInfo(oldPath).absoluteFilePath()) {
+        return true;
+    }
+    if (QFileInfo::exists(target) && !SamePath(target, oldPath)) {
+        return fail(MainWindow::tr("A canvas file with this name already exists."));
+    }
+    if (!MoveCanvasFile(oldPath, target, errorOut)) {
+        return false;
+    }
+
+    const QString absoluteTarget = QFileInfo(target).absoluteFilePath();
+    if (m_window->m_tabs && m_window->m_tabs->Current() == session) {
+        m_window->m_filePath = absoluteTarget;
+    }
+    session->SetFilePath(absoluteTarget);
+    if (m_window->m_tabs) {
+        m_window->m_tabs->UpdateTabLabel(session);
+    }
+    if (SamePath(m_window->m_settings.lastCanvasPath, oldPath)) {
+        m_window->m_settings.lastCanvasPath = absoluteTarget;
+    }
+    m_window->m_settings.ReplaceRecent(oldPath, absoluteTarget);
+    m_window->m_settings.Save();
+    UpdateTitle();
+    LifecycleLog::LogCanvas(session->LogUid(), session->LogLabel(), QStringLiteral("Rename"),
+                            QDir::toNativeSeparators(oldPath) + QStringLiteral(" -> ") +
+                                QDir::toNativeSeparators(absoluteTarget));
+    m_window->statusBar()->showMessage(
+        MainWindow::tr("Canvas renamed: %1").arg(QFileInfo(absoluteTarget).completeBaseName()), 4000);
+    return true;
+}
+
+bool DocumentController::MoveCanvasFile(const QString& from, const QString& to, QString* errorOut)
+{
+    if (QFile::rename(from, to)) {
+        return true;
+    }
+    // 只改大小写时（文件系统不区分大小写）目标名会命中自己，先挪到临时名再落到目标名。
+    const QString temp = from + QStringLiteral(".rename-tmp");
+    QFile::remove(temp);
+    if (QFile::rename(from, temp)) {
+        if (QFile::rename(temp, to)) {
+            return true;
+        }
+        QFile::rename(temp, from);
+    }
+    if (errorOut) {
+        *errorOut = MainWindow::tr("Could not rename the file:\n%1").arg(QDir::toNativeSeparators(from));
+    }
+    return false;
 }
 
 bool DocumentController::SaveToFile(const QString& path)

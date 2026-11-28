@@ -1,0 +1,120 @@
+#include "app/CanvasSession.h"
+#include "app/CanvasTabsController.h"
+#include "app/DocumentController.h"
+#include "selftest/core/SelfTestContext.h"
+#include "selftest/core/SelftestEntries.h"
+#include "ui/mainwindow/MainWindow.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QMetaObject>
+#include <QTabBar>
+#include <QTabWidget>
+#include <QTemporaryDir>
+#include <QToolButton>
+
+namespace {
+
+bool WriteDummyCanvas(const QString& path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) {
+        return false;
+    }
+    file.write("{\"format\":\"StoryBoardCanvas\",\"version\":2}");
+    return true;
+}
+
+} // namespace
+
+void selftest::RunCanvasRenameTests(Context& ctx)
+{
+    // 1) 标签栏右侧的 + 按钮在位，点一下真的多出一个画布标签。
+    {
+        MainWindow window;
+        CanvasTabsController* tabs = window.Tabs();
+        const bool hasWidgets = tabs && tabs->NewCanvasButton() && tabs->CornerWidget();
+        ctx.Check(hasWidgets, QStringLiteral("标签栏右侧存在 + 按钮容器"),
+                  hasWidgets ? tabs->CornerWidget()->objectName() : QStringLiteral("(missing)"));
+        if (hasWidgets) {
+            const int before = tabs->Count();
+            tabs->NewCanvasButton()->click();
+            ctx.Check(tabs->Count() == before + 1, QStringLiteral("点 + 新建一个画布标签"),
+                      QStringLiteral("before=%1 after=%2").arg(before).arg(tabs->Count()));
+        }
+    }
+
+    // 2) 未落盘的画布改名：只换会话名，不产生文件，标签立即跟着变。
+    {
+        MainWindow window;
+        CanvasSession* session = window.Tabs() ? window.Tabs()->Current() : nullptr;
+        QString error;
+        const bool ok = session && window.Document()->RenameCanvas(session, QStringLiteral("  封面方案  "), &error);
+        const bool named = session && session->DisplayName() == QStringLiteral("封面方案");
+        ctx.Check(ok && named && session->FilePath().isEmpty(), QStringLiteral("未保存画布改名只改标签、不落盘"),
+                  error);
+    }
+
+    // 3) 已保存的画布：在原目录直接改文件名，会话路径 / 最近画布 / 窗口路径一起换。
+    {
+        QTemporaryDir temp;
+        MainWindow window;
+        CanvasSession* session = window.Tabs() ? window.Tabs()->Current() : nullptr;
+        const QString oldPath = temp.filePath(QStringLiteral("旧名字.sbcanvas"));
+        const QString newPath = temp.filePath(QStringLiteral("新名字.sbcanvas"));
+        const bool saved = temp.isValid() && session && window.Document()->SaveToFile(oldPath);
+        QString error;
+        const bool renamed = saved && window.Document()->RenameCanvas(session, QStringLiteral("新名字"), &error);
+        const bool filesOk = renamed && QFileInfo::exists(newPath) && !QFileInfo::exists(oldPath);
+        const bool pathOk = session && session->FilePath() == QFileInfo(newPath).absoluteFilePath();
+        const bool recentOk = window.Settings().recentCanvases.value(0) == QFileInfo(newPath).absoluteFilePath();
+        const bool labelOk = window.Tabs() && window.Tabs()->Tabs()->tabText(window.Tabs()->IndexOf(session)) ==
+                                                  QStringLiteral("新名字");
+        ctx.Check(filesOk && pathOk && recentOk && labelOk,
+                  QStringLiteral("已保存画布改名直接改原文件，路径与最近画布同步"), error);
+    }
+
+    // 4) 目标名已有别的文件：拒绝改名，旧文件与标签都不动。
+    {
+        QTemporaryDir temp;
+        MainWindow window;
+        CanvasSession* session = window.Tabs() ? window.Tabs()->Current() : nullptr;
+        const QString oldPath = temp.filePath(QStringLiteral("甲.sbcanvas"));
+        const QString busyPath = temp.filePath(QStringLiteral("乙.sbcanvas"));
+        const bool prepared =
+            temp.isValid() && WriteDummyCanvas(busyPath) && session && window.Document()->SaveToFile(oldPath);
+        QString error;
+        const bool renamed = prepared && window.Document()->RenameCanvas(session, QStringLiteral("乙"), &error);
+        const bool keptOld = QFileInfo::exists(oldPath) && QFileInfo::exists(busyPath);
+        ctx.Check(prepared && !renamed && keptOld && !error.isEmpty(), QStringLiteral("目标重名时拒绝改名并保留原文件"),
+                  error);
+    }
+
+    // 5) 空名与路径分隔符一律拒绝。
+    {
+        MainWindow window;
+        CanvasSession* session = window.Tabs() ? window.Tabs()->Current() : nullptr;
+        QString error;
+        const bool emptyRejected = session && !window.Document()->RenameCanvas(session, QStringLiteral("   "), &error);
+        const bool separatorRejected =
+            session && !window.Document()->RenameCanvas(session, QStringLiteral("a/b"), &error);
+        ctx.Check(emptyRejected && separatorRejected, QStringLiteral("空名与带分隔符的名字被拒绝"), error);
+    }
+
+    // 6) 双击标签接上改名：用注入的输入框返回值验证整条链路。
+    {
+        MainWindow window;
+        const int count = window.Tabs() ? window.Tabs()->Count() : 0;
+        DocumentController::SetRenamePromptForTest([](const QString&, QString* nameOut) {
+            *nameOut = QStringLiteral("双击改名");
+            return true;
+        });
+        QMetaObject::invokeMethod(window.Tabs()->Tabs()->tabBar(), "tabBarDoubleClicked", Qt::DirectConnection,
+                                  Q_ARG(int, 0));
+        DocumentController::SetRenamePromptForTest(nullptr);
+        CanvasSession* session = window.Tabs() ? window.Tabs()->SessionAt(0) : nullptr;
+        ctx.Check(count > 0 && session && session->DisplayName() == QStringLiteral("双击改名"),
+                  QStringLiteral("双击标签触发改名"), session ? session->DisplayName() : QString());
+    }
+}

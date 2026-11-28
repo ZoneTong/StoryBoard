@@ -1,17 +1,21 @@
 #include "app/CanvasTabsController.h"
 
 #include "app/CanvasSession.h"
+#include "app/DocumentController.h"
 #include "app/LifecycleLog.h"
 #include "app/Settings.h"
 #include "canvas/CanvasView.h"
 #include "items/CanvasItem.h"
 #include "scene/CanvasScene.h"
+#include "ui/icons/IconFactory.h"
 #include "ui/mainwindow/MainWindow.h"
 
 #include <QFileInfo>
+#include <QHBoxLayout>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTimer>
+#include <QToolButton>
 #include <QUndoStack>
 #include <utility>
 
@@ -34,6 +38,37 @@ CanvasTabsController::CanvasTabsController(MainWindow* window) : m_window(window
         CanvasSession* session = SessionAt(index);
         if (session) {
             m_window->CloseCanvasSession(session);
+        }
+    });
+
+    // 标签栏右侧常驻的「+」：QTabWidget 的 corner 与标签栏同一行、右对齐，
+    // 不参与滚动，也不会像额外标签那样被 canCloseCurrent 之类逻辑误伤。
+    m_corner = new QWidget(m_tabs);
+    m_corner->setObjectName(QStringLiteral("CanvasCorner"));
+    auto* cornerLayout = new QHBoxLayout(m_corner);
+    // 右侧留 2px，按钮不贴住标签栏边缘。
+    cornerLayout->setContentsMargins(0, 0, 2, 0);
+    cornerLayout->setSpacing(0);
+    m_newCanvasButton = new QToolButton(m_corner);
+    m_newCanvasButton->setObjectName(QStringLiteral("NewCanvasButton"));
+    // 与文件菜单的「新建」同一枚图标（纸页 + 加号），比裸文字「+」更像标签栏自己的按钮。
+    m_newCanvasButton->setIcon(IconFactory::Make(IconId::NEW, QColor(58, 64, 80), 16));
+    m_newCanvasButton->setIconSize(QSize(16, 16));
+    m_newCanvasButton->setAutoRaise(true);
+    m_newCanvasButton->setFixedSize(26, 26);
+    m_newCanvasButton->setToolTip(MainWindow::tr("Create an empty canvas (Ctrl+N)"));
+    cornerLayout->addWidget(m_newCanvasButton);
+    m_tabs->setCornerWidget(m_corner, Qt::TopRightCorner);
+    QObject::connect(m_newCanvasButton, &QToolButton::clicked, m_window, [this]() { m_window->NewCanvas(); });
+
+    // 双击标签改名：只用 tabBar 自己的信号（Qt 6.5 一定有），空白处给 -1 直接忽略。
+    QObject::connect(m_tabs->tabBar(), &QTabBar::tabBarDoubleClicked, m_window, [this](int index) {
+        if (index < 0 || index >= m_sessions.size()) {
+            return;
+        }
+        m_tabs->setCurrentIndex(index);
+        if (DocumentController* document = m_window->Document()) {
+            document->PromptRenameCanvas();
         }
     });
 }
@@ -281,4 +316,8 @@ void CanvasTabsController::RefreshLabels()
 void CanvasTabsController::SetTabBarVisible(bool visible)
 {
     m_tabs->tabBar()->setVisible(visible);
+    // 隐藏 tabBar 后 corner 控件仍会“可见但零高”，必须显式收放。
+    if (m_corner) {
+        m_corner->setVisible(visible);
+    }
 }

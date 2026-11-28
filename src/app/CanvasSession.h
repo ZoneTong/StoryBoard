@@ -24,14 +24,20 @@ class CanvasSession {
     QUndoStack* Undo() const { return m_undo; }
 
     QString FilePath() const { return m_filePath; }
-    void SetFilePath(const QString& path) { m_filePath = path; }
+    // 落到文件上就等于有了正式名字：清掉会话名，标签回到文件基名。
+    void SetFilePath(const QString& path)
+    {
+        m_filePath = path;
+        m_displayNameOverride.clear();
+    }
 
     int UntitledNo() const { return m_untitledNo; }
     // 本次运行内唯一的画布序号，用于日志区分同名画布。
     int CanvasNo() const { return m_canvasNo; }
     // 自动备份用的稳定标识：每个会话一份，写 recovery/<id>.sbcanvas 与同名 .json。
     QString RecoveryId() const { return m_recoveryId; }
-    // 从恢复文件打开时使用的显示名（「原名（恢复）」），不带文件路径。
+    // 会话级显示名：双击标签改名写入，或从恢复文件打开时写成「原名（恢复）」。
+    // 不含路径；落到文件上后由 SetFilePath 清空，标签改跟文件名。
     void SetDisplayNameOverride(const QString& name);
     QString DisplayNameOverride() const { return m_displayNameOverride; }
     // 标签名：文件基名；没保存过的画布按编号叫「未命名画布 N」。

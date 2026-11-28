@@ -2,6 +2,7 @@
 
 #include <QString>
 #include <QStringList>
+#include <functional>
 
 class CanvasSession;
 class MainWindow;
@@ -22,6 +23,17 @@ class DocumentController {
     bool LoadCanvasFile(const QString& path, bool showErrors, QString* errorOut = nullptr);
     bool SaveCanvas();
     bool SaveCanvasAs();
+    // 双击标签后的改名入口：弹一次输入框，再交给 RenameCanvas 校验与落盘。
+    void PromptRenameCanvas();
+    // 只改名字、不动内容：未落盘的只换会话名；已保存的在原目录改文件名；
+    // 目标重名或文件改不动时什么都不改，只回一条错误。
+    bool RenameCanvas(CanvasSession* session, const QString& name, QString* errorOut = nullptr);
+    // 自检注入：返回 false 表示取消，nameOut 是用户输入的原文。
+    static void SetRenamePromptForTest(std::function<bool(const QString&, QString*)> prompt);
+    // 画布目录搬家：把旧目录内容整体搬到新目录（失败不阻断），再把打开的画布与最近列表改到新路径。
+    void MigrateCanvasesDirectory(const QString& fromDir, const QString& toDir);
+    // 自检注入：返回 false 表示不搬，避免离屏下弹出确认框。
+    static void SetMigrateConfirmForTest(std::function<bool(int)> confirm);
     void ExportExcalidraw();
     void ExportCustomShape();
     bool SaveToFile(const QString& path);
@@ -39,6 +51,13 @@ class DocumentController {
   private:
     // 复制品名字：原名 + 「副本」，重名时递增编号。
     QString CopyNameFor(const QString& baseName) const;
+    bool PromptRenameName(const QString& current, QString* nameOut);
+    // 同目录改名；只改大小写时先落临时名再落到目标名。
+    bool MoveCanvasFile(const QString& from, const QString& to, QString* errorOut);
+    // 搬家后把落在旧目录里的会话路径与最近画布记录改到新目录。
+    void RelocateCanvasPaths(const QString& fromDir, const QString& toDir);
 
     MainWindow* m_window = nullptr;
+    static std::function<bool(const QString&, QString*)> s_renamePrompt;
+    static std::function<bool(int)> s_migrateConfirm;
 };
