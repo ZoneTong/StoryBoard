@@ -1,3 +1,4 @@
+#include "io/ImageCompression.h"
 #include "io/ImageStore.h"
 #include "items/CanvasItem.h"
 #include "items/geometry/ShapePathBuilder.h"
@@ -100,7 +101,9 @@ QJsonObject CanvasScene::ToJson() const
     case BackgroundType::IMAGE:
         background.insert(QStringLiteral("type"), QStringLiteral("image"));
         background.insert(QStringLiteral("mode"), BackgroundModeToString(m_background.mode));
-        background.insert(QStringLiteral("image"), EncodePixmap(m_background.image));
+        // 画布背景最多按画布尺寸的 2 倍存：拉伸铺满时再大也只是插值。
+        const QPixmap storedBackground = ImageCompression::FitForDisplay(m_background.image, CanvasSize());
+        background.insert(QStringLiteral("image"), EncodePixmap(storedBackground));
         break;
     }
     root.insert(QStringLiteral("background"), background);
@@ -153,7 +156,11 @@ QJsonObject CanvasScene::ToJson() const
         itemJson.insert(QStringLiteral("opacity"), item->ItemOpacity());
         if (auto* shape = dynamic_cast<ShapeAbstractItem*>(item); shape && shape->HasFillImage()) {
             // 以图元当前像素重新签发 id：复制 / 粘贴 / 换图后内容与 id 必然一致。
-            const QString id = ImageStore::Store(&imagesTable, shape->FillImage());
+            // 落盘前按显示尺寸收一次像素（平铺模式例外：整张图按原尺寸重复铺，不缩）。
+            const QSizeF displaySize =
+                shape->FillImageMode() == ImageFill::Mode::TILE ? QSizeF() : shape->ContentSize();
+            const QPixmap storedPixmap = ImageCompression::FitForDisplay(shape->FillImage(), displaySize);
+            const QString id = ImageStore::Store(&imagesTable, storedPixmap);
             if (!id.isEmpty()) {
                 usedImageIds.insert(id);
                 itemJson.insert(QStringLiteral("fillImageId"), id);

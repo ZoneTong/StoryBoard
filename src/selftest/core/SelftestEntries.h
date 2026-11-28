@@ -55,5 +55,6 @@ void RunExcalidrawFormatTests(Context& ctx);
 void RunLineSplitTests(Context& ctx);
 void RunShapesClusterTests(Context& ctx);
 void RunImageFillTests(Context& ctx);
+void RunImageCompressionTests(Context& ctx);
 
 } // namespace selftest

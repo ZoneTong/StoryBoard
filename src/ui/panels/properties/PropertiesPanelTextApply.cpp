@@ -1,6 +1,7 @@
 // 属性面板的文字与填充图片应用方法：文字正文 / 字体 / 颜色的 Memento 写回，
 // 以及背景图片的选择、清除与摆放方式。与填充 / 描线基类批量修改同属 PropertiesPanel，
 // 按职责拆到本翻译单元，控制单文件行数。
+#include "io/ImageCompression.h"
 #include "items/CanvasItem.h"
 #include "items/geometry/ShapeMeta.h"
 #include "items/properties/FillAttributes.h"
@@ -102,7 +103,10 @@ void PropertiesPanel::ChooseFillImage()
             return;
         }
         // 替换图片同时重置为拉伸模式，与原整份状态命令语义一致。
-        fill->SetFillImage(pixmap, ImageFill::Mode::STRETCH);
+        // 需求 16：换图后按该图元显示尺寸压一次像素，避免把原图分辨率整份带进画布。
+        auto* shapeItem = dynamic_cast<ShapeAbstractItem*>(fill);
+        const QSizeF displaySize = shapeItem ? shapeItem->ContentSize() : QSizeF();
+        fill->SetFillImage(ImageCompression::FitForDisplay(pixmap, displaySize), ImageFill::Mode::STRETCH);
     });
 }
 

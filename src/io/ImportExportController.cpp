@@ -9,6 +9,7 @@
 #include "canvas/CanvasView.h"
 #include "io/BatchPageExport.h"
 #include "io/ExportWriter.h"
+#include "io/ImageCompression.h"
 #include "items/CanvasItem.h"
 #include "items/lines/CurveItem.h"
 #include "items/properties/ImageFill.h"
@@ -416,8 +417,9 @@ void ImportExportController::ImportImageFiles(const QStringList& files)
 
         // 需求 14：插入图片生成的是矩形图元，图片只作为它的背景（在填充样式之下）。
         // 填充与描线都是透明无色，图片本身承担视觉；不再产生图片类型图元。
+        // 需求 16：只保留显示尺寸 2 倍的像素，原图有多大不再直接搬进画布。
         auto* item = ShapeFactory::Create(ShapeType::RECTANGLE);
-        item->SetFillImage(pixmap, ImageFill::Mode::STRETCH);
+        item->SetFillImage(ImageCompression::FitForDisplay(pixmap, size), ImageFill::Mode::STRETCH);
         item->SetStyle(QColor(Qt::transparent), QColor(Qt::transparent), 1.0);
         item->SetFillStyle(FillStyle::NONE);
         item->SetName(QFileInfo(file).fileName());

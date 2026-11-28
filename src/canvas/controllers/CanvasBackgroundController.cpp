@@ -1,6 +1,7 @@
 #include "canvas/controllers/CanvasBackgroundController.h"
 
 #include "app/TestMode.h"
+#include "io/ImageCompression.h"
 #include "scene/CanvasScene.h"
 #include "ui/mainwindow/MainWindow.h"
 
@@ -59,7 +60,8 @@ void CanvasBackgroundController::ReplaceCanvasBackgroundImage()
 
     CanvasBackground background;
     background.type = BackgroundType::IMAGE;
-    background.image = QPixmap::fromImage(image);
+    // 需求 16：背景按画布尺寸的 2 倍存，铺满画布时再大也只是插值。
+    background.image = ImageCompression::FitForDisplay(QPixmap::fromImage(image), m_window->m_scene->CanvasSize());
     background.mode = m_window->m_scene->canvasBackground().type == BackgroundType::IMAGE
                           ? m_window->m_scene->canvasBackground().mode
                           : BackgroundMode::STRETCH;

@@ -113,6 +113,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunLineSplitTests(ctx);
     selftest::RunShapesClusterTests(ctx);
     selftest::RunImageFillTests(ctx);
+    selftest::RunImageCompressionTests(ctx);
     selftest::RunMultiCanvasTests(ctx);
 
     int passCount = 0;
