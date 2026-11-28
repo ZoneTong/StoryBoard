@@ -162,7 +162,7 @@ if [ -n "$EXPECTED_PASSED" ]; then
 elif [ "$PLATFORM" = windows ]; then
     # 自检条数随功能增加而变，这里跟随当前的实测值（1514）；新增/删除自检时同批更新，
     # 也可以显式传 --expected-passed <n> 覆盖，或传 0 表示只要求「全是 0 failed」。
-    EXPECTED_PASSED=1514
+    EXPECTED_PASSED=1576
 else
     EXPECTED_PASSED=0
 fi
@@ -564,3 +564,6 @@ fi
 if [ "$SKIP_SELF_TEST" -eq 0 ]; then
     printf 'Self-test report: %s\n' "$PACKAGE_DIR/$REPORT_NAME"
 fi
+
+
+

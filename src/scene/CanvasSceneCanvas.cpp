@@ -325,7 +325,7 @@ void CanvasScene::DrawCanvasBackground(QPainter* painter, const QRectF& area, bo
         DrawCheckerboard(painter, canvas);
     }
 
-    // 有色背景或背景图时，棋盘格被遮住，长度参照改为 32px 参考网格（主网格 160px），
+    // 有色背景或背景图时，棋盘格被遮住，改用 32px 备用参考网格（棋盘格半格，主网格 160px），
     // 不依赖用户是否手动打开辅助网格，保证任何背景都有统一的 1 格 = 32px 参照。
     const bool backgroundGrid = m_background.type != BackgroundType::NONE && IsLayerVisible(BackgroundLayerId);
     if (!includeGrid && !backgroundGrid) {
@@ -337,7 +337,7 @@ void CanvasScene::DrawCanvasBackground(QPainter* painter, const QRectF& area, bo
         return;
     }
     const bool drawMinor = zoom >= 0.32;
-    // 网格步长与棋盘格一致：1 格 = 32px，每 5 格一条主网格线（160px）。
+    // 网格步长是棋盘格的一半：1 格 32px（棋盘格 64px），每 5 格一条主网格线（160px）。
     constexpr qreal STEP = 32.0;
 
     QPen minorPen(QColor(15, 23, 42, 13));

@@ -196,6 +196,15 @@
     </message></context>
 <context>
     <name>CanvasView</name><message>
+        <source>Lock item</source>
+        <translation>锁定图元</translation>
+    </message><message>
+        <source>Unlock item</source>
+        <translation>解锁图元</translation>
+    </message><message>
+        <source>Open link</source>
+        <translation>打开链接</translation>
+    </message><message>
         <source>The current layer is locked or hidden; drawing is unavailable. Unlock or switch layers in the layer panel first.</source>
         <translation>当前图层已锁定或已隐藏，无法在该图层绘制。请先在右侧图层面板解锁或切换图层。</translation>
     </message><message>
@@ -558,6 +567,24 @@
 
 <context>
     <name>PropertiesPanel</name><message>
+        <source> · Locked; properties are read-only</source>
+        <translation> · 已锁定，属性只读</translation>
+    </message><message>
+        <source>Lock item</source>
+        <translation>锁定图元</translation>
+    </message><message>
+        <source>Lock item (selectable, not editable)</source>
+        <translation>锁定图元（可选中，不可编辑）</translation>
+    </message><message>
+        <source>Link</source>
+        <translation>链接</translation>
+    </message><message>
+        <source>Open</source>
+        <translation>打开</translation>
+    </message><message>
+        <source>Open link</source>
+        <translation>打开链接</translation>
+    </message><message>
         <source>Item type</source>
         <translation>图元类型</translation>
     </message><message>
@@ -920,6 +947,33 @@
         <location filename="../src/ui/panels/properties/PropertiesPanelContentCard.cpp" line="114"/>
         <source>Italic</source>
         <translation>斜体</translation>
+    </message><message>
+        <source>Underline</source>
+        <translation>下划线</translation>
+    </message><message>
+        <source>Strike out</source>
+        <translation>删除线</translation>
+    </message><message>
+        <source>Text alignment and direction</source>
+        <translation>文字对齐与方向</translation>
+    </message><message>
+        <source>Align text left</source>
+        <translation>文字左对齐</translation>
+    </message><message>
+        <source>Center text</source>
+        <translation>文字居中</translation>
+    </message><message>
+        <source>Align text right</source>
+        <translation>文字右对齐</translation>
+    </message><message>
+        <source>Vertical text (one column, right to left)</source>
+        <translation>竖排文字（单列，自右向左）</translation>
+    </message><message>
+        <source>Align text</source>
+        <translation>对齐文字</translation>
+    </message><message>
+        <source>Change text direction</source>
+        <translation>修改文字方向</translation>
     </message><message>
         <location filename="../src/ui/panels/properties/PropertiesPanelContentCard.cpp" line="169"/>
         <location filename="../src/ui/panels/properties/PropertiesPanelContentCard.cpp" line="192"/>
@@ -3553,6 +3607,54 @@ In edit mode, items on visible, unlocked layers can be edited</source>
 %1</source>
         <translation>复制画布失败：
 %1</translation>
+    </message><message>
+        <source>A canvas file with this name already exists.</source>
+        <translation>已存在同名画布文件。</translation>
+    </message><message>
+        <source>Move canvas folder</source>
+        <translation>搬迁画布目录</translation>
+    </message><message>
+        <source>Move %1 items from
+%2
+to
+%3?
+Files are copied first and the old copies are removed only after the copy succeeds.</source>
+        <translation>把 %1 项内容从
+%2
+搬到
+%3？
+先复制再删除旧文件，复制成功才会清掉旧副本。</translation>
+    </message><message>
+        <source>Moved %1 items to the new canvas folder</source>
+        <translation>已把 %1 项内容搬到新的画布目录</translation>
+    </message><message>
+        <source>%1 items moved, %2 failed.
+%3</source>
+        <translation>已搬 %1 项，%2 项失败。
+%3</translation>
+    </message><message>
+        <source>Rename canvas</source>
+        <translation>重命名画布</translation>
+    </message><message>
+        <source>Canvas name:</source>
+        <translation>画布名称：</translation>
+    </message><message>
+        <source>No canvas is open.</source>
+        <translation>当前没有打开的画布。</translation>
+    </message><message>
+        <source>Canvas name cannot be empty.</source>
+        <translation>画布名称不能为空。</translation>
+    </message><message>
+        <source>Canvas name cannot contain path separators.</source>
+        <translation>画布名称不能包含路径分隔符。</translation>
+    </message><message>
+        <source>Canvas renamed: %1</source>
+        <translation>画布已重命名：%1</translation>
+    </message><message>
+        <source>Could not rename the file:
+%1</source>
+        <translation>无法重命名文件：
+%1</translation>
     </message>
 </context>
 <context>
@@ -3791,6 +3893,18 @@ In edit mode, items on visible, unlocked layers can be edited</source>
         <source>Canvas storage</source>
         <translation>画布存储</translation>
     </message><message>
+        <source>Change…</source>
+        <translation>更改…</translation>
+    </message><message>
+        <source>Choose canvas folder</source>
+        <translation>选择画布文件夹</translation>
+    </message><message>
+        <source>Move everything from the old folder (images and subfolders included)</source>
+        <translation>把旧目录内容整体搬过去（含图片、子目录）</translation>
+    </message><message>
+        <source>Move everything from the old folder (images and subfolders included) · %1 items</source>
+        <translation>把旧目录内容整体搬过去（含图片、子目录）· 共 %1 项</translation>
+    </message><message>
         <location filename="../src/ui/settings/SettingsDialogCanvasPage.cpp" line="73"/>
         <source>Open folder</source>
         <translation>打开文件夹</translation>
@@ -3861,6 +3975,12 @@ In edit mode, items on visible, unlocked layers can be edited</source>
     </message><message>
         <source>Log folder</source>
         <translation>日志目录</translation>
+    </message><message>
+        <source>Choose log folder</source>
+        <translation>选择日志目录</translation>
+    </message><message>
+        <source>Takes effect right away; logs already written stay in the old folder. The default folder is used again when you restore defaults.</source>
+        <translation>立即生效；已经写下的日志留在原目录。恢复默认设置时回到默认目录。</translation>
     </message></context>
 <context>
     <name>ShapeAbstractItem</name><message>
@@ -5825,4 +5945,10 @@ Use the checkbox to show or hide it.</source>
     </message>
 </context>
 </TS>
+
+
+
+
+
+
 

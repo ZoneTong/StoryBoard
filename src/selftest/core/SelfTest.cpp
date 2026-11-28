@@ -70,6 +70,9 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunStackingPriorityTests(ctx);
     selftest::RunLayerVisibilityLockTests(ctx);
     selftest::RunTextItemTests(ctx);
+    selftest::RunTextLayoutTests(ctx);
+    selftest::RunItemLockLinkTests(ctx);
+    selftest::RunHeadlessExportTests(ctx);
     selftest::RunShapeItemTests(ctx);
     selftest::RunBindingBehaviorTests(ctx);
     selftest::RunAngleAxisTests(ctx);
@@ -101,6 +104,9 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunLineArtConverterTests(ctx);
     selftest::RunLineArtBackgroundTests(ctx);
     selftest::RunRecentCanvasTests(ctx);
+    selftest::RunCanvasRenameTests(ctx);
+    selftest::RunExportMenuTests(ctx);
+    selftest::RunCanvasDirectoryTests(ctx);
     selftest::RunAlignmentTests(ctx);
     selftest::RunAlignmentMenuTests(ctx);
     selftest::RunGroupBoolOpsTests(ctx);
