@@ -26,6 +26,33 @@ QColor NormalizedColor(const QColor& color)
 
 } // namespace
 
+QString TextAttributes::AlignKey(TextAlign align)
+{
+    switch (align) {
+    case TextAlign::CENTER:
+        return QStringLiteral("center");
+    case TextAlign::RIGHT:
+        return QStringLiteral("right");
+    case TextAlign::LEFT:
+        break;
+    }
+    return QStringLiteral("left");
+}
+
+TextAlign TextAttributes::AlignFromKey(const QString& key, TextAlign fallback)
+{
+    if (key == QStringLiteral("center")) {
+        return TextAlign::CENTER;
+    }
+    if (key == QStringLiteral("right")) {
+        return TextAlign::RIGHT;
+    }
+    if (key == QStringLiteral("left")) {
+        return TextAlign::LEFT;
+    }
+    return fallback;
+}
+
 QFont TextAttributes::DefaultFont(qreal pointSize)
 {
     QFont font;
@@ -55,18 +82,35 @@ void TextAttributes::SetTextColor(const QColor& color)
     SetTextFormat(m_text, m_font, color);
 }
 
+void TextAttributes::SetTextAlignMode(TextAlign align)
+{
+    m_align = align;
+    m_alignExplicit = true;
+    TextChanged();
+}
+
+void TextAttributes::SetTextVertical(bool vertical)
+{
+    if (m_vertical == vertical) {
+        return;
+    }
+    m_vertical = vertical;
+    m_baseSize = Measure(m_text, m_font, m_vertical);
+    TextChanged();
+}
+
 void TextAttributes::SetTextFormat(const QString& text, const QFont& font, const QColor& color)
 {
     m_text = text;
     m_font = NormalizedFont(font);
     m_color = NormalizedColor(color);
-    m_baseSize = Measure(m_text, m_font);
+    m_baseSize = Measure(m_text, m_font, m_vertical);
     TextChanged();
 }
 
 TextAttributesState TextAttributes::TextAttributeState() const
 {
-    return TextAttributesState{m_text, m_font, m_color, m_baseSize};
+    return TextAttributesState{m_text, m_font, m_color, m_baseSize, m_align, m_vertical};
 }
 
 void TextAttributes::ApplyTextAttributeState(const TextAttributesState& state)
@@ -74,7 +118,10 @@ void TextAttributes::ApplyTextAttributeState(const TextAttributesState& state)
     m_text = state.text;
     m_font = NormalizedFont(state.font);
     m_color = NormalizedColor(state.color);
-    m_baseSize = state.baseSize.isEmpty() ? Measure(m_text, m_font) : state.baseSize;
+    m_align = state.align;
+    m_alignExplicit = true;
+    m_vertical = state.vertical;
+    m_baseSize = state.baseSize.isEmpty() ? Measure(m_text, m_font, m_vertical) : state.baseSize;
     TextChanged();
 }
 
@@ -88,11 +135,13 @@ void TextAttributes::WriteTextJson(QJsonObject& json) const
     json.insert(QStringLiteral("italic"), m_font.italic());
     json.insert(QStringLiteral("underline"), m_font.underline());
     json.insert(QStringLiteral("strikeOut"), m_font.strikeOut());
+    json.insert(QStringLiteral("textAlign"), AlignKey(m_align));
+    json.insert(QStringLiteral("vertical"), m_vertical);
     json.insert(QStringLiteral("baseWidth"), m_baseSize.width());
     json.insert(QStringLiteral("baseHeight"), m_baseSize.height());
 }
 
-void TextAttributes::ReadTextJson(const QJsonObject& json)
+void TextAttributes::ReadTextJson(const QJsonObject& json, TextAlign fallbackAlign)
 {
     m_text = json.value(QStringLiteral("text")).toString();
 
@@ -110,17 +159,37 @@ void TextAttributes::ReadTextJson(const QJsonObject& json)
         m_color = QColor(30, 41, 59);
     }
 
+    m_alignExplicit = json.contains(QStringLiteral("textAlign"));
+    m_align = AlignFromKey(json.value(QStringLiteral("textAlign")).toString(), fallbackAlign);
+    m_vertical = json.value(QStringLiteral("vertical")).toBool(false);
+
     const QSizeF storedBase(json.value(QStringLiteral("baseWidth")).toDouble(0.0),
                             json.value(QStringLiteral("baseHeight")).toDouble(0.0));
-    m_baseSize = (storedBase.width() > 0.0 && storedBase.height() > 0.0) ? storedBase : Measure(m_text, m_font);
+    m_baseSize =
+        (storedBase.width() > 0.0 && storedBase.height() > 0.0) ? storedBase : Measure(m_text, m_font, m_vertical);
     TextChanged();
 }
 
-QSizeF TextAttributes::Measure(const QString& text, const QFont& font)
+QSizeF TextAttributes::Measure(const QString& text, const QFont& font, bool vertical)
 {
     const QFont effective = NormalizedFont(font);
     const QFontMetricsF metrics(effective);
     const QStringList lines = text.split(QLatin1Char('\n'), Qt::KeepEmptyParts);
+
+    if (vertical) {
+        // 单列式竖排：一列一个字，列自右向左，因此宽度按列数、高度按最长一列的字数算。
+        const qreal columnWidth = metrics.height();
+        const qreal step = metrics.lineSpacing();
+        const int columnCount = qMax(1, lines.size());
+        qreal tallest = metrics.height();
+        for (const QString& column : lines) {
+            const int characterCount = qMax(0, column.size());
+            const qreal height = metrics.ascent() + metrics.descent() + step * qMax(0, characterCount - 1);
+            tallest = qMax(tallest, height);
+        }
+        return QSizeF(qMax<qreal>(MINIMUM_WIDTH, columnWidth * columnCount + 2.0 * PADDING),
+                      qMax<qreal>(MINIMUM_HEIGHT, tallest + 2.0 * PADDING));
+    }
 
     qreal width = 0.0;
     for (const QString& line : lines) {

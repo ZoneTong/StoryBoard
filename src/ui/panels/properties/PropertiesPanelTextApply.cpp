@@ -18,17 +18,28 @@
 #include <QPixmap>
 #include <QUndoStack>
 
-void PropertiesPanel::ChangeSelectedTexts(const QString& text, const std::function<void(TextItemState&)>& mutate)
+void PropertiesPanel::ChangeSelectedTexts(const QString& text, const std::function<void(TextItemState&)>& mutate,
+                                          const std::function<bool(TextItem*)>& filter)
 {
     const QList<TextItem*> texts = SelectedTexts();
     if (texts.isEmpty() || !m_scene || !m_scene->UndoStack()) {
         return;
     }
 
+    QList<TextItem*> targets;
+    for (TextItem* item : texts) {
+        if (!filter || filter(item)) {
+            targets.append(item);
+        }
+    }
+    if (targets.isEmpty()) {
+        return;
+    }
+
     QList<TextItemState> beforeStates;
     QList<TextItemState> afterStates;
     bool changed = false;
-    for (TextItem* item : texts) {
+    for (TextItem* item : targets) {
         const TextItemState before = item->State();
         TextItemState after = before;
         mutate(after);
@@ -42,8 +53,8 @@ void PropertiesPanel::ChangeSelectedTexts(const QString& text, const std::functi
 
     QUndoStack* undo = m_scene->UndoStack();
     undo->beginMacro(text);
-    for (int i = 0; i < texts.size(); ++i) {
-        undo->push(new TextItemCommand(m_scene, texts.at(i), beforeStates.at(i), afterStates.at(i), text));
+    for (int i = 0; i < targets.size(); ++i) {
+        undo->push(new TextItemCommand(m_scene, targets.at(i), beforeStates.at(i), afterStates.at(i), text));
     }
     undo->endMacro();
     Refresh();
@@ -67,10 +78,46 @@ void PropertiesPanel::ApplyTextFont(const QFont& font)
         if (state.font == font) {
             return;
         }
+        const QSizeF oldBase = state.baseSize;
+        const QSizeF oldSize = state.size;
         state.font = font;
-        state.baseSize = TextItem::Measure(state.text, state.font);
-        state.size = state.baseSize;
+        state.baseSize = TextItem::Measure(state.text, state.font, state.vertical);
+        // 手动缩放过的文字按旧比例还原，改字体不会把它打回自然尺寸。
+        const bool canKeepScale = !oldBase.isEmpty() && !oldSize.isEmpty();
+        state.size = canKeepScale ? QSizeF(state.baseSize.width() * oldSize.width() / oldBase.width(),
+                                           state.baseSize.height() * oldSize.height() / oldBase.height())
+                                  : state.baseSize;
     });
+}
+
+void PropertiesPanel::ApplyTextAlign(int align)
+{
+    if (align < static_cast<int>(TextAlign::LEFT) || align > static_cast<int>(TextAlign::RIGHT)) {
+        return;
+    }
+    const TextAlign mode = static_cast<TextAlign>(align);
+    ChangeSelectedTexts(tr("Align text"), [mode](TextItemState& state) {
+        if (state.align == mode) {
+            return;
+        }
+        state.align = mode;
+    });
+}
+
+void PropertiesPanel::ApplyTextVertical(bool vertical)
+{
+    // 容器文字的排版由容器决定，只对独立文字生效。
+    ChangeSelectedTexts(
+        tr("Change text direction"),
+        [vertical](TextItemState& state) {
+            if (state.vertical == vertical) {
+                return;
+            }
+            state.vertical = vertical;
+            state.baseSize = TextItem::Measure(state.text, state.font, vertical);
+            state.size = state.baseSize;
+        },
+        [](TextItem* item) { return item->ContainerUid().isEmpty(); });
 }
 
 void PropertiesPanel::ApplyTextColor(const QColor& color)

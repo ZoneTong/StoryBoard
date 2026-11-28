@@ -32,10 +32,11 @@ class TextItem : public CanvasItem, public TextAttributes {
 
     QSizeF NaturalSize() const { return TextNaturalSize(); }
     QString Text() const { return TextContent(); }
-    static QSizeF Measure(const QString& text, const QFont& font);
+    static QSizeF Measure(const QString& text, const QFont& font, bool vertical = false);
     // 容器文字：非空时表示这段文字归属该 uid 的图形，位置与换行由容器决定。
+    // 容器文字不支持竖排；未显式选过对齐时沿用旧的居中排版。
     QString ContainerUid() const { return m_containerUid; }
-    void SetContainerUid(const QString& uid) { m_containerUid = uid.trimmed(); }
+    void SetContainerUid(const QString& uid);
     // 容器文字的排版尺寸：宽度取容器内宽，高度按换行后的行数算，供容器同步使用。
     QSizeF ContainerLayoutSize(qreal width) const;
     // 按容器宽度折行后的正文行，容器文字绘制与字形轮廓共用同一份结果。

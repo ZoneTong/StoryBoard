@@ -99,6 +99,8 @@ PropertiesPanel::PropertiesPanel(CanvasScene* scene, QWidget* parent) : QWidget(
     layout->addWidget(m_contentCard->TextContentRow());
     layout->addWidget(m_contentCard->TextColorRow());
     layout->addWidget(m_contentCard->TextFontRow());
+    // 对齐与竖排单独一行，必须显式挂进内容布局：只建在卡片里不会出现在面板上。
+    layout->addWidget(m_contentCard->TextLayoutRow());
 
     // 需求 1 行序（与菜单、工具栏、属性窗统一）：
     // 填充样式 → 填充颜色 → （需求 13 引入的背景图片） → 描线样式 → 描线颜色 → 描线宽度。
@@ -148,6 +150,8 @@ PropertiesPanel::PropertiesPanel(CanvasScene* scene, QWidget* parent) : QWidget(
             &PropertiesPanel::ApplyBorderWidth);
     connect(m_contentCard, &PropertiesPanelContentCard::textContentChosen, this, &PropertiesPanel::ApplyTextContent);
     connect(m_contentCard, &PropertiesPanelContentCard::textFontChosen, this, &PropertiesPanel::ApplyTextFont);
+    connect(m_contentCard, &PropertiesPanelContentCard::textAlignChosen, this, &PropertiesPanel::ApplyTextAlign);
+    connect(m_contentCard, &PropertiesPanelContentCard::textVerticalChosen, this, &PropertiesPanel::ApplyTextVertical);
     connect(m_contentCard, &PropertiesPanelContentCard::textColorChosen, this, &PropertiesPanel::ApplyTextColor);
     connect(m_valueCard, &PropertiesPanelValueCard::opacityChosen, this, &PropertiesPanel::ApplyOpacity);
     connect(m_valueCard, &PropertiesPanelValueCard::cornerRadiusChosen, this, &PropertiesPanel::ApplyCornerRadius);

@@ -5,17 +5,137 @@
 
 #include <QFontMetricsF>
 #include <QJsonObject>
+#include <QList>
 #include <QPainter>
 #include <QPainterPath>
+#include <QTransform>
 #include <QtMath>
 
 namespace {
 // 普通文字沿用画板自己的 12px 内边距；容器文字与 Excalidraw 的 bound text 对齐，取 5px。
 constexpr qreal TEXT_PADDING = 12.0;
 constexpr qreal CONTAINER_TEXT_PADDING = 5.0;
+
+// 竖排里的常见标点要侧转 90°，否则“，”会躺倒、括号像在吞字。
+bool IsVerticalRotatedPunctuation(QChar character)
+{
+    switch (character.unicode()) {
+    case 0x3001: // 、
+    case 0x3002: // 。
+    case 0xFF0C: // ，
+    case 0xFF0E: // ．
+    case 0xFF1A: // ：
+    case 0xFF1B: // ；
+    case 0xFF1F: // ？
+    case 0xFF01: // ！
+    case 0xFF08: // （
+    case 0xFF09: // ）
+    case 0x3008: // 〈
+    case 0x3009: // 〉
+    case 0x300A: // 《
+    case 0x300B: // 》
+    case 0x3010: // 【
+    case 0x3011: // 】
+    case 0x301C: // ～
+    case 0x2026: // …
+    case 0x2014: // —
+    case 0x2018:
+    case 0x2019:
+    case 0x201C:
+    case 0x201D:
+        return true;
+    default:
+        return false;
+    }
 }
 
+// 单列式竖排：一列一个字，列自右向左；text 的 '\n' 表示换列。
+struct VerticalGlyph {
+    QString text;
+    qreal centerX = 0.0;
+    qreal baseline = 0.0;
+    qreal advance = 0.0;
+    bool rotated = false;
+};
+
+QList<VerticalGlyph> LayoutVerticalGlyphs(const QString& text, const QFont& font, const QSizeF& area, TextAlign align,
+                                          const QFontMetricsF& metrics)
+{
+    QList<VerticalGlyph> glyphs;
+    const QStringList columns = text.split(QLatin1Char('\n'), Qt::KeepEmptyParts);
+    const qreal columnWidth = metrics.height();
+    const qreal step = metrics.lineSpacing();
+    const qreal blockWidth = columnWidth * qMax(1, columns.size());
+    qreal startX = 0.0;
+    if (align == TextAlign::CENTER) {
+        startX = (area.width() - blockWidth) / 2.0;
+    } else if (align == TextAlign::RIGHT) {
+        startX = area.width() - blockWidth;
+    }
+    startX = qMax<qreal>(0.0, startX);
+
+    for (int column = 0; column < columns.size(); ++column) {
+        const QString& characters = columns.at(column);
+        const qreal centerX = startX + (columns.size() - 1 - column) * columnWidth + columnWidth / 2.0;
+        for (int index = 0; index < characters.size(); ++index) {
+            VerticalGlyph glyph;
+            glyph.text = QString(characters.at(index));
+            glyph.centerX = centerX;
+            glyph.baseline = metrics.ascent() + index * step;
+            glyph.advance = metrics.horizontalAdvance(glyph.text);
+            glyph.rotated = IsVerticalRotatedPunctuation(characters.at(index));
+            glyphs.append(glyph);
+        }
+    }
+    return glyphs;
+}
+
+qreal AlignOffset(qreal available, qreal advance, TextAlign align)
+{
+    if (align == TextAlign::CENTER) {
+        return qMax<qreal>(0.0, (available - advance) / 2.0);
+    }
+    if (align == TextAlign::RIGHT) {
+        return qMax<qreal>(0.0, available - advance);
+    }
+    return 0.0;
+}
+
+// 竖排字形统一按“先摆到格子中心再侧转”的方式落笔，绘制与遮挡轮廓共用同一套变换。
+QTransform VerticalGlyphTransform(const VerticalGlyph& glyph, const QFontMetricsF& metrics)
+{
+    QTransform transform;
+    if (!glyph.rotated) {
+        transform.translate(glyph.centerX - glyph.advance / 2.0, glyph.baseline);
+        return transform;
+    }
+    const qreal centerY = glyph.baseline - (metrics.ascent() - metrics.descent()) / 2.0;
+    transform.translate(glyph.centerX, centerY);
+    transform.rotate(90.0);
+    transform.translate(-glyph.advance / 2.0, (metrics.ascent() - metrics.descent()) / 2.0);
+    return transform;
+}
+
+} // namespace
+
 TextItem::TextItem(QGraphicsItem* parent) : CanvasItem(parent) {}
+
+void TextItem::SetContainerUid(const QString& uid)
+{
+    const QString trimmed = uid.trimmed();
+    if (m_containerUid == trimmed) {
+        return;
+    }
+    m_containerUid = trimmed;
+    // 容器文字沿用旧的居中排版，除非用户显式选过对齐；容器也不支持竖排。
+    if (!trimmed.isEmpty()) {
+        m_vertical = false;
+        if (!m_alignExplicit) {
+            m_align = TextAlign::CENTER;
+        }
+    }
+    update();
+}
 
 void TextItem::Accept(CanvasItemVisitor& visitor)
 {
@@ -74,9 +194,9 @@ QString TextItem::TypeDisplayName() const
     return tr("Text");
 }
 
-QSizeF TextItem::Measure(const QString& text, const QFont& font)
+QSizeF TextItem::Measure(const QString& text, const QFont& font, bool vertical)
 {
-    return TextAttributes::Measure(text, font);
+    return TextAttributes::Measure(text, font, vertical);
 }
 
 QStringList TextItem::WrappedLines(qreal width) const
@@ -117,8 +237,7 @@ QSizeF TextItem::ContainerLayoutSize(qreal width) const
     const QFontMetricsF metrics(TextFont());
     const int lineCount = qMax(1, WrappedLines(width).size());
     const qreal height = metrics.lineSpacing() * lineCount + 2.0 * CONTAINER_TEXT_PADDING;
-    return QSizeF(qMax<qreal>(1.0, width),
-                  qMax<qreal>(2.0 * CONTAINER_TEXT_PADDING + metrics.height(), height));
+    return QSizeF(qMax<qreal>(1.0, width), qMax<qreal>(2.0 * CONTAINER_TEXT_PADDING + metrics.height(), height));
 }
 
 TextItemState TextItem::State() const
@@ -129,6 +248,8 @@ TextItemState TextItem::State() const
     result.font = text.font;
     result.color = text.color;
     result.baseSize = text.baseSize;
+    result.align = text.align;
+    result.vertical = text.vertical;
     result.pos = pos();
     result.size = ContentSize();
     return result;
@@ -136,7 +257,8 @@ TextItemState TextItem::State() const
 
 void TextItem::ApplyState(const TextItemState& state)
 {
-    ApplyTextAttributeState(TextAttributesState{state.text, state.font, state.color, state.baseSize});
+    ApplyTextAttributeState(
+        TextAttributesState{state.text, state.font, state.color, state.baseSize, state.align, state.vertical});
     setPos(state.pos);
     SetContentSize(state.size.isEmpty() ? TextNaturalSize() : state.size);
     update();
@@ -165,9 +287,6 @@ void TextItem::PaintContent(QPainter* painter)
     const QFontMetricsF metrics(font);
     const bool containerText = !m_containerUid.isEmpty();
     const qreal padding = containerText ? CONTAINER_TEXT_PADDING : TEXT_PADDING;
-    const QStringList lines =
-        containerText ? WrappedLines(ContentSize().width())
-                      : text.split(QLatin1Char('\n'), Qt::KeepEmptyParts);
 
     painter->save();
     // IntersectClip：保留 DrawItems() 设置的“被遮挡裁剪”区域，不能整个替换。
@@ -182,11 +301,21 @@ void TextItem::PaintContent(QPainter* painter)
     if (text.isEmpty()) {
         painter->setPen(QColor(148, 163, 184));
         painter->drawText(QPointF(0.0, metrics.ascent()), tr("Empty text"));
+    } else if (m_vertical && !containerText) {
+        const QSizeF area(baseSize.width() - 2.0 * padding, baseSize.height() - 2.0 * padding);
+        for (const VerticalGlyph& glyph : LayoutVerticalGlyphs(text, font, area, m_align, metrics)) {
+            painter->save();
+            painter->setTransform(VerticalGlyphTransform(glyph, metrics), true);
+            painter->drawText(QPointF(0.0, 0.0), glyph.text);
+            painter->restore();
+        }
     } else {
-        const qreal available = ContentSize().width() - 2.0 * padding;
+        const qreal available = (containerText ? ContentSize().width() : baseSize.width()) - 2.0 * padding;
+        const QStringList lines =
+            containerText ? WrappedLines(ContentSize().width()) : text.split(QLatin1Char('\n'), Qt::KeepEmptyParts);
         qreal baseline = metrics.ascent();
         for (const QString& line : lines) {
-            const qreal x = containerText ? qMax<qreal>(0.0, (available - metrics.horizontalAdvance(line)) / 2.0) : 0.0;
+            const qreal x = AlignOffset(available, metrics.horizontalAdvance(line), m_align);
             painter->drawText(QPointF(x, baseline), line);
             baseline += metrics.lineSpacing();
         }
@@ -205,8 +334,8 @@ QPainterPath TextItem::GeometryPaintedShape() const
 {
     const QString text = TextContent();
     const QFont font = TextFont();
-    if (ContentSize().isEmpty() || TextColor().alpha() == 0) {
-        return QPainterPath();
+    if (ContentSize().isEmpty() || TextColor().alpha() == 0 || text.isEmpty()) {
+        return CanvasItem::GeometryPaintedShape();
     }
 
     const QSizeF base = TextNaturalSize().isEmpty() ? QSizeF(1.0, 1.0) : TextNaturalSize();
@@ -215,25 +344,32 @@ QPainterPath TextItem::GeometryPaintedShape() const
     const QFontMetricsF metrics(font);
     const bool containerText = !m_containerUid.isEmpty();
     const qreal padding = containerText ? CONTAINER_TEXT_PADDING : TEXT_PADDING;
-    const QStringList lines =
-        containerText ? WrappedLines(ContentSize().width())
-                      : text.split(QLatin1Char('\n'), Qt::KeepEmptyParts);
 
     // 文字没有底色，只有字形占住画布：用字形轮廓（而不是整块行高矩形）作为
     // “涂满区域”，这样文字既能遮挡下层，字缝之间又不会挡住下层颜色。
     QPainterPath path;
-    const qreal available = ContentSize().width() - 2.0 * padding;
-    qreal baseline = padding + metrics.ascent();
-    for (const QString& line : lines) {
-        if (!line.isEmpty()) {
-            const qreal x = containerText
-                                ? padding + qMax<qreal>(0.0, (available - metrics.horizontalAdvance(line)) / 2.0)
-                                : padding;
-            QPainterPath linePath;
-            linePath.addText(x, baseline, font, line);
-            path = path.united(linePath);
+    if (m_vertical && !containerText) {
+        const QSizeF area(base.width() - 2.0 * padding, base.height() - 2.0 * padding);
+        for (const VerticalGlyph& glyph : LayoutVerticalGlyphs(text, font, area, m_align, metrics)) {
+            QPainterPath glyphPath;
+            glyphPath.addText(0.0, 0.0, font, glyph.text);
+            path.addPath(VerticalGlyphTransform(glyph, metrics).map(glyphPath));
         }
-        baseline += metrics.lineSpacing();
+        path.translate(padding, padding);
+    } else {
+        const qreal available = (containerText ? ContentSize().width() : base.width()) - 2.0 * padding;
+        const QStringList lines =
+            containerText ? WrappedLines(ContentSize().width()) : text.split(QLatin1Char('\n'), Qt::KeepEmptyParts);
+        qreal baseline = metrics.ascent();
+        for (const QString& line : lines) {
+            if (!line.isEmpty()) {
+                const qreal x = padding + AlignOffset(available, metrics.horizontalAdvance(line), m_align);
+                QPainterPath linePath;
+                linePath.addText(x, baseline, font, line);
+                path = path.united(linePath);
+            }
+            baseline += metrics.lineSpacing();
+        }
     }
 
     if (path.isEmpty()) {
@@ -270,10 +406,15 @@ QJsonObject TextItem::ToJson() const
 
 void TextItem::FromJson(const QJsonObject& json)
 {
-    ReadTextJson(json);
+    // 老画布没有 textAlign：容器文字按旧的居中排版兜底，独立文字保持左对齐。
+    const QString containerId = json.value(QStringLiteral("containerId")).toString().trimmed();
+    ReadTextJson(json, containerId.isEmpty() ? TextAlign::LEFT : TextAlign::CENTER);
     ApplyBaseJson(json);
     if (ContentSize().isEmpty()) {
         SetContentSize(TextNaturalSize());
     }
-    SetContainerUid(json.value(QStringLiteral("containerId")).toString());
+    SetContainerUid(containerId);
+    if (!containerId.isEmpty()) {
+        m_vertical = false;
+    }
 }

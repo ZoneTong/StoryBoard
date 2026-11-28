@@ -81,9 +81,12 @@ class PropertiesPanel : public QWidget {
     QList<TextItem*> SelectedTexts() const;
 
     void ChangeSelectedShapes(const QString& text, const std::function<void(ShapeAbstractItem*)>& mutate);
-    void ChangeSelectedTexts(const QString& text, const std::function<void(TextItemState&)>& mutate);
+    void ChangeSelectedTexts(const QString& text, const std::function<void(TextItemState&)>& mutate,
+                             const std::function<bool(TextItem*)>& filter = {});
     void ApplyTextContent(const QString& text);
     void ApplyTextFont(const QFont& font);
+    void ApplyTextAlign(int align);
+    void ApplyTextVertical(bool vertical);
     void ApplyTextColor(const QColor& color);
     // 需求 13：给选中的所有可填充图元批量替换背景图片（多选也生效）。
     void ChooseFillImage();
