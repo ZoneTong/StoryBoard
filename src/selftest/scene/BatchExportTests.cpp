@@ -3,6 +3,7 @@
 #include "io/ImportExportController.h"
 #include "items/shapes/ShapeAbstractItem.h"
 #include "items/shapes/ShapeFactory.h"
+#include "items/text/TextItem.h"
 #include "scene/CanvasScene.h"
 #include "selftest/core/SelfTestContext.h"
 #include "selftest/core/SelftestEntries.h"
@@ -10,11 +11,14 @@
 #include "ui/mainwindow/MainWindow.h"
 
 #include <QApplication>
+#include <QByteArray>
 #include <QCheckBox>
 #include <QColor>
 #include <QComboBox>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QFont>
 #include <QImage>
 #include <QSizeF>
 #include <QStringList>
@@ -53,6 +57,13 @@ void selftest::RunBatchExportTests(Context& ctx)
     CanvasScene firstScene;
     firstScene.ApplyCanvasSize(QSizeF(384.0, 256.0));
     AddRect(firstScene, QPointF(16.0, 16.0), QSizeF(64.0, 64.0), QColor(QStringLiteral("#DC2626")));
+    // 引一段文字，验证矢量档里文字仍是文字（不是被压成位图）。
+    QFont captionFont(QStringLiteral("Microsoft YaHei UI"));
+    captionFont.setPointSize(18);
+    auto* caption = new TextItem();
+    caption->SetTextFormat(QStringLiteral("封面标题"), captionFont, QColor(QStringLiteral("#111827")));
+    caption->setPos(QPointF(16.0, 150.0));
+    firstScene.AddItemsWithUndo({caption}, QStringLiteral("添加文字"));
 
     CanvasScene secondScene;
     secondScene.ApplyCanvasSize(QSizeF(384.0, 256.0));
@@ -132,20 +143,39 @@ void selftest::RunBatchExportTests(Context& ctx)
                   QFileInfo(batch.pages.at(0).path).size() > 0,
               QStringLiteral("图片序列按页写盘"), error);
 
+    // 矢量 PDF：一个文档多页，且页对象数与页数一致；矩形场景不该出现位图对象。
     const QString multiPdf = QDir(exportDir).filePath(QStringLiteral("成套.pdf"));
-    const QString singlePdf = QDir(exportDir).filePath(QStringLiteral("单页.pdf"));
-    const bool multiOk = ExportWriter::WritePdf(
-        multiPdf, QList<QImage>{ExportWriter::OnWhite(firstImage), ExportWriter::OnWhite(secondImage)},
-        QStringLiteral("StoryBoard Canvas"), &error);
-    const bool singleOk = ExportWriter::WritePdf(singlePdf, QList<QImage>{ExportWriter::OnWhite(firstImage)},
-                                                 QStringLiteral("StoryBoard Canvas"), &error);
-    ctx.Check(multiOk && QFileInfo(multiPdf).size() > 0, QStringLiteral("多页 PDF 写出成功"), error);
-    ctx.Check(multiOk && singleOk && QFileInfo(multiPdf).size() > QFileInfo(singlePdf).size(),
-              QStringLiteral("多页 PDF 比单页大，确认页数真的累加"),
-              QStringLiteral("multi=%1 single=%2").arg(QFileInfo(multiPdf).size()).arg(QFileInfo(singlePdf).size()));
+    QList<ExportWriter::VectorPage> vectorPages;
+    vectorPages.append(ExportWriter::VectorPage{&firstScene, batch.pages.at(0).area, 1.0, -1});
+    vectorPages.append(ExportWriter::VectorPage{&secondScene, batch.pages.at(1).area, 1.0, -1});
+    const bool multiOk =
+        ExportWriter::WriteVectorPdf(multiPdf, vectorPages, QStringLiteral("StoryBoard Canvas"), &error);
+    QByteArray pdfBytes;
+    if (QFile file(multiPdf); file.open(QIODevice::ReadOnly)) {
+        pdfBytes = file.readAll();
+    }
+    // "/Type /Pages" 也含 "/Type /Page" 前缀，所以页数 = 出现次数 - 1。
+    const int pageObjects = pdfBytes.count("/Type /Page") - 1;
+    ctx.Check(multiOk && pageObjects == 2, QStringLiteral("多页矢量 PDF 实际写出两页"),
+              QStringLiteral("pages=%1 size=%2").arg(pageObjects).arg(QFileInfo(multiPdf).size()));
+    ctx.Check(pdfBytes.count("/Subtype /Image") == 0, QStringLiteral("矩形场景的 PDF 不含位图对象，确认走的是矢量路径"),
+              QStringLiteral("images=%1").arg(pdfBytes.count("/Subtype /Image")));
+
+    // SVG：单页矢量，内容里应有路径/矩形而没有位图。
+    const QString svgPath = QDir(exportDir).filePath(QStringLiteral("成套_01.svg"));
+    const bool svgOk = ExportWriter::WriteSvg(svgPath, &firstScene, batch.pages.at(0).area, 1.0, -1, &error);
+    QString svgText;
+    if (QFile file(svgPath); file.open(QIODevice::ReadOnly)) {
+        svgText = QString::fromUtf8(file.readAll());
+    }
+    ctx.Check(svgOk && svgText.contains(QStringLiteral("<svg")) && svgText.contains(QStringLiteral("<path")) &&
+                  !svgText.contains(QStringLiteral("<image")),
+              QStringLiteral("SVG 导出为纯矢量内容"), error);
 
     // PDF 档位下批量只出一个文档：每页路径都指向同一个文件。
     auto* formatCombo = dialog.findChild<QComboBox*>(QStringLiteral("ExportFormatCombo"));
+    ctx.Check(formatCombo && formatCombo->findData(QStringLiteral("SVG")) >= 0,
+              QStringLiteral("导出格式清单里有 SVG 矢量档"));
     if (formatCombo) {
         formatCombo->setCurrentIndex(formatCombo->findData(QStringLiteral("PDF")));
     }
@@ -155,6 +185,16 @@ void selftest::RunBatchExportTests(Context& ctx)
                   pdfBatch.pages.at(0).path.endsWith(QStringLiteral(".pdf")),
               QStringLiteral("PDF 档位下批量导出合并成一个文档"),
               pdfBatch.pages.isEmpty() ? QString() : pdfBatch.pages.at(0).path);
+
+    // SVG 是单页格式，批量时一页一个文件，文件名与图片序列同一口径。
+    if (formatCombo) {
+        formatCombo->setCurrentIndex(formatCombo->findData(QStringLiteral("SVG")));
+    }
+    const ExportDialog::Options svgBatch = dialog.options();
+    ctx.Check(svgBatch.allCanvases && svgBatch.pages.size() == 2 &&
+                  svgBatch.pages.at(0).path != svgBatch.pages.at(1).path &&
+                  svgBatch.pages.at(0).path.endsWith(QStringLiteral(".svg")),
+              QStringLiteral("SVG 档批量导出为一页一个矢量文件"));
 
     // 自适应尺寸：批量时每页取各自可见图元包围框，不是所有画布的并集。
     auto* fitCheck = dialog.findChild<QCheckBox*>(QStringLiteral("ExportFitViewCheck"));
@@ -175,12 +215,16 @@ void selftest::RunBatchExportTests(Context& ctx)
         MainWindow window;
         const QString entryPng = QDir(exportDir).filePath(QStringLiteral("entry.png"));
         const QString entryPdf = QDir(exportDir).filePath(QStringLiteral("entry.pdf"));
+        const QString entrySvg = QDir(exportDir).filePath(QStringLiteral("entry.svg"));
         ImportExportController exporter(&window);
         const bool pngOk =
             exporter.ExportToFile(entryPng, window.Scene()->CanvasRect(), 1.0, QStringLiteral("PNG"), false);
         const bool pdfOk =
             exporter.ExportToFile(entryPdf, window.Scene()->CanvasRect(), 1.0, QStringLiteral("PDF"), false);
-        ctx.Check(pngOk && pdfOk && QFileInfo(entryPng).size() > 0 && QFileInfo(entryPdf).size() > 0,
-                  QStringLiteral("单页导出入口仍按原口径落盘"));
+        const bool svgOk =
+            exporter.ExportToFile(entrySvg, window.Scene()->CanvasRect(), 1.0, QStringLiteral("SVG"), false);
+        ctx.Check(pngOk && pdfOk && svgOk && QFileInfo(entryPng).size() > 0 && QFileInfo(entryPdf).size() > 0 &&
+                      QFileInfo(entrySvg).size() > 0,
+                  QStringLiteral("单页导出入口仍按原口径落盘（PNG / 矢量 PDF / SVG）"));
     }
 }

@@ -15,7 +15,7 @@ class BatchPageExport {
     void Run();
 
   private:
-    bool WritePdf();
+    bool WritePdfVector();
     bool WriteSequence();
     void ShowCompletion(const QString& location, bool singleDocument);
 

@@ -55,7 +55,7 @@ void BatchPageExport::Run()
 
     // 逐页渲染可能较慢：整段挂忙碌光标，避免看起来像卡死；完成后再恢复。
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    const bool exported = singleDocument ? WritePdf() : WriteSequence();
+    const bool exported = singleDocument ? WritePdfVector() : WriteSequence();
     QApplication::restoreOverrideCursor();
     if (!exported) {
         return;
@@ -68,25 +68,28 @@ void BatchPageExport::Run()
     ShowCompletion(location, singleDocument);
 }
 
-bool BatchPageExport::WritePdf()
+bool BatchPageExport::WritePdfVector()
 {
-    QList<QImage> pages;
+    QList<ExportWriter::VectorPage> pages;
     pages.reserve(m_options.pages.size());
     for (int i = 0; i < m_options.pages.size(); ++i) {
         const ExportDialog::Page& page = m_options.pages.at(i);
         m_window->statusBar()->showMessage(
             MainWindow::tr("Exporting page %1 of %2…").arg(i + 1).arg(m_options.pages.size()));
-        const QImage raw = ExportWriter::RenderPage(page.scene, page.area, page.scale);
-        if (raw.isNull()) {
+        if (!page.scene || page.area.isEmpty()) {
             ReportWarning(m_window, MainWindow::tr("Export failed"),
                           MainWindow::tr("%1 could not be rendered.").arg(PageLabel(page, i + 1)));
             return false;
         }
-        pages.append(ExportWriter::OnWhite(raw));
+        ExportWriter::VectorPage vectorPage;
+        vectorPage.scene = page.scene;
+        vectorPage.area = page.area;
+        vectorPage.scale = page.scale;
+        pages.append(vectorPage);
     }
 
     QString error;
-    if (!ExportWriter::WritePdf(m_options.filePath, pages, MainWindow::tr("StoryBoard Canvas"), &error)) {
+    if (!ExportWriter::WriteVectorPdf(m_options.filePath, pages, MainWindow::tr("StoryBoard Canvas"), &error)) {
         ReportWarning(m_window, MainWindow::tr("Export failed"),
                       MainWindow::tr("Could not export the canvases:\n%1\n\n%2")
                           .arg(QDir::toNativeSeparators(m_options.filePath), error));
@@ -101,6 +104,7 @@ bool BatchPageExport::WritePdf()
 bool BatchPageExport::WriteSequence()
 {
     const bool keepAlpha = m_options.format == QStringLiteral("PNG");
+    const bool keepVector = m_options.format == QStringLiteral("SVG");
     QStringList written;
     for (int i = 0; i < m_options.pages.size(); ++i) {
         const ExportDialog::Page& page = m_options.pages.at(i);
@@ -111,15 +115,21 @@ bool BatchPageExport::WriteSequence()
         }
         m_window->statusBar()->showMessage(
             MainWindow::tr("Exporting page %1 of %2…").arg(i + 1).arg(m_options.pages.size()));
-        const QImage raw = ExportWriter::RenderPage(page.scene, page.area, page.scale);
-        if (raw.isNull()) {
-            ReportWarning(m_window, MainWindow::tr("Export failed"),
-                          MainWindow::tr("%1 could not be rendered.").arg(PageLabel(page, i + 1)));
-            return false;
-        }
-        const QImage image = keepAlpha ? raw : ExportWriter::OnWhite(raw);
         QString error;
-        if (!ExportWriter::WriteImage(page.path, image, m_options.format, &error)) {
+        bool writtenOk = false;
+        if (keepVector) {
+            writtenOk = ExportWriter::WriteSvg(page.path, page.scene, page.area, page.scale, -1, &error);
+        } else {
+            const QImage raw = ExportWriter::RenderPage(page.scene, page.area, page.scale);
+            if (raw.isNull()) {
+                ReportWarning(m_window, MainWindow::tr("Export failed"),
+                              MainWindow::tr("%1 could not be rendered.").arg(PageLabel(page, i + 1)));
+                return false;
+            }
+            const QImage image = keepAlpha ? raw : ExportWriter::OnWhite(raw);
+            writtenOk = ExportWriter::WriteImage(page.path, image, m_options.format, &error);
+        }
+        if (!writtenOk) {
             ReportWarning(m_window, MainWindow::tr("Export failed"),
                           MainWindow::tr("Could not export the canvas:\n%1\n\n%2")
                               .arg(QDir::toNativeSeparators(page.path), error));

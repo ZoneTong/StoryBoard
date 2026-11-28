@@ -165,24 +165,33 @@ void ImportExportController::ExportCanvas()
 bool ImportExportController::ExportToFile(const QString& path, const QRectF& area, qreal scale, const QString& format,
                                           bool showCompletion, int layerId)
 {
-    QApplication::setOverrideCursor(Qt::WaitCursor);
-    const QImage rawImage = layerId >= 0 ? m_window->m_scene->RenderLayerImage(area, scale, layerId)
-                                         : m_window->m_scene->RenderImage(area, scale);
-    QApplication::restoreOverrideCursor();
-
-    if (rawImage.isNull()) {
-        ReportWarning(m_window, MainWindow::tr("Export image"),
-                      MainWindow::tr("Rendering the canvas failed: nothing to export."));
-        return false;
-    }
-
-    // PNG 保留透明背景；JPEG / PDF 不支持透明，先合成白底。
     QString errorMessage;
     bool success = false;
-    if (format == QStringLiteral("PDF")) {
-        success = ExportWriter::WritePdf(path, QList<QImage>{ExportWriter::OnWhite(rawImage)},
-                                         MainWindow::tr("StoryBoard Canvas"), &errorMessage);
+    if (format == QStringLiteral("PDF") || format == QStringLiteral("SVG")) {
+        // 矢量档直接画路径与文字，不做位图中间层；PDF 一页、SVG 一图。
+        if (format == QStringLiteral("SVG")) {
+            success = ExportWriter::WriteSvg(path, m_window->m_scene, area, scale, layerId, &errorMessage);
+        } else {
+            ExportWriter::VectorPage page;
+            page.scene = m_window->m_scene;
+            page.area = area;
+            page.scale = scale;
+            page.layerId = layerId;
+            success = ExportWriter::WriteVectorPdf(path, QList<ExportWriter::VectorPage>{page},
+                                                   MainWindow::tr("StoryBoard Canvas"), &errorMessage);
+        }
     } else {
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        const QImage rawImage = layerId >= 0 ? m_window->m_scene->RenderLayerImage(area, scale, layerId)
+                                             : m_window->m_scene->RenderImage(area, scale);
+        QApplication::restoreOverrideCursor();
+
+        if (rawImage.isNull()) {
+            ReportWarning(m_window, MainWindow::tr("Export image"),
+                          MainWindow::tr("Rendering the canvas failed: nothing to export."));
+            return false;
+        }
+        // PNG 保留透明背景；JPEG 不支持透明，先合成白底。
         const QImage image = format == QStringLiteral("PNG") ? rawImage : ExportWriter::OnWhite(rawImage);
         success = ExportWriter::WriteImage(path, image, format, &errorMessage);
     }

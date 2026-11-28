@@ -43,9 +43,10 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     title->setObjectName(QStringLiteral("DialogTitle"));
     rootLayout->addWidget(title);
 
-    auto* hint = new QLabel(tr("Render the canvas to an image or PDF. The background and items are included (grid and "
-                               "selection outlines are not)."),
-                            this);
+    auto* hint =
+        new QLabel(tr("Render the canvas to an image, vector PDF or SVG. The background and items are included "
+                      "(grid and selection outlines are not)."),
+                   this);
     hint->setObjectName(QStringLiteral("DialogHint"));
     hint->setWordWrap(true);
     rootLayout->addWidget(hint);
@@ -85,6 +86,7 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     m_formatCombo->addItem(tr("PNG image"), QStringLiteral("PNG"));
     m_formatCombo->addItem(tr("JPEG image"), QStringLiteral("JPEG"));
     m_formatCombo->addItem(tr("PDF document"), QStringLiteral("PDF"));
+    m_formatCombo->addItem(tr("SVG vector image"), QStringLiteral("SVG"));
     form->addRow(tr("Output format"), m_formatCombo);
 
     m_layerModeCombo = new QComboBox(group);
@@ -338,6 +340,9 @@ QString ExportDialog::FileFilter() const
     if (format == QStringLiteral("PDF")) {
         return tr("PDF documents (*.pdf)");
     }
+    if (format == QStringLiteral("SVG")) {
+        return tr("SVG images (*.svg)");
+    }
     return tr("PNG images (*.png)");
 }
 
@@ -527,7 +532,7 @@ void ExportDialog::UpdatePathExtension()
     const QString currentSuffix = info.suffix().toLower();
     const bool imageSuffix = currentSuffix == QStringLiteral("png") || currentSuffix == QStringLiteral("jpg") ||
                              currentSuffix == QStringLiteral("jpeg") || currentSuffix == QStringLiteral("bmp") ||
-                             currentSuffix == QStringLiteral("pdf");
+                             currentSuffix == QStringLiteral("pdf") || currentSuffix == QStringLiteral("svg");
     if (!imageSuffix) {
         m_pathEdit->setText(path + QLatin1Char('.') + suffix);
         m_pathEdit->setCursorPosition(0);

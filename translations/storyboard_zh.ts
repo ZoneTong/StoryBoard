@@ -330,8 +330,8 @@
         <translation>导出当前画布</translation>
     </message><message>
         <location filename="../src/ui/dialogs/ExportDialog.cpp" line="42"/>
-        <source>Render the canvas to an image or PDF. The background and items are included (grid and selection outlines are not).</source>
-        <translation>将画布渲染为图片或 PDF。背景和图元会包含在内（网格和选中框不会）。</translation>
+        <source>Render the canvas to an image, vector PDF or SVG. The background and items are included (grid and selection outlines are not).</source>
+        <translation>将画布渲染为图片、矢量 PDF 或 SVG。背景和图元会包含在内（网格和选中框不会）。</translation>
     </message><message>
         <location filename="../src/ui/dialogs/ExportDialog.cpp" line="49"/>
         <source>Output settings</source>
@@ -364,6 +364,9 @@
         <location filename="../src/ui/dialogs/ExportDialog.cpp" line="72"/>
         <source>PDF document</source>
         <translation>PDF 文档</translation>
+    </message><message>
+        <source>SVG vector image</source>
+        <translation>SVG 矢量图</translation>
     </message><message>
         <location filename="../src/ui/dialogs/ExportDialog.cpp" line="73"/>
         <source>Output format</source>
@@ -428,6 +431,9 @@
         <location filename="../src/ui/dialogs/ExportDialog.cpp" line="159"/>
         <source>PDF documents (*.pdf)</source>
         <translation>PDF 文档 (*.pdf)</translation>
+    </message><message>
+        <source>SVG images (*.svg)</source>
+        <translation>SVG 图片 (*.svg)</translation>
     </message><message>
         <location filename="../src/ui/dialogs/ExportDialog.cpp" line="161"/>
         <source>PNG images (*.png)</source>
@@ -506,6 +512,12 @@
     </message><message>
         <source>Failed to write the PDF file.</source>
         <translation>写入 PDF 文件失败。</translation>
+    </message><message>
+        <source>Could not create the SVG output.</source>
+        <translation>无法创建 SVG 输出。</translation>
+    </message><message>
+        <source>Failed to write the SVG file.</source>
+        <translation>写入 SVG 文件失败。</translation>
     </message></context>
 
 <context>

@@ -282,6 +282,9 @@ class CanvasScene : public QGraphicsScene {
     QImage RenderImage(const QRectF& area, qreal scale);
     // 只渲染指定图层上的图元；画板背景仍按背景层的显示状态保留。
     QImage RenderLayerImage(const QRectF& area, qreal scale, int layerId);
+    // 矢量渲染：把 area 映射到 target 直接画进任意 QPaintDevice（PDF / SVG），
+    // 图元路径、文字保持矢量，只有图片填充与位图图元按原始分辨率嵌入。
+    void RenderVector(QPainter* painter, const QRectF& area, const QRectF& target, int layerId = -1);
     bool IsExporting() const { return m_exporting; }
 
     // 非查看模式下被更高优先级图元遮住、需要额外描出轮廓的图元。

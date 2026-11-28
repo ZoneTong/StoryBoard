@@ -231,6 +231,37 @@ QImage CanvasScene::RenderLayerImage(const QRectF& area, qreal scale, int layerI
     return image;
 }
 
+void CanvasScene::RenderVector(QPainter* painter, const QRectF& area, const QRectF& target, int layerId)
+{
+    if (!painter || area.isEmpty() || target.isEmpty()) {
+        return;
+    }
+
+    // 逐图层导出：只留目标图层的图元可见，画完立刻还原，和位图逐层导出的口径一致。
+    const QList<CanvasItem*> items = CanvasItems();
+    QList<bool> previousVisibility;
+    if (layerId >= 0) {
+        previousVisibility.reserve(items.size());
+        for (CanvasItem* item : items) {
+            previousVisibility.append(item->isVisible());
+            item->setVisible(item->LayerId() == layerId && IsLayerVisible(layerId));
+        }
+    }
+
+    painter->save();
+    painter->setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing | QPainter::SmoothPixmapTransform);
+    m_exporting = true;
+    render(painter, target, area, Qt::IgnoreAspectRatio);
+    m_exporting = false;
+    painter->restore();
+
+    if (layerId >= 0) {
+        for (int i = 0; i < items.size() && i < previousVisibility.size(); ++i) {
+            items.at(i)->setVisible(previousVisibility.at(i));
+        }
+    }
+}
+
 void CanvasScene::drawBackground(QPainter* painter, const QRectF& rect)
 {
     const QRectF canvas = CanvasRect();

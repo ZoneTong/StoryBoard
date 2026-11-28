@@ -10,7 +10,7 @@ elseif(STORYBOARD_PROJECT_NAME MATCHES "^[^A-Za-z_]")
     set(STORYBOARD_PROJECT_NAME "_${STORYBOARD_PROJECT_NAME}")
 endif()
 
-project(${STORYBOARD_PROJECT_NAME} VERSION 0.4.0 LANGUAGES CXX)
+project(${STORYBOARD_PROJECT_NAME} VERSION 0.4.1 LANGUAGES CXX)
 message(STATUS "Project name from folder: ${STORYBOARD_ROOT_FOLDER_NAME} -> ${PROJECT_NAME}")
 
 set(STORYBOARD_VERSION "${PROJECT_VERSION}")
@@ -50,7 +50,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets LinguistTools)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Svg LinguistTools)
 
 set(STORYBOARD_TS_FILES
     translations/storyboard_zh.ts
@@ -176,7 +176,7 @@ if(WIN32)
 endif()
 
 target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+target_link_libraries(${PROJECT_NAME} PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Svg)
 
 if(MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE /utf-8 /W4)

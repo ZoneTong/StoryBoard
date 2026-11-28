@@ -10,6 +10,8 @@
 #include <QPageSize>
 #include <QPainter>
 #include <QPdfWriter>
+#include <QSvgGenerator>
+#include <QtMath>
 
 namespace {
 
@@ -17,14 +19,19 @@ namespace {
 constexpr int PDF_RESOLUTION = 96;
 constexpr qreal POINTS_PER_INCH = 72.0;
 
-QSize PdfPageSize(const QList<QImage>& pages)
+// 导出画布的像素口径：范围 × 比例，超过长边上限时等比缩小，与位图渲染同一套限制。
+QSize PixelSizeFor(const QRectF& area, qreal scale)
 {
-    QSize size;
-    for (const QImage& page : pages) {
-        size.setWidth(qMax(size.width(), page.width()));
-        size.setHeight(qMax(size.height(), page.height()));
+    if (area.isEmpty() || scale <= 0.0) {
+        return QSize();
     }
-    return size;
+    QSizeF pixelSize(area.width() * scale, area.height() * scale);
+    constexpr qreal MAX_SIDE = 12000.0;
+    if (pixelSize.width() > MAX_SIDE || pixelSize.height() > MAX_SIDE) {
+        const qreal factor = qMin(MAX_SIDE / pixelSize.width(), MAX_SIDE / pixelSize.height());
+        pixelSize *= factor;
+    }
+    return QSize(qMax(1, qCeil(pixelSize.width())), qMax(1, qCeil(pixelSize.height())));
 }
 
 QRectF FitRectCentered(const QSizeF& pageSize, const QSizeF& imageSize)
@@ -82,17 +89,16 @@ bool ExportWriter::WriteImage(const QString& path, const QImage& image, const QS
     return false;
 }
 
-bool ExportWriter::WritePdf(const QString& path, const QList<QImage>& pages, const QString& title, QString* errorOut)
+bool ExportWriter::WriteVectorPdf(const QString& path, const QList<VectorPage>& pages, const QString& title,
+                                  QString* errorOut)
 {
-    if (pages.isEmpty()) {
-        if (errorOut) {
-            *errorOut = QCoreApplication::translate("ExportWriter", "Nothing to export.");
-        }
-        return false;
+    QSize pageSize;
+    for (const VectorPage& page : pages) {
+        const QSize pixelSize = PixelSizeFor(page.area, page.scale);
+        pageSize.setWidth(qMax(pageSize.width(), pixelSize.width()));
+        pageSize.setHeight(qMax(pageSize.height(), pixelSize.height()));
     }
-
-    const QSize pageSize = PdfPageSize(pages);
-    if (pageSize.isEmpty()) {
+    if (pages.isEmpty() || pageSize.isEmpty()) {
         if (errorOut) {
             *errorOut = QCoreApplication::translate("ExportWriter", "Nothing to export.");
         }
@@ -113,15 +119,16 @@ bool ExportWriter::WritePdf(const QString& path, const QList<QImage>& pages, con
 
         QPainter painter(&writer);
         if (painter.isActive()) {
-            painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
-            // 页尺寸统一取最大的那页，其余页等比居中，不裁剪也不拉伸；后加页沿用同一页尺寸。
+            // 页尺寸统一取最大的那页，其余页等比居中；每页直接画路径与文字，不经过位图。
             for (int i = 0; i < pages.size(); ++i) {
                 if (i > 0) {
                     writer.newPage();
                 }
+                const VectorPage& page = pages.at(i);
                 const QSizeF target(QSizeF(writer.width(), writer.height()));
-                const QRectF rect = FitRectCentered(target, QSizeF(pages.at(i).size()));
-                painter.drawImage(rect, pages.at(i), QRectF(pages.at(i).rect()));
+                const QSizeF pagePixels = QSizeF(page.area.size()) * page.scale;
+                const QRectF rect = FitRectCentered(target, pagePixels);
+                page.scene->RenderVector(&painter, page.area, rect, page.layerId);
             }
             painter.end();
             success = true;
@@ -137,4 +144,42 @@ bool ExportWriter::WritePdf(const QString& path, const QList<QImage>& pages, con
         }
     }
     return success;
+}
+
+bool ExportWriter::WriteSvg(const QString& path, CanvasScene* scene, const QRectF& area, qreal scale, int layerId,
+                            QString* errorOut)
+{
+    const QSize pixelSize = PixelSizeFor(area, scale);
+    if (!scene || pixelSize.isEmpty()) {
+        if (errorOut) {
+            *errorOut = QCoreApplication::translate("ExportWriter", "Nothing to export.");
+        }
+        return false;
+    }
+
+    QSvgGenerator generator;
+    generator.setFileName(path);
+    generator.setSize(pixelSize);
+    generator.setViewBox(QRect(QPoint(0, 0), pixelSize));
+    generator.setResolution(PDF_RESOLUTION);
+    generator.setTitle(QStringLiteral("StoryBoard Canvas"));
+    generator.setDescription(QStringLiteral("StoryBoard"));
+
+    QPainter painter(&generator);
+    if (!painter.isActive()) {
+        if (errorOut) {
+            *errorOut = QCoreApplication::translate("ExportWriter", "Could not create the SVG output.");
+        }
+        return false;
+    }
+    scene->RenderVector(&painter, area, QRectF(QPointF(0.0, 0.0), QSizeF(pixelSize)), layerId);
+    painter.end();
+
+    if (QFileInfo(path).size() <= 0) {
+        if (errorOut) {
+            *errorOut = QCoreApplication::translate("ExportWriter", "Failed to write the SVG file.");
+        }
+        return false;
+    }
+    return true;
 }
