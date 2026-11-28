@@ -237,13 +237,14 @@ QJsonObject ElementToItem(const QJsonObject& element, int z, int layer, QStringL
         } else if (verticalAlign == QStringLiteral("bottom")) {
             shiftY = bounds.height() - natural.height();
         }
-        QJsonObject item = ItemBase(QStringLiteral("text"), QRectF(bounds.topLeft() + QPointF(shiftX, shiftY), natural), z,
-                                    layer);
+        QJsonObject item =
+            ItemBase(QStringLiteral("text"), QRectF(bounds.topLeft() + QPointF(shiftX, shiftY), natural), z, layer);
         item.insert(QStringLiteral("text"), content);
         item.insert(QStringLiteral("color"),
                     ColorOr(element, QStringLiteral("strokeColor"), QColor(30, 41, 59)).name(QColor::HexArgb));
         item.insert(QStringLiteral("fontSize"), pointSize);
-        item.insert(QStringLiteral("fontFamily"), TextFontFamilyFromExcalidraw(element.value(QStringLiteral("fontFamily"))));
+        item.insert(QStringLiteral("fontFamily"),
+                    TextFontFamilyFromExcalidraw(element.value(QStringLiteral("fontFamily"))));
         item.insert(QStringLiteral("baseWidth"), natural.width());
         item.insert(QStringLiteral("baseHeight"), natural.height());
         item.insert(QStringLiteral("opacity"), NumberOr(element, QStringLiteral("opacity"), 100.0) / 100.0);
@@ -266,8 +267,11 @@ QJsonObject ElementToItem(const QJsonObject& element, int z, int layer, QStringL
         // Excalidraw 的 line 勾选 polygon 后是一个可填充的闭合面（还可能是圆角轮廓）。
         // 直线图元没有填充能力，落到自由多边形，否则线条 / 交叉线条 / 实心三种底色都会丢。
         QColor lineFill = ColorOr(element, QStringLiteral("backgroundColor"), QColor(Qt::transparent));
+        // 本程序导出的多边形即使没有填充也带 storyboardKind 标记，按多边形还原而不是折线。
+        const bool storyboardPolygon =
+            CustomText(element, QStringLiteral("storyboardKind")) == QStringLiteral("polygon");
         if (type == QStringLiteral("line") && element.value(QStringLiteral("polygon")).toBool(false) &&
-            lineFill.alpha() > 0 && points.size() >= 3) {
+            (lineFill.alpha() > 0 || storyboardPolygon) && points.size() >= 3) {
             QJsonObject polygon = ItemBase(QStringLiteral("polygon"), lineBounds, z, layer);
             QJsonArray path;
             const QPointF origin = lineBounds.topLeft();

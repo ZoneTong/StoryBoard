@@ -362,7 +362,7 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
                   QStringLiteral("knots=%1 maxAbs=%2 span=%3").arg(knots.size()).arg(maxAbs).arg(span));
     }
 
-    // 导出 Excalidraw 入口隐藏、能力保留：动作还在窗口里但不在任何菜单；复制仍写 Excalidraw 剪贴板。
+    // 导出 Excalidraw 入口已对外开放，与导入侧对称；复制仍写 Excalidraw 剪贴板。
     {
         MainWindow exportWindow;
         QAction* exportAction = FindActionByText(&exportWindow, QStringLiteral("导出 Excalidraw…"));
@@ -372,7 +372,7 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
                 inAnyMenu = true;
             }
         }
-        ctx.Check(exportAction && !inAnyMenu, QStringLiteral("导出 Excalidraw 动作保留但已从菜单隐藏"),
+        ctx.Check(exportAction && inAnyMenu, QStringLiteral("导出 Excalidraw 动作已挂进文件菜单"),
                   QStringLiteral("action=%1 menu=%2").arg(exportAction ? 1 : 0).arg(inAnyMenu ? 1 : 0));
 
         exportWindow.View()->SetMode(ToolMode::EDIT);
@@ -391,9 +391,10 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
             QApplication::processEvents();
         }
         const QMimeData* copiedMime = QApplication::clipboard()->mimeData();
-        ctx.Check(copiedMime && copiedMime->hasFormat(QStringLiteral("application/vnd.excalidraw+json")),
-                  QStringLiteral("复制仍写出 Excalidraw 剪贴板（可粘到 excalidraw.com）"),
-                  QStringLiteral("mime=%1").arg(copiedMime ? copiedMime->formats().join(QStringLiteral(";")) : QString()));
+        ctx.Check(
+            copiedMime && copiedMime->hasFormat(QStringLiteral("application/vnd.excalidraw+json")),
+            QStringLiteral("复制仍写出 Excalidraw 剪贴板（可粘到 excalidraw.com）"),
+            QStringLiteral("mime=%1").arg(copiedMime ? copiedMime->formats().join(QStringLiteral(";")) : QString()));
         QApplication::clipboard()->clear();
     }
 

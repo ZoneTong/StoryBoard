@@ -1,6 +1,6 @@
 #include "io/ExcalidrawFormat.h"
-
 #include "io/ExcalidrawFormatInternal.h"
+#include "items/properties/FillAttributes.h"
 
 #include <QColor>
 #include <QHash>
@@ -15,6 +15,22 @@
 using namespace ExcalidrawFormatDetail;
 
 namespace {
+// 多边形只取第一层轮廓：点已是相对 x/y 的本地坐标，正好对上 Excalidraw 的 points。
+QJsonArray PolygonPoints(const QJsonObject& item)
+{
+    const QJsonArray layers = item.value(QStringLiteral("layers")).toArray();
+    if (layers.isEmpty()) {
+        return QJsonArray();
+    }
+    const QJsonArray path = layers.first().toObject().value(QStringLiteral("path")).toArray();
+    QJsonArray points;
+    for (const QJsonValue& value : path) {
+        const QJsonObject entry = value.toObject();
+        points.append(
+            QJsonArray{entry.value(QStringLiteral("x")).toDouble(0.0), entry.value(QStringLiteral("y")).toDouble(0.0)});
+    }
+    return points;
+}
 // 元素 id 优先沿用图元的稳定 uid，导入→导出才能指回同一个对象；旧文档没有 uid 时按序生成。
 QString ElementId(const QJsonObject& item, int index)
 {
@@ -80,8 +96,9 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
                 if (item.value(QStringLiteral("layer")).toInt(0) != layerId) {
                     continue;
                 }
-                const QRectF itemRect(NumberOr(item, QStringLiteral("x"), 0.0), NumberOr(item, QStringLiteral("y"), 0.0),
-                                      NumberOr(item, QStringLiteral("w"), 0.0), NumberOr(item, QStringLiteral("h"), 0.0));
+                const QRectF itemRect(
+                    NumberOr(item, QStringLiteral("x"), 0.0), NumberOr(item, QStringLiteral("y"), 0.0),
+                    NumberOr(item, QStringLiteral("w"), 0.0), NumberOr(item, QStringLiteral("h"), 0.0));
                 bounds = first ? itemRect : bounds.united(itemRect);
                 first = false;
             }
@@ -129,8 +146,8 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
         const QJsonObject item = value.toObject();
         const QString kind = item.value(QStringLiteral("kind")).toString();
         const QString imageData = kind == QStringLiteral("shape") ? ImageDataFor(item) : QString();
-        const bool asImageElement = !imageData.isEmpty() &&
-                                    item.value(QStringLiteral("shapeType")).toString() == QStringLiteral("rectangle");
+        const bool asImageElement =
+            !imageData.isEmpty() && item.value(QStringLiteral("shapeType")).toString() == QStringLiteral("rectangle");
         if (!asImageElement && item.value(QStringLiteral("fillImage")).isObject()) {
             ++fillImageCount;
         }
@@ -172,7 +189,7 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
             if (asImageElement) {
                 // 已按 image 元素处理，不再走图形分支。
             } else if (shapeType == QStringLiteral("rectangle") || shapeType == QStringLiteral("ellipse") ||
-                shapeType == QStringLiteral("diamond") || isDiamondPreset) {
+                       shapeType == QStringLiteral("diamond") || isDiamondPreset) {
                 element = StoryBoardShape(item);
                 const QJsonObject base = BaseElement(item, ElementId(item, index));
                 for (auto it = base.constBegin(); it != base.constEnd(); ++it) {
@@ -235,40 +252,89 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
                 }
             } else {
                 element.insert(QStringLiteral("containerId"), QJsonValue::Null);
-                element.insert(QStringLiteral("textAlign"), QStringLiteral("left"));
+                // 对齐已进画板文字模型，这里照抄；缺省仍是左对齐。
+                const QString align = item.value(QStringLiteral("textAlign")).toString();
+                element.insert(QStringLiteral("textAlign"),
+                               align == QStringLiteral("center") || align == QStringLiteral("right")
+                                   ? align
+                                   : QStringLiteral("left"));
                 element.insert(QStringLiteral("verticalAlign"), QStringLiteral("top"));
                 element.insert(QStringLiteral("autoResize"), true);
             }
             element.insert(QStringLiteral("originalText"), item.value(QStringLiteral("text")).toString());
             element.insert(QStringLiteral("lineHeight"), 1.25);
+        } else if (kind == QStringLiteral("polygon")) {
+            // 多边形必须导出成 Excalidraw 的闭合 line（polygon 勾选），否则会整块丢失。
+            const QJsonArray points = PolygonPoints(item);
+            const QJsonArray layers = item.value(QStringLiteral("layers")).toArray();
+            if (points.size() < 3 || layers.isEmpty()) {
+                continue;
+            }
+            const QJsonObject layer = layers.first().toObject();
+            const QColor stroke = QColor(layer.value(QStringLiteral("stroke")).toString());
+            const QColor fill = QColor(layer.value(QStringLiteral("fill")).toString());
+            const QString fillStyle =
+                FillStyleToString(static_cast<FillStyle>(item.value(QStringLiteral("fillStyle")).toInt(1)));
+            element = BaseElement(item, ElementId(item, index));
+            element.insert(QStringLiteral("type"), QStringLiteral("line"));
+            element.insert(QStringLiteral("polygon"), true);
+            element.insert(QStringLiteral("strokeColor"),
+                           stroke.isValid() ? stroke.name(QColor::HexRgb) : QStringLiteral("#1e293b"));
+            element.insert(QStringLiteral("backgroundColor"), fill.isValid() && fill.alpha() > 0
+                                                                  ? fill.name(QColor::HexRgb)
+                                                                  : QStringLiteral("transparent"));
+            element.insert(QStringLiteral("fillStyle"), ExcalidrawFillStyle(fillStyle));
+            element.insert(QStringLiteral("strokeWidth"),
+                           qMax<qreal>(0.5, layer.value(QStringLiteral("width")).toDouble(2.0)));
+            element.insert(QStringLiteral("points"), points);
+            element.insert(QStringLiteral("lastCommittedPoint"), QJsonValue::Null);
+            element.insert(QStringLiteral("startBinding"), QJsonValue::Null);
+            element.insert(QStringLiteral("endBinding"), QJsonValue::Null);
+            element.insert(QStringLiteral("startArrowhead"), QJsonValue::Null);
+            element.insert(QStringLiteral("endArrowhead"), QJsonValue::Null);
+            element.insert(QStringLiteral("roundness"), QJsonValue::Null);
+            QJsonObject custom;
+            custom.insert(QStringLiteral("storyboardKind"), QStringLiteral("polygon"));
+            custom.insert(QStringLiteral("fillStyle"), fillStyle);
+            custom.insert(QStringLiteral("fillAlpha"), fill.isValid() ? fill.alpha() : 0);
+            custom.insert(QStringLiteral("strokeAlpha"), stroke.isValid() ? stroke.alpha() : 255);
+            element.insert(QStringLiteral("customData"), custom);
         } else if (IsLineKind(kind)) {
             element = BaseElement(item, ElementId(item, index));
             const QString startHead = HeadValue(item, QStringLiteral("startArrow"));
             const QString endHead = HeadValue(item, QStringLiteral("endArrow"));
-            element.insert(QStringLiteral("type"), (startHead.isEmpty() && endHead.isEmpty())
-                                                       ? QStringLiteral("line")
-                                                       : QStringLiteral("arrow"));
+            // 无箭头的自由笔画写成 freedraw，Excalidraw 才能按笔迹画，而不是折线。
+            const bool bareFreehand = kind == QStringLiteral("freehand") && startHead.isEmpty() && endHead.isEmpty();
+            element.insert(QStringLiteral("type"),
+                           bareFreehand ? QStringLiteral("freedraw")
+                                        : (startHead.isEmpty() && endHead.isEmpty() ? QStringLiteral("line")
+                                                                                    : QStringLiteral("arrow")));
+            if (bareFreehand) {
+                element.insert(QStringLiteral("simulatePressure"), true);
+            }
             element.insert(QStringLiteral("strokeColor"),
                            ColorOr(item, QStringLiteral("color"), QColor(30, 41, 59)).name(QColor::HexRgb));
             element.insert(QStringLiteral("backgroundColor"), QStringLiteral("transparent"));
             element.insert(QStringLiteral("fillStyle"), QStringLiteral("solid"));
             element.insert(QStringLiteral("strokeWidth"), NumberOr(item, QStringLiteral("width"), 2.0));
-            element.insert(QStringLiteral("startArrowhead"),
-                           startHead.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(startHead));
-            element.insert(QStringLiteral("endArrowhead"),
-                           endHead.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(endHead));
-            const QJsonObject startBinding = item.value(QStringLiteral("startBinding")).toObject();
-            const QJsonObject endBinding = item.value(QStringLiteral("endBinding")).toObject();
-            // 目标已删除时不要把悬空绑定写进 Excalidraw，导出侧要求 elementId 必须存在。
-            const auto bindingValid = [&itemsByUid](const QJsonObject& binding) {
-                return !binding.isEmpty() &&
-                       itemsByUid.contains(binding.value(QStringLiteral("elementId")).toString());
-            };
-            element.insert(QStringLiteral("startBinding"),
-                           bindingValid(startBinding) ? QJsonValue(startBinding) : QJsonValue(QJsonValue::Null));
-            element.insert(QStringLiteral("endBinding"),
-                           bindingValid(endBinding) ? QJsonValue(endBinding) : QJsonValue(QJsonValue::Null));
-            element.insert(QStringLiteral("lastCommittedPoint"), QJsonValue::Null);
+            if (!bareFreehand) {
+                element.insert(QStringLiteral("startArrowhead"),
+                               startHead.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(startHead));
+                element.insert(QStringLiteral("endArrowhead"),
+                               endHead.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(endHead));
+                const QJsonObject startBinding = item.value(QStringLiteral("startBinding")).toObject();
+                const QJsonObject endBinding = item.value(QStringLiteral("endBinding")).toObject();
+                // 目标已删除时不要把悬空绑定写进 Excalidraw，导出侧要求 elementId 必须存在。
+                const auto bindingValid = [&itemsByUid](const QJsonObject& binding) {
+                    return !binding.isEmpty() &&
+                           itemsByUid.contains(binding.value(QStringLiteral("elementId")).toString());
+                };
+                element.insert(QStringLiteral("startBinding"),
+                               bindingValid(startBinding) ? QJsonValue(startBinding) : QJsonValue(QJsonValue::Null));
+                element.insert(QStringLiteral("endBinding"),
+                               bindingValid(endBinding) ? QJsonValue(endBinding) : QJsonValue(QJsonValue::Null));
+                element.insert(QStringLiteral("lastCommittedPoint"), QJsonValue::Null);
+            }
             element.insert(QStringLiteral("points"), RelativePoints(item.value(QStringLiteral("segments")).toArray(),
                                                                     NumberOr(item, QStringLiteral("x"), 0.0),
                                                                     NumberOr(item, QStringLiteral("y"), 0.0)));
@@ -338,8 +404,7 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
             const QJsonObject element = value.toObject();
             const QString boundId = element.value(QStringLiteral("id")).toString();
             for (const QString& key : {QStringLiteral("startBinding"), QStringLiteral("endBinding")}) {
-                const QString targetId =
-                    element.value(key).toObject().value(QStringLiteral("elementId")).toString();
+                const QString targetId = element.value(key).toObject().value(QStringLiteral("elementId")).toString();
                 if (!targetId.isEmpty()) {
                     AppendBound(targetId, boundId, QStringLiteral("arrow"));
                 }
