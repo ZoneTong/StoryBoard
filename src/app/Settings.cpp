@@ -325,6 +325,11 @@ void MergeSettings(SettingsMap& values, const AppSettings& settings)
     MergeShortcutSettings(values, settings);
 
     values.insert(QStringLiteral("log/level"), QString::number(static_cast<int>(settings.logLevel)));
+    if (settings.logDirectory.isEmpty()) {
+        values.remove(QStringLiteral("log/directory"));
+    } else {
+        values.insert(QStringLiteral("log/directory"), settings.logDirectory);
+    }
 
     MergeLineArtSettings(values, settings);
 }
@@ -430,6 +435,7 @@ void AppSettings::Load()
         BoundedFromMap(values, QStringLiteral("log/level"), static_cast<int>(logLevel),
                        static_cast<int>(LogLevel::LOG_ERROR), static_cast<int>(LogLevel::LOG_DEBUG));
     logLevel = static_cast<LogLevel>(savedLogLevel);
+    logDirectory = values.value(QStringLiteral("log/directory")).trimmed();
 
     lineArtColorLevels = BoundedFromMap(values, QStringLiteral("lineArt/colorLevels"), lineArtColorLevels, 2, 12);
     lineArtPaletteMerge = BoundedFromMap(values, QStringLiteral("lineArt/paletteMerge"), lineArtPaletteMerge, 0, 160);
@@ -492,6 +498,26 @@ void AppSettings::RememberRecent(const QString& path)
     recentCanvases = filtered;
     while (recentCanvases.size() > MAX_RECENT_CANVASES) {
         recentCanvases.removeLast();
+    }
+}
+
+void AppSettings::ReplaceRecent(const QString& oldPath, const QString& newPath)
+{
+    const QString oldAbsolute = QFileInfo(oldPath).absoluteFilePath();
+    const QString newAbsolute = QFileInfo(newPath).absoluteFilePath();
+    if (oldAbsolute.isEmpty() || newAbsolute.isEmpty()) {
+        return;
+    }
+    // 改名 / 迁移都发生在“这一条已经存在”的前提下：只换内容，不改变列表顺序。
+    for (QString& entry : recentCanvases) {
+#ifdef Q_OS_WIN
+        const bool same = entry.compare(oldAbsolute, Qt::CaseInsensitive) == 0;
+#else
+        const bool same = entry == oldAbsolute;
+#endif
+        if (same) {
+            entry = newAbsolute;
+        }
     }
 }
 

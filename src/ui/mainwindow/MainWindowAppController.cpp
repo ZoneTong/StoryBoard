@@ -1,6 +1,7 @@
 #include "ui/mainwindow/MainWindowAppController.h"
 
 #include "app/DockPanelController.h"
+#include "app/DocumentController.h"
 #include "app/I18n.h"
 #include "app/LogService.h"
 #include "app/Settings.h"
@@ -56,6 +57,8 @@ void MainWindowAppController::ShowSettings()
 {
     AppSettings updated;
     UiLanguage requestedLanguage = UiLanguageSetting();
+    QString migrateFrom;
+    QString migrateTo;
     {
         SettingsDialog dialog(m_window->m_settings, m_window);
         if (dialog.exec() != QDialog::Accepted) {
@@ -63,6 +66,11 @@ void MainWindowAppController::ShowSettings()
         }
         updated = dialog.Settings();
         requestedLanguage = dialog.Language();
+        // 搬家在对话框析构后执行：先把旧目录与新目录带出来，再落盘。
+        if (dialog.WantsMigration()) {
+            migrateFrom = dialog.MigrateFromDirectory();
+            migrateTo = dialog.CanvasesDirectory();
+        }
     }
 
     // 对话框对象已经析构，再切换语言/重建动态文案，避免在已关闭的模态窗上重译。
@@ -74,6 +82,8 @@ void MainWindowAppController::ShowSettings()
     // 避免新增参数（例如线稿化档位）漏在“改完却记不住”的队伍里。
     m_window->m_settings = updated;
     LogService::SetLevel(m_window->m_settings.logLevel);
+    // 换日志目录立即生效：旧文件已关，下一条日志写进新目录。
+    LogService::SetDirectory(m_window->m_settings.logDirectory);
     // 设置窗里的线稿化参数已经随整份保存落盘，进程内副本跟着刷新。
     m_window->m_lineArtSettings.CopyLineArtFrom(m_window->m_settings);
 
@@ -97,6 +107,10 @@ void MainWindowAppController::ShowSettings()
     }
 
     m_window->m_settings.Save();
+    if (!migrateFrom.isEmpty() && !migrateTo.isEmpty()) {
+        // 新目录先落盘再生效：中途取消确认时设置里已经是新目录，只是文件没搬。
+        m_window->Document()->MigrateCanvasesDirectory(migrateFrom, migrateTo);
+    }
     m_window->UpdateStatusBar();
     m_window->statusBar()->showMessage(MainWindow::tr("Settings saved"), 3000);
 }

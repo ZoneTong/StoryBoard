@@ -3,14 +3,17 @@
 #include "ui/icons/IconFactory.h"
 #include "ui/settings/SettingsDialog.h"
 
+#include <QCheckBox>
 #include <QColorDialog>
 #include <QDir>
+#include <QFileDialog>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QSpinBox>
 
 SettingsDialogCanvasPage::SettingsDialogCanvasPage(const AppSettings& settings, QWidget* parent) : QWidget(parent)
@@ -64,28 +67,90 @@ SettingsDialogCanvasPage::SettingsDialogCanvasPage(const AppSettings& settings, 
     });
     form->addRow(SettingsDialog::tr("Canvas surround color"), m_canvasColorButton);
 
-    const QString canvasesDir =
+    m_originalDir =
         settings.canvasesDirectory.isEmpty() ? AppSettings::DefaultCanvasesDir() : settings.canvasesDirectory;
-    auto* pathEdit = new QLineEdit(QDir::toNativeSeparators(canvasesDir), m_group);
-    pathEdit->setReadOnly(true);
-    pathEdit->setCursorPosition(0);
-    pathEdit->setToolTip(QDir::toNativeSeparators(canvasesDir));
+    m_canvasesDir = m_originalDir;
+    m_dirEdit = new QLineEdit(QDir::toNativeSeparators(m_canvasesDir), m_group);
+    m_dirEdit->setObjectName(QStringLiteral("CanvasDirectoryEdit"));
+    m_dirEdit->setReadOnly(true);
+    m_dirEdit->setCursorPosition(0);
+    m_changeButton = new QPushButton(SettingsDialog::tr("Change…"), m_group);
+    m_changeButton->setObjectName(QStringLiteral("CanvasDirectoryChangeButton"));
     auto* openButton = new QPushButton(SettingsDialog::tr("Open folder"), m_group);
     auto* storageRow = new QHBoxLayout();
     storageRow->setSpacing(8);
-    storageRow->addWidget(pathEdit, 1);
+    storageRow->addWidget(m_dirEdit, 1);
+    storageRow->addWidget(m_changeButton);
     storageRow->addWidget(openButton);
+    connect(m_changeButton, &QPushButton::clicked, this, [this]() {
+        const QString dir =
+            QFileDialog::getExistingDirectory(this, SettingsDialog::tr("Choose canvas folder"), m_canvasesDir);
+        if (dir.isEmpty()) {
+            return;
+        }
+        SetCanvasesDirectory(dir);
+        emit canvasesDirChosen(m_canvasesDir);
+    });
     connect(openButton, &QPushButton::clicked, this, &SettingsDialogCanvasPage::openFolderRequested);
     form->addRow(SettingsDialog::tr("Canvas storage"), storageRow);
+
+    // 迁移是一次性动作：只在目录换到别处时才有意义，默认不勾。
+    m_migrateCheck = new QCheckBox(SettingsDialog::tr("Move everything from the old folder (images and "
+                                                      "subfolders included)"),
+                                   m_group);
+    m_migrateCheck->setObjectName(QStringLiteral("CanvasDirectoryMigrateCheck"));
+    form->addRow(QString(), m_migrateCheck);
+    RefreshDirectoryRow();
 }
 
 void SettingsDialogCanvasPage::WriteTo(AppSettings& settings) const
 {
+    // 与默认目录一致就存空串：CanvasesDir() 空值回落默认，用户换回默认时不留下死路径。
+    settings.canvasesDirectory = m_canvasesDir == AppSettings::DefaultCanvasesDir() ? QString() : m_canvasesDir;
     // 需求 16：画布宽高必须是棋盘格的整数倍，不接受半格；这里吸附到最近的 64 倍数。
     constexpr int CELL = 64;
     const int width = qMax(CELL, qRound(m_canvasWidthSpin->value() / static_cast<qreal>(CELL)) * CELL);
     const int height = qMax(CELL, qRound(m_canvasHeightSpin->value() / static_cast<qreal>(CELL)) * CELL);
     settings.canvasSize = QSizeF(width, height);
+}
+
+void SettingsDialogCanvasPage::SetCanvasesDirectory(const QString& dir)
+{
+    if (dir.isEmpty()) {
+        return;
+    }
+    m_canvasesDir = QDir::cleanPath(dir);
+    RefreshDirectoryRow();
+}
+
+void SettingsDialogCanvasPage::RefreshDirectoryRow()
+{
+    if (!m_dirEdit) {
+        return;
+    }
+    const QString native = QDir::toNativeSeparators(m_canvasesDir);
+    m_dirEdit->setText(native);
+    m_dirEdit->setCursorPosition(0);
+    m_dirEdit->setToolTip(native);
+    if (m_migrateCheck) {
+        // 同一目录没有可搬的东西；旧目录不存在时同样不给勾。
+        const bool canMigrate = QDir(m_originalDir).exists() && m_canvasesDir != m_originalDir;
+        const int entryCount =
+            canMigrate ? QDir(m_originalDir)
+                             .entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System)
+                             .size()
+                       : 0;
+        m_migrateCheck->setEnabled(canMigrate && entryCount > 0);
+        m_migrateCheck->setText(
+            canMigrate ? SettingsDialog::tr("Move everything from the old folder (images and subfolders included) · "
+                                            "%1 items")
+                             .arg(entryCount)
+                       : SettingsDialog::tr("Move everything from the old folder (images and subfolders included)"));
+        if (!m_migrateCheck->isEnabled()) {
+            const QSignalBlocker blocker(m_migrateCheck);
+            m_migrateCheck->setChecked(false);
+        }
+    }
 }
 
 void SettingsDialogCanvasPage::Reset(const AppSettings& defaults)
@@ -94,6 +159,8 @@ void SettingsDialogCanvasPage::Reset(const AppSettings& defaults)
     m_canvasHeightSpin->setValue(static_cast<int>(defaults.canvasSize.height()));
     m_canvasColor = defaults.canvasColor;
     RefreshColorButton(m_canvasColorButton, m_canvasColor);
+    m_originalDir = AppSettings::DefaultCanvasesDir();
+    SetCanvasesDirectory(m_originalDir);
 }
 
 void SettingsDialogCanvasPage::SetCanvasColor(const QColor& color)

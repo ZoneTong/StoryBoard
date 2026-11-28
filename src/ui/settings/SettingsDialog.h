@@ -22,6 +22,10 @@ class SettingsDialog : public QDialog {
 
     AppSettings Settings() const { return m_settings; }
     UiLanguage Language() const;
+    // 目录迁移是一次性动作：勾了且目录确实换了才返回非空。
+    bool WantsMigration() const;
+    QString MigrateFromDirectory() const { return m_canvasesDirBefore; }
+    QString CanvasesDirectory() const { return m_canvasesDir; }
 
     void SetBrushColor(const QColor& color);
     void SetCanvasColor(const QColor& color);
@@ -41,4 +45,6 @@ class SettingsDialog : public QDialog {
     SettingsDialogLineArtPage* m_lineArtPage = nullptr;
     SettingsDialogLoggingPage* m_loggingPage = nullptr;
     bool m_heightFitted = false;
+    QString m_canvasesDirBefore;
+    QString m_canvasesDir;
 };

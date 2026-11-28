@@ -5,6 +5,8 @@
 #include <QWidget>
 
 class QComboBox;
+class QLineEdit;
+class QPushButton;
 class QGroupBox;
 
 // 设置窗的日志页：只暴露“记录到什么详细程度”，默认错误 + 告警，
@@ -23,4 +25,9 @@ class SettingsDialogLoggingPage : public QWidget {
   private:
     QGroupBox* m_group = nullptr;
     QComboBox* m_levelCombo = nullptr;
+    QLineEdit* m_dirEdit = nullptr;
+    QPushButton* m_changeButton = nullptr;
+    QString m_logDirectory;
+
+    void RefreshDirectoryRow();
 };

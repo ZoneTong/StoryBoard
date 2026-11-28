@@ -5,13 +5,14 @@
 #include <QColor>
 #include <QWidget>
 
+class QCheckBox;
 class QGroupBox;
 class QLineEdit;
 class QPushButton;
 class QSpinBox;
 
-// 设置窗的画布页：画布尺寸、外围颜色与画布存储目录；目录只读展示，
-// 「Open folder」动作交回外壳打开系统目录。
+// 设置窗的画布页：画布尺寸、外围颜色与画布存储目录。目录行可改选，
+// 「Open folder」动作交回外壳打开系统目录；改选后可勾选把旧目录内容整体搬过去。
 class SettingsDialogCanvasPage : public QWidget {
     Q_OBJECT
 
@@ -20,21 +21,32 @@ class SettingsDialogCanvasPage : public QWidget {
 
     QGroupBox* Group() const { return m_group; }
     QPushButton* CanvasColorButton() const { return m_canvasColorButton; }
+    QPushButton* ChangeDirectoryButton() const { return m_changeButton; }
+    QCheckBox* MigrateCheck() const { return m_migrateCheck; }
+    QString CanvasDirectory() const { return m_canvasesDir; }
 
     void WriteTo(AppSettings& settings) const;
     void Reset(const AppSettings& defaults);
     void SetCanvasColor(const QColor& color);
+    void SetCanvasesDirectory(const QString& dir);
 
   signals:
     void canvasColorChosen(const QColor& color);
+    void canvasesDirChosen(const QString& dir);
     void openFolderRequested();
 
   private:
     static void RefreshColorButton(QPushButton* button, const QColor& color);
+    void RefreshDirectoryRow();
 
     QGroupBox* m_group = nullptr;
     QSpinBox* m_canvasWidthSpin = nullptr;
     QSpinBox* m_canvasHeightSpin = nullptr;
     QPushButton* m_canvasColorButton = nullptr;
     QColor m_canvasColor;
+    QLineEdit* m_dirEdit = nullptr;
+    QPushButton* m_changeButton = nullptr;
+    QCheckBox* m_migrateCheck = nullptr;
+    QString m_canvasesDir;
+    QString m_originalDir;
 };

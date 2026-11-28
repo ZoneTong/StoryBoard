@@ -6,6 +6,7 @@
 #include "ui/settings/SettingsDialogLineArtPage.h"
 #include "ui/settings/SettingsDialogLoggingPage.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
@@ -60,6 +61,9 @@ SettingsDialog::SettingsDialog(const AppSettings& settings, QWidget* parent) : Q
 
     m_brushPage = new SettingsDialogBrushPage(m_settings, this);
     m_canvasPage = new SettingsDialogCanvasPage(m_settings, this);
+    // 记下打开对话框时的有效目录，用来判断是否换了地方、旧目录要不要整体搬。
+    m_canvasesDirBefore = m_canvasPage->CanvasDirectory();
+    m_canvasesDir = m_canvasesDirBefore;
     m_lineArtPage = new SettingsDialogLineArtPage(m_settings, this);
     m_loggingPage = new SettingsDialogLoggingPage(m_settings, this);
 
@@ -74,8 +78,9 @@ SettingsDialog::SettingsDialog(const AppSettings& settings, QWidget* parent) : Q
     auto* content = new QWidget(scroll);
     auto* grid = new QGridLayout(content);
     grid->setContentsMargins(0, 0, 8, 0);
-    grid->setHorizontalSpacing(12);
-    grid->setVerticalSpacing(10);
+    grid->setHorizontalSpacing(14);
+    grid->setVerticalSpacing(12);
+    // 每组的标签列都靠右对齐，两列并排时标签与控件不会左右错位。
     // 第一行「画笔默认值 | 画布（含存储目录）」，第二行日志，线稿化整组占满下一行。
     grid->addWidget(m_brushPage->Group(), 0, 0, Qt::AlignTop);
     grid->addWidget(m_canvasPage->Group(), 0, 1, Qt::AlignTop);
@@ -106,6 +111,11 @@ SettingsDialog::SettingsDialog(const AppSettings& settings, QWidget* parent) : Q
     connect(m_brushPage, &SettingsDialogBrushPage::brushColorChosen, this, &SettingsDialog::SetBrushColor);
     connect(m_canvasPage, &SettingsDialogCanvasPage::canvasColorChosen, this, &SettingsDialog::SetCanvasColor);
     connect(m_canvasPage, &SettingsDialogCanvasPage::openFolderRequested, this, &SettingsDialog::OpenCanvasesFolder);
+    connect(m_canvasPage, &SettingsDialogCanvasPage::canvasesDirChosen, this, [this](const QString& dir) {
+        m_canvasesDir = dir;
+        // 选择目录时同步对话框内的副本，未保存前点「Open folder」也会打开新目录。
+        m_settings.canvasesDirectory = dir == AppSettings::DefaultCanvasesDir() ? QString() : dir;
+    });
     connect(buttons, &QDialogButtonBox::accepted, this, [this]() {
         m_brushPage->WriteTo(m_settings);
         m_canvasPage->WriteTo(m_settings);
@@ -174,6 +184,13 @@ void SettingsDialog::ResetToDefaults()
     m_lineArtPage->Reset(defaults);
     m_settings.brushColor = defaults.brushColor;
     m_settings.canvasColor = defaults.canvasColor;
+    m_settings.canvasesDirectory.clear();
+    m_canvasesDir = m_canvasPage->CanvasDirectory();
+}
+
+bool SettingsDialog::WantsMigration() const
+{
+    return m_canvasPage->MigrateCheck()->isChecked() && m_canvasesDir != m_canvasesDirBefore;
 }
 
 UiLanguage SettingsDialog::Language() const

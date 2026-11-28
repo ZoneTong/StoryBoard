@@ -190,6 +190,8 @@ void Initialize(QApplication& app)
     AppSettings startupSettings;
     startupSettings.Load();
     LogService::SetLevel(startupSettings.logLevel);
+    // 日志目录先于安装生效：启动期的告警直接落进用户指定目录。
+    LogService::SetDirectory(startupSettings.logDirectory);
     // 先接管日志再初始化界面：启动期的警告也进 logs/，并按 14 天保留清理。
     LogService::Install();
     LifecycleLog::TrackInputSources();

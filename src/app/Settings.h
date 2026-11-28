@@ -16,9 +16,9 @@ class AppSettings {
     int brushWidth = 1;
     // 画笔拟合容差，单位为画布像素，支持 0.1 精度；0 表示关闭拟合。
     qreal strokeSmoothing = 2.0;
-    // 默认画布 48×32 个棋盘格（棋盘格边长 32 逻辑像素），宽高都是 32 的整数倍。
+    // 默认画布 24×16 个棋盘格（棋盘格边长 64 逻辑像素），宽高都是 64 的整数倍。
     QSizeF canvasSize = QSizeF(1536.0, 1024.0);
-    // 初始设置默认不显示辅助网格，需要时从视图菜单或设置里手动打开。
+    // 初始不显示辅助网格；视图菜单开关或设置页改动都会写回这里。
     bool showGrid = false;
     QColor canvasColor = QColor(43, 47, 54);
     QString lastExportDir;
@@ -37,6 +37,8 @@ class AppSettings {
     static constexpr int MAX_RECENT_CANVASES = 10;
     // 把 path 提到列表最前（已存在则先删掉旧位置），超过上限截尾。
     void RememberRecent(const QString& path);
+    // 画布文件被改名或迁移后，把最近列表里的旧路径原地换成新路径（保持先后顺序）。
+    void ReplaceRecent(const QString& oldPath, const QString& newPath);
     QByteArray windowGeometry;
     // 右侧卡片的上下顺序（QDockWidget 的 objectName：视图模式卡 / 图层卡）。
     // 编辑面板的位置单独记录，右侧两张卡由用户拖拽换位后自动写回，启动时恢复。
@@ -53,6 +55,8 @@ class AppSettings {
 
     // 日志详细程度：默认只落错误与告警，成功的画布操作与图元事件默认不打印。
     LogLevel logLevel = LogLevel::LOG_WARNING;
+    // 日志目录；空串表示用默认目录（配置目录/logs），换目录后旧日志留在原处。
+    QString logDirectory;
 
     // 图片线稿化参数，见 LineArtConverter::Options。用户可在设置里调整。
     int lineArtColorLevels = 6;

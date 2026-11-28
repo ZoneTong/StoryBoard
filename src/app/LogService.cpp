@@ -65,6 +65,13 @@ QString ResolveDirectory()
     if (!g_directory.isEmpty()) {
         return g_directory;
     }
+    return LogService::DefaultDirectory();
+}
+
+} // namespace
+
+QString LogService::DefaultDirectory()
+{
     QString base = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
     if (base.isEmpty()) {
         base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
@@ -131,11 +138,21 @@ void MessageHandler(QtMsgType type, const QMessageLogContext& context, const QSt
     g_file.flush();
 }
 
-} // namespace
-
 QString LogService::LogDirectory()
 {
     return ResolveDirectory();
+}
+
+void LogService::SetDirectory(const QString& directory)
+{
+    QMutexLocker locker(&g_mutex);
+    // 关掉旧文件：目录换了以后不能再往旧目录续写，下一次写日志按新目录重开。
+    if (g_file.isOpen()) {
+        g_file.close();
+    }
+    g_fileDate = QDate();
+    const QString cleaned = QDir::cleanPath(directory.trimmed());
+    g_directory = cleaned == QLatin1String(".") ? QString() : cleaned;
 }
 
 void LogService::SetRetentionDaysForTest(int days)

@@ -27,6 +27,7 @@
 #include <QPushButton>
 #include <QSizeF>
 #include <QSpinBox>
+#include <QTemporaryDir>
 #include <QUndoStack>
 
 
@@ -133,6 +134,32 @@ void selftest::RunSettingsDialogBasicTests(Context& ctx)
         reloaded.Save();
     }
 
+    {
+        // 日志目录可更改：换目录后下一条记录写进新目录，换回空串回到默认目录。
+        QTemporaryDir temp;
+        const QString target = QDir(temp.path()).filePath(QStringLiteral("custom-logs"));
+        LogService::SetDirectory(target);
+        const bool switched = QDir::cleanPath(LogService::LogDirectory()) == QDir::cleanPath(target);
+        qWarning("selftest log directory probe");
+        QStringList written = QDir(target).entryList({QStringLiteral("storyboard-*.log")}, QDir::Files);
+        ctx.Check(switched && written.size() == 1, QStringLiteral("日志目录可切换到自定义目录并立即写新文件"),
+                  QStringLiteral("switched=%1 files=%2")
+                      .arg(switched ? QStringLiteral("yes") : QStringLiteral("no"), written.join(QLatin1Char(','))));
+        AppSettings persistedDir;
+        persistedDir.Load();
+        const QString previousLogDir = persistedDir.logDirectory;
+        persistedDir.logDirectory = target;
+        persistedDir.Save();
+        AppSettings reloadedDir;
+        reloadedDir.Load();
+        ctx.Check(reloadedDir.logDirectory == QDir::cleanPath(target),
+                  QStringLiteral("日志目录写入配置文件并可重新读取"), reloadedDir.logDirectory);
+        reloadedDir.logDirectory = previousLogDir;
+        reloadedDir.Save();
+        LogService::SetDirectory(QString());
+        ctx.Check(QDir::cleanPath(LogService::LogDirectory()) == QDir::cleanPath(LogService::DefaultDirectory()),
+                  QStringLiteral("清空日志目录设置回到默认目录"), LogService::LogDirectory());
+    }
     {
         LogService::SetLevel(LogLevel::LOG_WARNING);
         ctx.Check(!LogService::ShouldLog(LogLevel::LOG_EVENT) && LogService::ShouldLog(LogLevel::LOG_WARNING),
