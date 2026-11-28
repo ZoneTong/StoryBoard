@@ -98,6 +98,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunLayerExportPanelTests(ctx);
     selftest::RunBatchExportTests(ctx);
     selftest::RunLineArtConverterTests(ctx);
+    selftest::RunLineArtBackgroundTests(ctx);
     selftest::RunAlignmentTests(ctx);
     selftest::RunAlignmentMenuTests(ctx);
     selftest::RunGroupBoolOpsTests(ctx);

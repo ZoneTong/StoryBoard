@@ -15,7 +15,8 @@ const int DIR_Y[8] = {0, 1, 1, 1, 0, -1, -1, -1};
 
 namespace LineArtInternal {
 
-RegionMap BuildRegions(const QImage& image, const LineArtConverter::Options& options)
+RegionMap BuildRegions(const QImage& image, const LineArtConverter::Options& options,
+                       const QVector<quint8>& backgroundMask)
 {
     const int width = image.width();
     const int height = image.height();
@@ -112,8 +113,9 @@ RegionMap BuildRegions(const QImage& image, const LineArtConverter::Options& opt
     QVector<int> pending;
     pending.reserve(1024);
 
+    const bool hasMask = backgroundMask.size() == total;
     for (int seed = 0; seed < total; ++seed) {
-        if (labels.at(seed) >= 0) {
+        if (labels.at(seed) >= 0 || (hasMask && backgroundMask.at(seed))) {
             continue;
         }
 
@@ -156,7 +158,8 @@ RegionMap BuildRegions(const QImage& image, const LineArtConverter::Options& opt
                     continue;
                 }
                 const int neighbour = ny * width + nx;
-                if (labels.at(neighbour) >= 0 || paletteIndex.at(neighbour) != palette) {
+                if (labels.at(neighbour) >= 0 || (hasMask && backgroundMask.at(neighbour)) ||
+                    paletteIndex.at(neighbour) != palette) {
                     continue;
                 }
                 labels[neighbour] = regionId;
@@ -185,6 +188,9 @@ RegionMap BuildRegions(const QImage& image, const LineArtConverter::Options& opt
             for (int x = 0; x < width; ++x) {
                 const int index = y * width + x;
                 const int label = labels.at(index);
+                if (label < 0) {
+                    continue;
+                }
                 for (int k = 0; k < 4; ++k) {
                     const int nx = x + DIR_X[k];
                     const int ny = y + DIR_Y[k];
@@ -192,7 +198,7 @@ RegionMap BuildRegions(const QImage& image, const LineArtConverter::Options& opt
                         continue;
                     }
                     const int other = labels.at(ny * width + nx);
-                    if (other == label) {
+                    if (other < 0 || other == label) {
                         continue;
                     }
                     const int first = qMin(label, other);
@@ -284,6 +290,9 @@ RegionMap BuildRegions(const QImage& image, const LineArtConverter::Options& opt
         QVector<RegionData> mergedRegions;
         QVector<int> mergedLabels(total, -1);
         for (int index = 0; index < total; ++index) {
+            if (labels.at(index) < 0) {
+                continue;
+            }
             const int root = findRoot(labels.at(index));
             int id = rootToNew.at(root);
             if (id < 0) {

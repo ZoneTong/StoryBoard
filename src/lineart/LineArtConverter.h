@@ -41,6 +41,15 @@ struct Options {
     int adaptiveRegionLimit = 2000;
     // 降采样后处理长边的下限，缩得太狠会把结构一起糊掉。
     int minAdaptiveSide = 320;
+    // 背景抑制：从画框边界向内按颜色连续性泛洪，纯色与渐变底色会整片被认成背景，
+    // 这些像素不进入切块，也就不会被描成一圈外框。关掉即回到只看面积与贴边的旧行为。
+    bool suppressBackground = true;
+    // 泛洪时相邻像素允许的颜色台阶（RGB 欧氏距离）。平滑渐变的每像素变化远小于它，
+    // 留一点余量还能吃掉 JPEG 噪点。
+    qreal backgroundStepTolerance = 10.0;
+    // 从画框算起允许累计的颜色漂移。浅底压到中灰约 170，200 能整片吃掉又不至于
+    // 顺着硬边泛进主体；真要吃掉九成以上时整块蒙版会被丢掉，回落旧口径。
+    qreal backgroundDriftTolerance = 200.0;
     // 轮廓简化容差（处理尺度像素）。线稿按折线绘制，容差留小一点，圆弧才不像多边形；
     // 太小的话像素阶梯又会被当成真实拐点留下来。
     qreal simplifyTolerance = 0.6;
@@ -71,6 +80,8 @@ struct Result {
     bool truncated = false;
     // 候选色块数量（截断之前），用于判断是否触发了自适应降采样。
     int candidateCount = 0;
+    // 被认成背景、未参与切块的像素数（处理尺度）。
+    int backgroundPixels = 0;
 };
 
 Result Extract(const QImage& image, const Options& options = Options());

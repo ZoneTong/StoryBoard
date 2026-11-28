@@ -4,7 +4,7 @@
 // 用法：lineart_dump <image> <outDir> [levels=6 colors=24 merge=64 minarea=24
 //                     minthick=1.2 tol=0.6 maxregions=800 side=900 width=1]
 
-#include "LineArtConverter.h"
+#include "lineart/LineArtConverter.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -56,6 +56,12 @@ int main(int argc, char** argv)
             options.maxRegions = static_cast<int>(value);
         } else if (key == QStringLiteral("side")) {
             options.maxProcessingSide = static_cast<int>(value);
+        } else if (key == QStringLiteral("bg")) {
+            options.suppressBackground = value != 0.0;
+        } else if (key == QStringLiteral("bgstep")) {
+            options.backgroundStepTolerance = value;
+        } else if (key == QStringLiteral("bgdrift")) {
+            options.backgroundDriftTolerance = value;
         } else if (key == QStringLiteral("width")) {
             options.strokeWidth = value;
         }
@@ -71,7 +77,7 @@ int main(int argc, char** argv)
 
     QElapsedTimer timer;
     timer.start();
-    const LineArtConverter::Result result = LineArtConverter::extract(image, options);
+    const LineArtConverter::Result result = LineArtConverter::Extract(image, options);
     const qint64 elapsed = timer.elapsed();
 
     const QString base = args.at(2);
@@ -82,6 +88,7 @@ int main(int argc, char** argv)
     root.insert(QStringLiteral("error"), result.error);
     root.insert(QStringLiteral("ms"), static_cast<double>(elapsed));
     root.insert(QStringLiteral("regions"), result.regionCount);
+    root.insert(QStringLiteral("backgroundPixels"), result.backgroundPixels);
     root.insert(QStringLiteral("truncated"), result.truncated);
     root.insert(QStringLiteral("width"), result.imageSize.width());
     root.insert(QStringLiteral("height"), result.imageSize.height());

@@ -1,5 +1,6 @@
 #include "lineart/LineArtPipeline.h"
 
+#include "lineart/LineArtBackground.h"
 #include "lineart/LineArtContourProcessor.h"
 #include "lineart/LineArtPreprocessor.h"
 #include "lineart/LineArtRegionExtractor.h"
@@ -29,7 +30,39 @@ Result ExtractAtSide(const QImage& base, const Options& options, int side)
     }
     result.imageSize = QSize(width, height);
 
-    const RegionMap regions = BuildRegions(image, options);
+    // 底色就一片纯色时不必往下走：切块也只会得到“找不到色块”。
+    const QImage rgbImage =
+        image.format() == QImage::Format_RGB32 ? image : image.convertToFormat(QImage::Format_RGB32);
+    const QRgb reference = reinterpret_cast<const QRgb*>(rgbImage.constScanLine(0))[0];
+    bool uniformImage = true;
+    for (int y = 0; y < height && uniformImage; ++y) {
+        const QRgb* line = reinterpret_cast<const QRgb*>(rgbImage.constScanLine(y));
+        for (int x = 0; x < width; ++x) {
+            if (qAbs(qRed(line[x]) - qRed(reference)) > 24 || qAbs(qGreen(line[x]) - qGreen(reference)) > 24 ||
+                qAbs(qBlue(line[x]) - qBlue(reference)) > 24) {
+                uniformImage = false;
+                break;
+            }
+        }
+    }
+    if (uniformImage) {
+        result.error = QStringLiteral("The image is almost all flat background; nothing is left to trace.");
+        return result;
+    }
+
+    // 背景先整片扣掉：纯色底与渐变底都不会再被当成色块描一圈。
+    QVector<quint8> backgroundMask = MaskBackground(image, options);
+    for (const quint8 flag : backgroundMask) {
+        result.backgroundPixels += flag ? 1 : 0;
+    }
+    // 蒙版几乎吃掉整幅（98% 以上）说明它认错了，例如整张都是柔和明暗的实拍图；
+    // 这时宁可按旧口径来，也别把画面清空。
+    if (result.backgroundPixels >= width * height * 49 / 50) {
+        backgroundMask.clear();
+        result.backgroundPixels = 0;
+    }
+
+    const RegionMap regions = BuildRegions(image, options, backgroundMask);
     result.regionCount = regions.regions.size();
 
     // ---- 挑出色块：去掉整张图的底色和太小的碎块 ----
@@ -66,6 +99,7 @@ Result ExtractAtSide(const QImage& base, const Options& options, int side)
     // 候选色块数量（截断与描边之前的实测值），自适应降采样据此判断要不要重算。
     result.candidateCount = candidates.size();
     candidates.squeeze();
+
 
     for (int index : candidates) {
         const RegionData& region = regions.regions.at(index);

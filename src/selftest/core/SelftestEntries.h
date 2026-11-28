@@ -53,6 +53,7 @@ void RunDockOrderPersistenceTests(Context& ctx);
 void RunClipboardShortcutTests(Context& ctx);
 void RunExcalidrawFormatTests(Context& ctx);
 void RunLineSplitTests(Context& ctx);
+void RunLineArtBackgroundTests(Context& ctx);
 void RunShapesClusterTests(Context& ctx);
 void RunImageFillTests(Context& ctx);
 void RunImageCompressionTests(Context& ctx);
