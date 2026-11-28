@@ -133,6 +133,8 @@ class MainWindow : public QMainWindow {
 
   private slots:
     void NewCanvas();
+    // 画布复制：当前画布整份进新标签，独立 uid 与撤销栈。
+    void DuplicateCanvas();
     void OpenCanvasDialog();
     bool SaveCanvas();
     bool SaveCanvasAs();
@@ -246,6 +248,7 @@ class MainWindow : public QMainWindow {
     bool m_boolChordPending = false;
 
     QAction* m_newAct = nullptr;
+    QAction* m_duplicateCanvasAct = nullptr;
     QAction* m_openAct = nullptr;
     QAction* m_saveAct = nullptr;
     QAction* m_saveAsAct = nullptr;

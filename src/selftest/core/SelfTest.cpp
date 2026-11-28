@@ -119,6 +119,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunCropImageTests(ctx);
     selftest::RunImageCompressionTests(ctx);
     selftest::RunMultiCanvasTests(ctx);
+    selftest::RunCanvasDuplicateTests(ctx);
 
     int passCount = 0;
     for (const QString& line : ctx.lines) {

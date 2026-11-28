@@ -99,14 +99,24 @@ QString CanvasSession::LogUid() const
     return m_scene ? m_scene->CanvasUid() : QString();
 }
 
+void CanvasSession::MarkUnsaved()
+{
+    m_markedUnsaved = true;
+}
+
+void CanvasSession::ClearUnsavedMark()
+{
+    m_markedUnsaved = false;
+}
+
 bool CanvasSession::HasUnsavedChanges() const
 {
-    return m_undo && !m_undo->isClean();
+    return m_markedUnsaved || (m_undo && !m_undo->isClean());
 }
 
 bool CanvasSession::IsPristine() const
 {
-    if (!m_scene || !m_undo || !m_undo->isClean() || !m_filePath.isEmpty()) {
+    if (!m_scene || !m_undo || !m_undo->isClean() || m_markedUnsaved || !m_filePath.isEmpty()) {
         return false;
     }
     if (m_scene->CanvasItemCount() > 0 || m_scene->UserLayerCount() > 1) {

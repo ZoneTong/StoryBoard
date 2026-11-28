@@ -64,6 +64,12 @@ void UiActionFactory::Build()
         MakeAction(m_window, IconId::NEW, MainWindow::tr("New canvas"), QKeySequence(QStringLiteral("Ctrl+N")),
                    MainWindow::tr("Create an empty canvas (Ctrl+N)"));
     m_window->m_newAct->setObjectName(QStringLiteral("NewCanvasAction"));
+    // 副本是「新画布」的邻近动作，放文件菜单里紧挨着新建；Ctrl+D 已被复制图元占用，改 Shift 档。
+    m_window->m_duplicateCanvasAct = new QAction(MainWindow::tr("Duplicate canvas"), m_window);
+    m_window->m_duplicateCanvasAct->setObjectName(QStringLiteral("DuplicateCanvasAction"));
+    m_window->m_duplicateCanvasAct->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+D")));
+    m_window->m_duplicateCanvasAct->setStatusTip(
+        MainWindow::tr("Copy the current canvas into a new tab (Ctrl+Shift+D)"));
     m_window->m_openAct =
         MakeAction(m_window, IconId::OPEN, MainWindow::tr("Open canvas…"), QKeySequence(QStringLiteral("Ctrl+O")),
                    MainWindow::tr("Open a StoryBoard canvas (Ctrl+O)"));
@@ -350,6 +356,7 @@ void UiActionFactory::Build()
     m_window->m_aboutQtAct = new QAction(MainWindow::tr("About Qt"), m_window);
 
     QObject::connect(m_window->m_newAct, &QAction::triggered, m_window, &MainWindow::NewCanvas);
+    QObject::connect(m_window->m_duplicateCanvasAct, &QAction::triggered, m_window, &MainWindow::DuplicateCanvas);
     QObject::connect(m_window->m_openAct, &QAction::triggered, m_window, &MainWindow::OpenCanvasDialog);
     QObject::connect(m_window->m_saveAct, &QAction::triggered, m_window, [this]() { m_window->SaveCanvas(); });
     QObject::connect(m_window->m_saveAsAct, &QAction::triggered, m_window, [this]() { m_window->SaveCanvasAs(); });

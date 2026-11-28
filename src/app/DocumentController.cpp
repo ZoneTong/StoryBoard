@@ -457,6 +457,10 @@ bool DocumentController::SaveToFile(const QString& path)
     m_window->m_settings.RememberRecent(m_window->m_filePath);
     m_window->m_settings.Save();
     m_window->m_undo->setClean();
+    if (m_window->m_tabs && m_window->m_tabs->Current()) {
+        // 复制出来的画布原本没有落盘记录，保存成功后这里的标记也要一起清掉。
+        m_window->m_tabs->Current()->ClearUnsavedMark();
+    }
     if (m_window->m_scene) {
         m_window->m_scene->MarkSavedItemStates();
     }

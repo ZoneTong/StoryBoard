@@ -3536,7 +3536,25 @@ In edit mode, items on visible, unlocked layers can be edited</source>
     </message><message>
         <source>All %1 pages were exported successfully.</source>
         <translation>全部 %1 页已成功导出。</translation>
-    </message></context>
+    </message><message>
+        <source>Duplicate canvas</source>
+        <translation>复制画布</translation>
+    </message><message>
+        <source>Copy the current canvas into a new tab (Ctrl+Shift+D)</source>
+        <translation>把当前画布整份复制到新标签（Ctrl+Shift+D）</translation>
+    </message><message>
+        <source> copy</source>
+        <translation> 副本</translation>
+    </message><message>
+        <source>Duplicated canvas: %1</source>
+        <translation>已复制画布：%1</translation>
+    </message><message>
+        <source>Could not duplicate the canvas:
+%1</source>
+        <translation>复制画布失败：
+%1</translation>
+    </message>
+</context>
 <context>
     <name>QCoreApplication</name><message>
         <location filename="../src/items/CanvasTypes.h" line="75"/>

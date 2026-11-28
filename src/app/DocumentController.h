@@ -13,6 +13,8 @@ class DocumentController {
     explicit DocumentController(MainWindow* window);
 
     void NewCanvas();
+    // 把当前画布整份复制成一个新标签（独立 uid、独立撤销栈，内容与图层原样带走）。
+    void DuplicateCanvas();
     void OpenCanvasDialog();
     // 一次选多个文件：逐个开进标签，重复路径切到已有标签，坏文件汇总成一次提示。
     int OpenCanvasFiles(const QStringList& paths);
@@ -35,5 +37,8 @@ class DocumentController {
     QString DocumentName() const;
 
   private:
+    // 复制品名字：原名 + 「副本」，重名时递增编号。
+    QString CopyNameFor(const QString& baseName) const;
+
     MainWindow* m_window = nullptr;
 };

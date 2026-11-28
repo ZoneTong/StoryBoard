@@ -40,6 +40,10 @@ class CanvasSession {
     QString LogLabel(const QString& displayName = QString()) const;
     // 画布日志文件身份：来自 .sbcanvas 的持久 uid，重命名后保持不变。
     QString LogUid() const;
+    // 复制出的画布还没有任何落盘记录、撤销栈也是空的：用标记把它算作未保存，
+    // 标签圆点、窗口标题与关闭询问都照常生效；成功保存后由调用方清除。
+    void MarkUnsaved();
+    void ClearUnsavedMark();
     bool HasUnsavedChanges() const;
     // 干净、无图元、单图层、无背景、无文件路径：可以拿来装载用户要打开的文件。
     bool IsPristine() const;
@@ -54,4 +58,5 @@ class CanvasSession {
     QString m_recoveryId;
     int m_untitledNo = 0;
     int m_canvasNo = 0;
+    bool m_markedUnsaved = false;
 };

@@ -149,6 +149,7 @@ void UiMenuBuilder::BuildMenus()
     m_window->m_fileMenu = m_window->menuBar()->addMenu(MainWindow::tr("&File"));
     QMenu* fileMenu = m_window->m_fileMenu;
     fileMenu->addAction(m_window->m_newAct);
+    fileMenu->addAction(m_window->m_duplicateCanvasAct);
     fileMenu->addAction(m_window->m_openAct);
     // 需求：在“打开画布”后面提供图片线稿化入口，把色块轮廓变成笔画图元。
     fileMenu->addAction(m_window->m_lineArtAct);

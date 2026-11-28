@@ -543,6 +543,11 @@ void MainWindow::NewCanvas()
     m_document->NewCanvas();
 }
 
+void MainWindow::DuplicateCanvas()
+{
+    m_document->DuplicateCanvas();
+}
+
 void MainWindow::OpenCanvasDialog()
 {
     m_document->OpenCanvasDialog();
