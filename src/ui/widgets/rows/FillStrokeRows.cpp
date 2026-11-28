@@ -255,6 +255,16 @@ FillImageRow::FillImageRow(QWidget* parent) : QWidget(parent)
     connect(m_chooseButton, &QToolButton::clicked, this, &FillImageRow::chooseFillImageClicked);
     layout->insertWidget(1, m_chooseButton, 0, Qt::AlignVCenter);
 
+    m_cropButton = new QToolButton(this);
+    m_cropButton->setObjectName(QStringLiteral("ItemCropFillImageButton"));
+    m_cropButton->setIcon(IconFactory::Make(IconId::FIT, QColor(58, 64, 80), 14));
+    m_cropButton->setIconSize(QSize(14, 14));
+    // 图标按钮：填充行已经很满，文字会把编辑面板撑过 360px 的卡宽。
+    m_cropButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    m_cropButton->setToolTip(RowText("Crop the fill image, keeping the item size and placement"));
+    connect(m_cropButton, &QToolButton::clicked, this, &FillImageRow::cropFillImageClicked);
+    layout->insertWidget(2, m_cropButton, 0, Qt::AlignVCenter);
+
     m_clearButton = new QToolButton(this);
     m_clearButton->setObjectName(QStringLiteral("ItemClearFillImageButton"));
     m_clearButton->setIcon(IconFactory::Make(IconId::DELETE, QColor(58, 64, 80), 14));
@@ -266,7 +276,7 @@ FillImageRow::FillImageRow(QWidget* parent) : QWidget(parent)
     layout->addWidget(m_clearButton, 0, Qt::AlignVCenter);
     layout->addStretch(1);
 
-    const QList<QWidget*> fillImageFields{m_chooseButton, m_modeCombo, m_clearButton};
+    const QList<QWidget*> fillImageFields{m_chooseButton, m_cropButton, m_modeCombo, m_clearButton};
 
     for (QWidget* widget : fillImageFields) {
         RowMetrics::ApplyFieldHeight(widget);
@@ -288,6 +298,8 @@ void FillImageRow::Refresh()
     m_chooseButton->setText(RowText(hasImage ? "Change fill image" : "Choose fill image"));
     m_modeCombo->setEnabled(hasImage);
     m_clearButton->setEnabled(hasImage);
+    // 多选时各自一张图，裁剪口径不明确，先只对单选开放。
+    m_cropButton->setEnabled(hasImage && m_targets.size() == 1);
     const ImageFill::Mode mode = hasTargets ? m_targets.first()->FillImageMode() : ImageFill::Mode::STRETCH;
     const int index = m_modeCombo->findData(static_cast<int>(mode));
     m_modeCombo->setCurrentIndex(index >= 0 ? index : 0);

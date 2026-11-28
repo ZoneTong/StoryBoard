@@ -110,6 +110,7 @@ PropertiesPanel::PropertiesPanel(CanvasScene* scene, QWidget* parent) : QWidget(
     m_fillImageRow = new FillImageRow(content);
     connect(m_fillImageRow, &FillImageRow::chooseFillImageClicked, this, &PropertiesPanel::ChooseFillImage);
     connect(m_fillImageRow, &FillImageRow::fillImageModeChosen, this, &PropertiesPanel::ApplyFillImageMode);
+    connect(m_fillImageRow, &FillImageRow::cropFillImageClicked, this, &PropertiesPanel::CropFillImage);
     connect(m_fillImageRow, &FillImageRow::clearFillImageClicked, this, &PropertiesPanel::ClearFillImage);
     layout->addWidget(m_fillImageRow);
 

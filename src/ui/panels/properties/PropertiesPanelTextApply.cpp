@@ -9,10 +9,12 @@
 #include "items/text/TextItem.h"
 #include "scene/CanvasScene.h"
 #include "scene/Commands.h"
+#include "ui/dialogs/CropImageDialog.h"
 #include "ui/dialogs/ImagePickerDialog.h"
 #include "ui/panels/properties/PropertiesPanel.h"
 
 #include <QFont>
+#include <QImage>
 #include <QPixmap>
 #include <QUndoStack>
 
@@ -108,6 +110,39 @@ void PropertiesPanel::ChooseFillImage()
         const QSizeF displaySize = shapeItem ? shapeItem->ContentSize() : QSizeF();
         fill->SetFillImage(ImageCompression::FitForDisplay(pixmap, displaySize), ImageFill::Mode::STRETCH);
     });
+}
+
+void PropertiesPanel::CropFillImage()
+{
+    // 多选时每个图元各有一张图，裁剪框只对其中一张有意义，因此先限单选。
+    const QList<CanvasItem*> selected = SelectedItems();
+    if (selected.size() != 1 || !m_scene || !m_scene->UndoStack()) {
+        return;
+    }
+    auto* shape = dynamic_cast<ShapeAbstractItem*>(selected.first());
+    auto* fill = dynamic_cast<FillAttributes*>(selected.first());
+    if (!shape || !fill || shape->IsCustomShape() || !fill->HasFillImage()) {
+        return;
+    }
+    const QImage source = fill->FillImage().toImage();
+    if (source.isNull()) {
+        return;
+    }
+
+    CropImageDialog dialog(source, this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    const QImage cropped = dialog.CroppedImage();
+    if (cropped.size() == source.size()) {
+        // 整张都保留就等于没裁：不占撤销记录，避免无意义的历史。
+        return;
+    }
+    // 与插图同一套压缩口径：裁完仍只留显示尺寸 2 倍的像素，粘贴 / 保存都不会变回原图。
+    const QPixmap pixmap = ImageCompression::FitForDisplay(QPixmap::fromImage(cropped), shape->ContentSize());
+    const ImageFill::Mode mode = fill->FillImageMode();
+    ApplyFillMutation(tr("Crop fill image"),
+                      [pixmap, mode](FillAttributes* target) { target->SetFillImage(pixmap, mode); });
 }
 
 void PropertiesPanel::ClearFillImage()

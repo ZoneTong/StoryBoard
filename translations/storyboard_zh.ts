@@ -1054,7 +1054,12 @@
     </message><message>
         <source>Arrow heads</source>
         <translation>箭头样式</translation>
-    </message></context>
+    </message><message>
+        <location filename="../src/ui/panels/properties/PropertiesPanelTextApply.cpp" line="144"/>
+        <source>Crop fill image</source>
+        <translation>裁剪填充图片</translation>
+    </message>
+</context>
 <context>
     <name>ItemPropertiesDialog</name><message>
         <location filename="../src/ui/panels/itemdialog/ItemPropertiesDialogStyleBlock.cpp" line="204"/>
@@ -5764,6 +5769,27 @@ Use the checkbox to show or hide it.</source>
         <source>Space the selected items evenly from top to bottom (needs 3 or more)</source>
         <translation>把选中图元从上到下等间距排开（至少 3 个）</translation>
     </message></context>
+  <context>
+    <name>CropImageDialog</name><message>
+        <source>Crop image</source>
+        <translation>裁剪图片</translation>
+    </message><message>
+        <source>Drag the handles to keep only the area you want</source>
+        <translation>拖动八个把手，只保留想要的区域</translation>
+    </message><message>
+        <source>Reset</source>
+        <translation>重置</translation>
+    </message><message>
+        <source>Crop</source>
+        <translation>裁剪</translation>
+    </message><message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message><message>
+        <source>%1 × %2 px</source>
+        <translation>%1 × %2 像素</translation>
+    </message>
+  </context>
   <context>
     <name>ImagePickerDialog</name><message>
         <source>From file…</source>

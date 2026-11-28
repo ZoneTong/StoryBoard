@@ -72,10 +72,13 @@ class FillImageRow : public QWidget {
     void chooseFillImageClicked();
     void fillImageModeChosen(int mode);
     void clearFillImageClicked();
+    // 裁剪只对唯一一张填充图生效，多选时按钮置灰。
+    void cropFillImageClicked();
 
   private:
     QList<FillAttributes*> m_targets;
     QToolButton* m_chooseButton = nullptr;
+    QToolButton* m_cropButton = nullptr;
     QComboBox* m_modeCombo = nullptr;
     QToolButton* m_clearButton = nullptr;
     bool m_refreshing = false;

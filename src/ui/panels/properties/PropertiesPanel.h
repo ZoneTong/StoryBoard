@@ -87,6 +87,8 @@ class PropertiesPanel : public QWidget {
     void ApplyTextColor(const QColor& color);
     // 需求 13：给选中的所有可填充图元批量替换背景图片（多选也生效）。
     void ChooseFillImage();
+    // 裁剪只对唯一选中的一张填充图开放：把裁好的像素换回图元，摆放尺寸与模式不变。
+    void CropFillImage();
     void ClearFillImage();
     // 图片填充方式（拉伸 / 适应 / 平铺）与图元属性窗一致，多选批量写回。
     void ApplyFillImageMode(int mode);
