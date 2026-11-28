@@ -27,7 +27,7 @@
 #include <QtMath>
 
 ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QWidget* parent, CanvasView* view,
-                           bool fitViewSize)
+                           bool fitViewSize, const PageStyle& style)
     : QDialog(parent), m_scene(scene), m_view(view)
 {
     setWindowTitle(tr("Export image"));
@@ -123,6 +123,30 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     sizeLayout->addWidget(m_fitViewCheck);
     form->addRow(tr("Output size"), sizeRow);
 
+    // 页眉页脚与页码：只影响出口排版，不改画布内容，因此放在同一张输出设置表里。
+    m_decorationCheck = new QCheckBox(tr("Header and footer"), group);
+    m_decorationCheck->setObjectName(QStringLiteral("ExportDecorationCheck"));
+    m_decorationCheck->setChecked(style.Active());
+    m_decorationCheck->setToolTip(tr("Adds a title band above and a footer band below every exported page"));
+    form->addRow(tr("Page decoration"), m_decorationCheck);
+
+    m_headerEdit = new QLineEdit(group);
+    m_headerEdit->setObjectName(QStringLiteral("ExportHeaderEdit"));
+    m_headerEdit->setPlaceholderText(tr("Header text (optional)"));
+    m_headerEdit->setText(style.header);
+    form->addRow(tr("Header"), m_headerEdit);
+
+    m_footerEdit = new QLineEdit(group);
+    m_footerEdit->setObjectName(QStringLiteral("ExportFooterEdit"));
+    m_footerEdit->setPlaceholderText(tr("Footer text (optional)"));
+    m_footerEdit->setText(style.footer);
+    form->addRow(tr("Footer"), m_footerEdit);
+
+    m_pageNumberCheck = new QCheckBox(tr("Show page numbers"), group);
+    m_pageNumberCheck->setObjectName(QStringLiteral("ExportPageNumberCheck"));
+    m_pageNumberCheck->setChecked(style.pageNumbers);
+    form->addRow(tr("Page number"), m_pageNumberCheck);
+
     rootLayout->addWidget(group);
 
     auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
@@ -151,9 +175,11 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     connect(m_layerModeCombo, &QComboBox::currentIndexChanged, this, [this]() {
         UpdatePathRowLabel();
         UpdateEstimatedSize();
+        ApplyDecorationState();
     });
     connect(m_scaleSpin, &QDoubleSpinBox::valueChanged, this, [this]() { UpdateEstimatedSize(); });
     connect(m_fitViewCheck, &QCheckBox::toggled, this, [this](bool) { ApplyFitViewState(); });
+    connect(m_decorationCheck, &QCheckBox::toggled, this, [this](bool) { ApplyDecorationState(); });
     connect(m_formatCombo, &QComboBox::currentIndexChanged, this, [this]() {
         UpdatePathExtension();
         UpdatePathRowLabel();
@@ -164,6 +190,7 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     ApplyFitViewState();
+    ApplyDecorationState();
 }
 
 void ExportDialog::SetPageSources(const QList<CanvasScene*>& scenes, const QStringList& names)
@@ -422,6 +449,11 @@ QStringList ExportDialog::TargetPaths() const
 ExportDialog::Options ExportDialog::options() const
 {
     Options result;
+    if (DecorationSelected()) {
+        result.style.header = m_headerEdit->text();
+        result.style.footer = m_footerEdit->text();
+        result.style.pageNumbers = m_pageNumberCheck->isChecked();
+    }
     result.area = ExportArea();
     result.scale = ExportScale();
     result.format = SelectedFormat();
@@ -453,6 +485,32 @@ ExportDialog::Options ExportDialog::options() const
         }
     }
     return result;
+}
+
+bool ExportDialog::DecorationSelected() const
+{
+    return m_decorationCheck != nullptr && m_decorationCheck->isChecked();
+}
+
+void ExportDialog::ApplyDecorationState()
+{
+    // 逐图层导出的每张是独立插图，不算页：整块装饰停用，避免勾了却看不到效果。
+    const bool available = !SeparateLayersSelected();
+    m_decorationCheck->setEnabled(available);
+    if (QLabel* label = qobject_cast<QLabel*>(m_form->labelForField(m_decorationCheck))) {
+        label->setEnabled(available);
+    }
+    const bool enabled = available && DecorationSelected();
+    for (QLineEdit* edit : {m_headerEdit, m_footerEdit}) {
+        edit->setEnabled(enabled);
+        if (QLabel* label = qobject_cast<QLabel*>(m_form->labelForField(edit))) {
+            label->setEnabled(enabled);
+        }
+    }
+    m_pageNumberCheck->setEnabled(enabled);
+    if (QLabel* label = qobject_cast<QLabel*>(m_form->labelForField(m_pageNumberCheck))) {
+        label->setEnabled(enabled);
+    }
 }
 
 void ExportDialog::UpdateEstimatedSize()

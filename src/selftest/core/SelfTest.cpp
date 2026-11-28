@@ -97,6 +97,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunCanvasOcclusionBoundaryTests(ctx);
     selftest::RunLayerExportPanelTests(ctx);
     selftest::RunBatchExportTests(ctx);
+    selftest::RunPageStyleTests(ctx);
     selftest::RunLineArtConverterTests(ctx);
     selftest::RunLineArtBackgroundTests(ctx);
     selftest::RunRecentCanvasTests(ctx);

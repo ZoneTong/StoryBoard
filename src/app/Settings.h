@@ -24,6 +24,10 @@ class AppSettings {
     QString lastExportDir;
     // 导出弹窗里「自适应尺寸」的上次勾选状态；跨会话记忆，默认不勾。
     bool exportFitViewSize = false;
+    // 导出弹窗里页眉页脚的上次内容；标题与页脚跨会话记忆，省得每次重打。
+    QString exportHeaderText;
+    QString exportFooterText;
+    bool exportPageNumbers = false;
     QString lastImageDir;
     QString lastCanvasPath;
     // 最近打开 / 保存过的画布（绝对路径，[0] 最新）。最多 MAX_RECENT_CANVASES 条，

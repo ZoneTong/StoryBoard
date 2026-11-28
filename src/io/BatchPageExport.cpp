@@ -89,7 +89,8 @@ bool BatchPageExport::WritePdfVector()
     }
 
     QString error;
-    if (!ExportWriter::WriteVectorPdf(m_options.filePath, pages, MainWindow::tr("StoryBoard Canvas"), &error)) {
+    if (!ExportWriter::WriteVectorPdf(m_options.filePath, pages, MainWindow::tr("StoryBoard Canvas"), &error,
+                                      m_options.style)) {
         ReportWarning(m_window, MainWindow::tr("Export failed"),
                       MainWindow::tr("Could not export the canvases:\n%1\n\n%2")
                           .arg(QDir::toNativeSeparators(m_options.filePath), error));
@@ -118,7 +119,8 @@ bool BatchPageExport::WriteSequence()
         QString error;
         bool writtenOk = false;
         if (keepVector) {
-            writtenOk = ExportWriter::WriteSvg(page.path, page.scene, page.area, page.scale, -1, &error);
+            writtenOk =
+                ExportWriter::WriteSvg(page.path, page.scene, page.area, page.scale, -1, &error, m_options.style);
         } else {
             const QImage raw = ExportWriter::RenderPage(page.scene, page.area, page.scale);
             if (raw.isNull()) {
@@ -127,7 +129,8 @@ bool BatchPageExport::WriteSequence()
                 return false;
             }
             const QImage image = keepAlpha ? raw : ExportWriter::OnWhite(raw);
-            writtenOk = ExportWriter::WriteImage(page.path, image, m_options.format, &error);
+            writtenOk = ExportWriter::WriteImage(page.path, image, m_options.format, &error, m_options.style, i + 1,
+                                                 m_options.pages.size());
         }
         if (!writtenOk) {
             ReportWarning(m_window, MainWindow::tr("Export failed"),

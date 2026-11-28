@@ -68,9 +68,12 @@ QImage ExportWriter::OnWhite(const QImage& source)
     return result;
 }
 
-bool ExportWriter::WriteImage(const QString& path, const QImage& image, const QString& format, QString* errorOut)
+bool ExportWriter::WriteImage(const QString& path, const QImage& image, const QString& format, QString* errorOut,
+                              const PageStyle& style, int index, int total)
 {
-    if (image.isNull()) {
+    // 页眉页脚属于纸张：加页边后一律白底，PNG 也不再保留透明边。
+    const QImage output = PageDecoration::Decorate(image, style, index, total);
+    if (output.isNull()) {
         if (errorOut) {
             *errorOut = QCoreApplication::translate("ExportWriter", "Nothing to export.");
         }
@@ -80,7 +83,7 @@ bool ExportWriter::WriteImage(const QString& path, const QImage& image, const QS
     if (format == QStringLiteral("JPEG")) {
         writer.setQuality(92);
     }
-    if (writer.write(image)) {
+    if (writer.write(output)) {
         return true;
     }
     if (errorOut) {
@@ -90,7 +93,7 @@ bool ExportWriter::WriteImage(const QString& path, const QImage& image, const QS
 }
 
 bool ExportWriter::WriteVectorPdf(const QString& path, const QList<VectorPage>& pages, const QString& title,
-                                  QString* errorOut)
+                                  QString* errorOut, const PageStyle& style)
 {
     QSize pageSize;
     for (const VectorPage& page : pages) {
@@ -105,6 +108,10 @@ bool ExportWriter::WriteVectorPdf(const QString& path, const QList<VectorPage>& 
         return false;
     }
 
+    // 装饰按最大那页的字号算，所有页共用同一条页边高度，整本看起来才整齐。
+    const int band = style.Active() ? PageDecoration::BandHeightFor(pageSize) : 0;
+    const QSize pageSizeWithBand(pageSize.width(), pageSize.height() + band * 2);
+
     bool success = false;
     {
         QPdfWriter writer(path);
@@ -112,8 +119,8 @@ bool ExportWriter::WriteVectorPdf(const QString& path, const QList<VectorPage>& 
         writer.setTitle(title);
         writer.setCreator(QStringLiteral("StoryBoard"));
         writer.setPageMargins(QMarginsF(0.0, 0.0, 0.0, 0.0), QPageLayout::Point);
-        const qreal widthPoints = pageSize.width() * POINTS_PER_INCH / PDF_RESOLUTION;
-        const qreal heightPoints = pageSize.height() * POINTS_PER_INCH / PDF_RESOLUTION;
+        const qreal widthPoints = pageSizeWithBand.width() * POINTS_PER_INCH / PDF_RESOLUTION;
+        const qreal heightPoints = pageSizeWithBand.height() * POINTS_PER_INCH / PDF_RESOLUTION;
         writer.setPageSize(QPageSize(QSizeF(widthPoints, heightPoints), QPageSize::Point, QStringLiteral("StoryBoard"),
                                      QPageSize::ExactMatch));
 
@@ -126,9 +133,12 @@ bool ExportWriter::WriteVectorPdf(const QString& path, const QList<VectorPage>& 
                 }
                 const VectorPage& page = pages.at(i);
                 const QSizeF target(QSizeF(writer.width(), writer.height()));
+                const QSizeF inner(target.width() - band * 2, target.height() - band * 2);
                 const QSizeF pagePixels = QSizeF(page.area.size()) * page.scale;
-                const QRectF rect = FitRectCentered(target, pagePixels);
+                QRectF rect = FitRectCentered(inner, pagePixels);
+                rect.translate(band, band);
                 page.scene->RenderVector(&painter, page.area, rect, page.layerId);
+                PageDecoration::Paint(&painter, QRectF(QPointF(0.0, 0.0), target), rect, style, i + 1, pages.size());
             }
             painter.end();
             success = true;
@@ -147,10 +157,11 @@ bool ExportWriter::WriteVectorPdf(const QString& path, const QList<VectorPage>& 
 }
 
 bool ExportWriter::WriteSvg(const QString& path, CanvasScene* scene, const QRectF& area, qreal scale, int layerId,
-                            QString* errorOut)
+                            QString* errorOut, const PageStyle& style)
 {
-    const QSize pixelSize = PixelSizeFor(area, scale);
-    if (!scene || pixelSize.isEmpty()) {
+    const QSize contentSize = PixelSizeFor(area, scale);
+    const QSize pixelSize = PageDecoration::DecoratedSize(contentSize, style);
+    if (!scene || contentSize.isEmpty()) {
         if (errorOut) {
             *errorOut = QCoreApplication::translate("ExportWriter", "Nothing to export.");
         }
@@ -172,7 +183,10 @@ bool ExportWriter::WriteSvg(const QString& path, CanvasScene* scene, const QRect
         }
         return false;
     }
-    scene->RenderVector(&painter, area, QRectF(QPointF(0.0, 0.0), QSizeF(pixelSize)), layerId);
+    const int band = style.Active() ? PageDecoration::BandHeightFor(contentSize) : 0;
+    const QRectF contentRect(QPointF(0.0, band), QSizeF(contentSize));
+    scene->RenderVector(&painter, area, contentRect, layerId);
+    PageDecoration::Paint(&painter, QRectF(QPointF(0.0, 0.0), QSizeF(pixelSize)), contentRect, style, 1, 1);
     painter.end();
 
     if (QFileInfo(path).size() <= 0) {

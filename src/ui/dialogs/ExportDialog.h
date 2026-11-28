@@ -1,5 +1,7 @@
 #pragma once
 
+#include "io/PageStyle.h"
+
 #include <QDialog>
 #include <QList>
 #include <QRectF>
@@ -41,10 +43,12 @@ class ExportDialog : public QDialog {
         // 「全部打开的画布」档：pages 里按标签顺序一页一项；PDF 的 path 是同一个文档。
         bool allCanvases = false;
         QList<Page> pages;
+        // 页眉页脚与页码：批量时按页序编号，单页与逐图层导出不带页码。
+        PageStyle style;
     };
 
     explicit ExportDialog(CanvasScene* scene, const QString& startDirectory, QWidget* parent = nullptr,
-                          CanvasView* view = nullptr, bool fitViewSize = false);
+                          CanvasView* view = nullptr, bool fitViewSize = false, const PageStyle& style = PageStyle());
 
     // 补充「全部打开的画布」候选：多于一份时才在弹窗里开放这一档。
     void SetPageSources(const QList<CanvasScene*>& scenes, const QStringList& names);
@@ -78,6 +82,9 @@ class ExportDialog : public QDialog {
     static QString SafeFileComponent(const QString& name, const QString& fallback);
     static QString FormatSuffix(const QString& format);
     void UpdateEstimatedSize();
+    // 页眉页脚开关联动：关掉时三个输入项一律置灰，导出也不写任何字。
+    void ApplyDecorationState();
+    bool DecorationSelected() const;
     void UpdatePathExtension();
     void BrowseForFile();
     void ValidateAndAccept();
@@ -94,6 +101,10 @@ class ExportDialog : public QDialog {
     QLabel* m_sizeLabel = nullptr;
     QLabel* m_pathLabel = nullptr;
     QCheckBox* m_fitViewCheck = nullptr;
+    QCheckBox* m_decorationCheck = nullptr;
+    QLineEdit* m_headerEdit = nullptr;
+    QLineEdit* m_footerEdit = nullptr;
+    QCheckBox* m_pageNumberCheck = nullptr;
     QList<CanvasScene*> m_batchScenes;
     QStringList m_batchNames;
 };

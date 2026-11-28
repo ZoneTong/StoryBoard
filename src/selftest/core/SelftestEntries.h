@@ -39,6 +39,7 @@ void RunFillStylePatternTests(Context& ctx);
 void RunCanvasOcclusionBoundaryTests(Context& ctx);
 void RunLayerExportPanelTests(Context& ctx);
 void RunBatchExportTests(Context& ctx);
+void RunPageStyleTests(Context& ctx);
 void RunLineArtConverterTests(Context& ctx);
 void RunAlignmentTests(Context& ctx);
 void RunAlignmentMenuTests(Context& ctx);

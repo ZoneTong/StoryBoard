@@ -283,6 +283,10 @@ void MergeSettings(SettingsMap& values, const AppSettings& settings)
     values.insert(QStringLiteral("paths/export"), settings.lastExportDir);
     values.insert(QStringLiteral("export/fitViewSize"),
                   settings.exportFitViewSize ? QStringLiteral("true") : QStringLiteral("false"));
+    values.insert(QStringLiteral("export/headerText"), settings.exportHeaderText);
+    values.insert(QStringLiteral("export/footerText"), settings.exportFooterText);
+    values.insert(QStringLiteral("export/pageNumbers"),
+                  settings.exportPageNumbers ? QStringLiteral("true") : QStringLiteral("false"));
     values.insert(QStringLiteral("paths/image"), settings.lastImageDir);
     values.insert(QStringLiteral("paths/canvas"), settings.lastCanvasPath);
     // 最近画布按序号逐条写：老条目先清掉，列表缩短时不会留下残项。
@@ -385,6 +389,9 @@ void AppSettings::Load()
 
     lastExportDir = values.value(QStringLiteral("paths/export"), lastExportDir);
     exportFitViewSize = BoolFromMap(values, QStringLiteral("export/fitViewSize"), exportFitViewSize);
+    exportHeaderText = values.value(QStringLiteral("export/headerText"), exportHeaderText);
+    exportFooterText = values.value(QStringLiteral("export/footerText"), exportFooterText);
+    exportPageNumbers = BoolFromMap(values, QStringLiteral("export/pageNumbers"), exportPageNumbers);
     lastImageDir = values.value(QStringLiteral("paths/image"), lastImageDir);
     lastCanvasPath = values.value(QStringLiteral("paths/canvas"), lastCanvasPath);
     recentCanvases.clear();

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "io/PageStyle.h"
+
 #include <QImage>
 #include <QList>
 #include <QRectF>
@@ -23,11 +25,14 @@ class ExportWriter {
     static QImage RenderPage(CanvasScene* scene, const QRectF& area, qreal scale, int layerId = -1);
     // JPEG / PDF 不保留透明通道：导出前把透明区域合成到白底上，避免透出黑色。
     static QImage OnWhite(const QImage& source);
-    static bool WriteImage(const QString& path, const QImage& image, const QString& format, QString* errorOut);
+    // 带页眉页脚出图：style 启用时给页面加上下页边并写文字，index/total 供页码使用。
+    static bool WriteImage(const QString& path, const QImage& image, const QString& format, QString* errorOut,
+                           const PageStyle& style = PageStyle(), int index = 1, int total = 1);
     // 矢量 PDF：同样的多页口径，但每页直接画图元路径与文字，放大不糊。
+    // style 启用时统一加大页尺寸留出上下页边，页码按页序自动编号。
     static bool WriteVectorPdf(const QString& path, const QList<VectorPage>& pages, const QString& title,
-                               QString* errorOut);
+                               QString* errorOut, const PageStyle& style = PageStyle());
     // SVG 矢量图：单页，坐标按 96 DPI 的像素口径写出，便于再编辑或贴进文档。
     static bool WriteSvg(const QString& path, CanvasScene* scene, const QRectF& area, qreal scale, int layerId,
-                         QString* errorOut);
+                         QString* errorOut, const PageStyle& style = PageStyle());
 };

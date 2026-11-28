@@ -408,6 +408,42 @@
         <source>Match the output size to the bounding box of the visible items</source>
         <translation>输出尺寸取可见图元并集的最小包围框</translation>
     </message><message>
+        <location filename="../src/ui/dialogs/ExportDialog.cpp" line="124"/>
+        <source>Header and footer</source>
+        <translation>页眉页脚</translation>
+    </message><message>
+        <location filename="../src/ui/dialogs/ExportDialog.cpp" line="125"/>
+        <source>Adds a title band above and a footer band below every exported page</source>
+        <translation>每页上方加页眉带、下方加页脚带</translation>
+    </message><message>
+        <location filename="../src/ui/dialogs/ExportDialog.cpp" line="126"/>
+        <source>Page decoration</source>
+        <translation>页面装饰</translation>
+    </message><message>
+        <location filename="../src/ui/dialogs/ExportDialog.cpp" line="130"/>
+        <source>Header text (optional)</source>
+        <translation>页眉文字（可选）</translation>
+    </message><message>
+        <location filename="../src/ui/dialogs/ExportDialog.cpp" line="132"/>
+        <source>Header</source>
+        <translation>页眉</translation>
+    </message><message>
+        <location filename="../src/ui/dialogs/ExportDialog.cpp" line="136"/>
+        <source>Footer text (optional)</source>
+        <translation>页脚文字（可选）</translation>
+    </message><message>
+        <location filename="../src/ui/dialogs/ExportDialog.cpp" line="138"/>
+        <source>Footer</source>
+        <translation>页脚</translation>
+    </message><message>
+        <location filename="../src/ui/dialogs/ExportDialog.cpp" line="142"/>
+        <source>Show page numbers</source>
+        <translation>显示页码</translation>
+    </message><message>
+        <location filename="../src/ui/dialogs/ExportDialog.cpp" line="144"/>
+        <source>Page number</source>
+        <translation>页码</translation>
+    </message><message>
         <location filename="../src/ui/dialogs/ExportDialog.cpp" line="99"/>
         <source>Fit to each layer size</source>
         <translation>每层按本层图元包围框</translation>
