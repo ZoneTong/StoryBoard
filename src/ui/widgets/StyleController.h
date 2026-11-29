@@ -18,6 +18,9 @@ class StyleController {
     void SetFillStyle(FillStyle style);
     void ChooseFillColor();
     void ChooseStrokeColor();
+    // 不带取色框的填色 / 描线色入口：取色框，菜单、属性卡与自检都走这一份逻辑。
+    void SetFillColor(const QColor& color);
+    void SetStrokeColor(const QColor& color);
     void ApplyStrokeColorToSelection(const QColor& color);
     void ApplyStrokeWidthToSelection(qreal width);
     // 描线样式（需求 1）：设置全局描线样式并同步到选中图元与各处图标。
@@ -40,6 +43,8 @@ class StyleController {
     int ApplyStrokeStyleToSelection(const QColor& color, qreal width, bool changeColor, bool changeWidth,
                                     const QString& text);
     int ApplyPenStyleToSelection(Qt::PenStyle style, const QString& text);
+    // 把工具栏当前的填充样式 / 填充色 / 描线样式写回 StoryBoard.ini，关掉程序再开保持原样。
+    void RememberToolStyle();
 
     MainWindow* m_window = nullptr;
 };

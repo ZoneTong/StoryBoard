@@ -55,6 +55,7 @@ void RunDockPanelMainWindowTests(Context& ctx);
 void RunDockPanelItemStyleTests(Context& ctx);
 void RunDockPanelPropertyTests(Context& ctx);
 void RunDockOrderPersistenceTests(Context& ctx);
+void RunToolStylePersistenceTests(Context& ctx);
 void RunClipboardShortcutTests(Context& ctx);
 void RunExcalidrawFormatTests(Context& ctx);
 void RunLineSplitTests(Context& ctx);

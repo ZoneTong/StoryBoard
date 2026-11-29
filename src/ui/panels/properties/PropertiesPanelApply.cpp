@@ -267,8 +267,13 @@ void PropertiesPanel::ApplyStrokeColor(const QColor& color)
         return;
     }
     emit strokeColorPicked(color);
-    ApplyStrokeMutation(tr("Change border color"),
-                        [color](StrokeAttributes* stroke) { stroke->SetStrokeColor(color); });
+    ApplyStrokeMutation(tr("Change border color"), [color](StrokeAttributes* stroke) {
+        // 与填充同规则：描线样式为“无”时上色看不见效果，顺手切回实线。
+        if (stroke->StrokeStyle() == Qt::NoPen) {
+            stroke->SetStrokeStyle(Qt::SolidLine);
+        }
+        stroke->SetStrokeColor(color);
+    });
 }
 
 void PropertiesPanel::ApplyFillColor(const QColor& color)

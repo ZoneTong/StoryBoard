@@ -280,6 +280,10 @@ void MergeSettings(SettingsMap& values, const AppSettings& settings)
     values.insert(QStringLiteral("view/grid"), settings.showGrid ? QStringLiteral("true") : QStringLiteral("false"));
     values.insert(QStringLiteral("view/canvasColor"), settings.canvasColor.name(QColor::HexArgb));
 
+    values.insert(QStringLiteral("style/fillStyle"), QString::number(settings.toolbarFillStyle));
+    values.insert(QStringLiteral("style/fillColor"), settings.toolbarFillColor.name(QColor::HexArgb));
+    values.insert(QStringLiteral("style/strokeStyle"), QString::number(settings.toolbarStrokeStyle));
+
     values.insert(QStringLiteral("paths/export"), settings.lastExportDir);
     values.insert(QStringLiteral("export/fitViewSize"),
                   settings.exportFitViewSize ? QStringLiteral("true") : QStringLiteral("false"));
@@ -393,6 +397,9 @@ void AppSettings::Load()
 
     showGrid = BoolFromMap(values, QStringLiteral("view/grid"), showGrid);
     canvasColor = ColorFromMap(values, QStringLiteral("view/canvasColor"), canvasColor);
+    toolbarFillStyle = BoundedFromMap(values, QStringLiteral("style/fillStyle"), toolbarFillStyle, 0, 8);
+    toolbarFillColor = ColorFromMap(values, QStringLiteral("style/fillColor"), toolbarFillColor);
+    toolbarStrokeStyle = BoundedFromMap(values, QStringLiteral("style/strokeStyle"), toolbarStrokeStyle, 0, 5);
 
     lastExportDir = values.value(QStringLiteral("paths/export"), lastExportDir);
     exportFitViewSize = BoolFromMap(values, QStringLiteral("export/fitViewSize"), exportFitViewSize);

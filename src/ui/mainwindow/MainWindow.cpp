@@ -46,8 +46,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
     m_lineArtSettings = m_settings;
     m_brushColor = m_settings.brushColor;
     m_brushWidth = m_settings.brushWidth;
-    // 需求 16：填充色默认取中灰（填充样式默认“无填充”，切到纯色时才可见）。
-    m_fillColor = QColor(0x9C, 0xA3, 0xAF);
+    // 需求 16：填充色默认取中灰（填充样式默认“无填充”，切到纯色时才可见）；
+    // 填充样式 / 填充色 / 描线样式都跟着配置文件走，这次开的样式就是上次关掉时的样子。
+    m_fillStyle = static_cast<FillStyle>(qBound(0, m_settings.toolbarFillStyle, 8));
+    m_fillColor = m_settings.toolbarFillColor.isValid() ? m_settings.toolbarFillColor : QColor(0x9C, 0xA3, 0xAF);
+    m_strokeStyle = static_cast<Qt::PenStyle>(qBound(0, m_settings.toolbarStrokeStyle, 5));
 
     // 首份文档由 CanvasSession 持有（场景 / 视图 / 撤销栈都不挂窗口 parent），
     // 中央区换成一个 QTabWidget，第一页就是这份文档的视图。

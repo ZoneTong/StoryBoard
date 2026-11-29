@@ -117,6 +117,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunDockPanelItemStyleTests(ctx);
     selftest::RunDockPanelPropertyTests(ctx);
     selftest::RunDockOrderPersistenceTests(ctx);
+    selftest::RunToolStylePersistenceTests(ctx);
     selftest::RunClipboardShortcutTests(ctx);
     selftest::RunExcalidrawFormatTests(ctx);
     selftest::RunLineSplitTests(ctx);

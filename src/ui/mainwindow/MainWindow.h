@@ -37,6 +37,7 @@ void RunFillStyleBasicTests(Context& ctx);
 void RunMainWindowShapeMenuTests(Context& ctx);
 void RunDockPanelMainWindowTests(Context& ctx);
 void RunRecentCanvasTests(Context& ctx);
+void RunToolStylePersistenceTests(Context& ctx);
 } // namespace selftest
 class PropertiesPanel;
 class LayerPanel;
@@ -176,6 +177,8 @@ class MainWindow : public QMainWindow {
     friend void selftest::RunDockPanelMainWindowTests(selftest::Context&);
     // 自检要直接改最近画布列表并重建文件菜单，验证排序、剔除与占位。
     friend void selftest::RunRecentCanvasTests(selftest::Context&);
+    // 自检要核对工具栏填充 / 描线样式的落盘与“无 → 纯色 / 实线”的自动切换。
+    friend void selftest::RunToolStylePersistenceTests(selftest::Context&);
 
   private:
     void CreateActions();

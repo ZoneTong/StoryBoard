@@ -186,6 +186,10 @@ void MainWindowAppController::PersistBeforeExit()
     }
     m_window->m_settings.brushColor = m_window->m_brushColor;
     m_window->m_settings.brushWidth = m_window->m_brushWidth;
+    // 工具栏的填充 / 描线默认样式也一起落盘，下次启动沿用同一套。
+    m_window->m_settings.toolbarFillStyle = static_cast<int>(m_window->m_fillStyle);
+    m_window->m_settings.toolbarFillColor = m_window->m_fillColor;
+    m_window->m_settings.toolbarStrokeStyle = static_cast<int>(m_window->m_strokeStyle);
     if (m_window->m_smoothingSpin) {
         m_window->m_settings.strokeSmoothing = m_window->m_smoothingSpin->value();
     }

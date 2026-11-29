@@ -21,6 +21,11 @@ class AppSettings {
     // 初始不显示辅助网格；视图菜单开关或设置页改动都会写回这里。
     bool showGrid = false;
     QColor canvasColor = QColor(43, 47, 54);
+    // 工具栏的默认填充 / 描线样式：新插入图元直接按它出图，关掉程序再开也要还在。
+    // 填充样式存 FillStyle 的整数值（0 = 无），描线样式存 Qt::PenStyle 的整数值。
+    int toolbarFillStyle = 0;
+    QColor toolbarFillColor = QColor(0x9C, 0xA3, 0xAF);
+    int toolbarStrokeStyle = 1;
     QString lastExportDir;
     // 导出弹窗里「自适应尺寸」的上次勾选状态；跨会话记忆，默认不勾。
     bool exportFitViewSize = false;

@@ -47,6 +47,7 @@ QIcon StyleController::FillStyleIcon(FillStyle style, const QColor& color, int l
 void StyleController::SetFillStyle(FillStyle style)
 {
     m_window->m_fillStyle = style;
+    RememberToolStyle();
     UpdateFillActions();
     ApplyFillToSelection();
 }
@@ -59,7 +60,20 @@ void StyleController::ChooseFillColor()
     if (!color.isValid()) {
         return;
     }
+    SetFillColor(color);
+}
+
+void StyleController::SetFillColor(const QColor& color)
+{
+    if (!color.isValid()) {
+        return;
+    }
     m_window->m_fillColor = color;
+    // 填充样式为“无”时选颜色看不到任何变化：顺手切回纯色，工具栏与选中图元一起生效。
+    if (m_window->m_fillStyle == FillStyle::NONE) {
+        m_window->m_fillStyle = FillStyle::SOLID;
+    }
+    RememberToolStyle();
     UpdateFillActions();
     ApplyFillToSelection();
 }
@@ -77,8 +91,21 @@ void StyleController::ChooseStrokeColor()
     if (!color.isValid()) {
         return;
     }
+    SetStrokeColor(color);
+}
 
+void StyleController::SetStrokeColor(const QColor& color)
+{
+    if (!color.isValid()) {
+        return;
+    }
     SetBrushColor(color, true);
+    // 描线样式为“无”时选颜色同样没有可见效果：描线一并切回实线再套色。
+    if (m_window->m_strokeStyle == Qt::NoPen) {
+        m_window->m_strokeStyle = Qt::SolidLine;
+        RememberToolStyle();
+        UpdateStrokeStyleActions();
+    }
     const int applied = ApplyStrokeStyleToSelection(color, 0, true, false, MainWindow::tr("Change border color"));
     if (applied == 0) {
         m_window->statusBar()->showMessage(
@@ -103,8 +130,18 @@ void StyleController::ApplyStrokeWidthToSelection(qreal width)
 void StyleController::SetStrokeStyle(Qt::PenStyle style)
 {
     m_window->m_strokeStyle = style;
+    RememberToolStyle();
     UpdateStrokeStyleActions();
     ApplyPenStyleToSelection(style, MainWindow::tr("Change border style"));
+}
+
+void StyleController::RememberToolStyle()
+{
+    AppSettings& settings = m_window->m_settings;
+    settings.toolbarFillStyle = static_cast<int>(m_window->m_fillStyle);
+    settings.toolbarFillColor = m_window->m_fillColor;
+    settings.toolbarStrokeStyle = static_cast<int>(m_window->m_strokeStyle);
+    settings.Save();
 }
 
 int StyleController::ApplyPenStyleToSelection(Qt::PenStyle style, const QString& text)
@@ -207,7 +244,17 @@ int StyleController::ApplyStrokeStyleToSelection(const QColor& color, qreal widt
         beforeValues.insert(ItemProperty::STROKE_WIDTH, item->PropertyValue(ItemProperty::STROKE_WIDTH));
         QMap<PropertyKey, QVariant> afterValues = beforeValues;
         if (changeColor) {
+            beforeValues.insert(ItemProperty::STROKE_STYLE, item->PropertyValue(ItemProperty::STROKE_STYLE));
+            afterValues = beforeValues;
             afterValues.insert(ItemProperty::STROKE_COLOR, color);
+            // 描线原为“无”的图元：上色时顺带切回实线，否则颜色看不出效果；同一条撤销里一起回放。
+            const Qt::PenStyle current =
+                static_cast<Qt::PenStyle>(item->PropertyValue(ItemProperty::STROKE_STYLE).toInt());
+            if (current == Qt::NoPen) {
+                const Qt::PenStyle revived =
+                    m_window->m_strokeStyle == Qt::NoPen ? Qt::SolidLine : m_window->m_strokeStyle;
+                afterValues.insert(ItemProperty::STROKE_STYLE, static_cast<int>(revived));
+            }
         }
         if (changeWidth) {
             afterValues.insert(ItemProperty::STROKE_WIDTH, width);
