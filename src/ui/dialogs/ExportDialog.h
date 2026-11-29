@@ -110,6 +110,8 @@ class ExportDialog : public QDialog {
     QLabel* m_sizeLabel = nullptr;
     QLabel* m_pathLabel = nullptr;
     QCheckBox* m_fitViewCheck = nullptr;
+    // 页眉页脚开关与页码并排在同一行，整行一起启用/置灰。
+    QWidget* m_decorationRow = nullptr;
     QCheckBox* m_decorationCheck = nullptr;
     QLineEdit* m_headerEdit = nullptr;
     QLineEdit* m_footerEdit = nullptr;

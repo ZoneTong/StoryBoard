@@ -7,6 +7,7 @@
 #include "selftest/core/SelftestEntries.h"
 #include "ui/dialogs/ExportDialog.h"
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
@@ -157,6 +158,23 @@ void selftest::RunPageStyleTests(Context& ctx)
               QStringLiteral("开关打开时页眉页脚输入项可用"));
     ctx.Check(dialog.options().style.header == QStringLiteral("StoryBoard") && dialog.options().style.pageNumbers,
               QStringLiteral("弹窗把页眉与页码带进导出参数"));
+
+    // 页码勾选与页面装饰开关并排一行：同一水平中线，且在开关右侧。
+    dialog.show();
+    QApplication::processEvents();
+    if (check && pageNumberCheck) {
+        const int decorationCenterY = check->mapTo(&dialog, QPoint(0, check->height() / 2)).y();
+        const int pageNumberCenterY = pageNumberCheck->mapTo(&dialog, QPoint(0, pageNumberCheck->height() / 2)).y();
+        const int decorationLeft = check->mapTo(&dialog, QPoint(0, 0)).x();
+        const int pageNumberLeft = pageNumberCheck->mapTo(&dialog, QPoint(0, 0)).x();
+        ctx.Check(qAbs(decorationCenterY - pageNumberCenterY) <= 3 && pageNumberLeft > decorationLeft,
+                  QStringLiteral("页码勾选框与页面装饰开关并排在同一行"),
+                  QStringLiteral("y=%1/%2 x=%3/%4")
+                      .arg(decorationCenterY)
+                      .arg(pageNumberCenterY)
+                      .arg(decorationLeft)
+                      .arg(pageNumberLeft));
+    }
 
     if (check && headerEdit) {
         headerEdit->setText(QStringLiteral("封面"));
