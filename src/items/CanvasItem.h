@@ -179,6 +179,9 @@ class CanvasItem : public QGraphicsObject {
 
     bool IsEditable() const;
     bool IsExporting() const;
+    // 编辑辅助层（锁定角标、选中框）是否该画：导出与查看模式都不画，
+    // 查看模式只保留图元本身的叠加效果。
+    bool ShowsEditOverlays() const;
 
     // 旋转手柄的屏幕尺寸随视图缩放变化；缩放后重新声明 boundingRect。
     void RefreshViewDependentGeometry();

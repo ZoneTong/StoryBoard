@@ -588,13 +588,13 @@ void CanvasItem::paint(QPainter* painter, const QStyleOptionGraphicsItem* option
     PaintContent(painter);
     painter->restore();
 
-    if (m_locked && !IsExporting()) {
+    if (m_locked && ShowsEditOverlays()) {
         painter->save();
         DrawLockBadge(painter, FrameRect());
         painter->restore();
     }
 
-    if (isSelected() && !IsExporting()) {
+    if (isSelected() && ShowsEditOverlays()) {
         painter->save();
         DrawSelectionOverlay(painter);
         painter->restore();
@@ -611,6 +611,17 @@ bool CanvasItem::IsExporting() const
 {
     const CanvasScene* canvas = canvasScene();
     return canvas && canvas->IsExporting();
+}
+
+bool CanvasItem::ShowsEditOverlays() const
+{
+    if (IsExporting()) {
+        return false;
+    }
+    // 查看模式只呈现图元叠加效果，锁定角标与选中框这类编辑提示一律不画；
+    // 没有场景的独立图元（自检里直接渲染）沿用旧行为。
+    const CanvasScene* canvas = canvasScene();
+    return !canvas || canvas->mode() != ToolMode::VIEW;
 }
 
 CanvasScene* CanvasItem::canvasScene() const

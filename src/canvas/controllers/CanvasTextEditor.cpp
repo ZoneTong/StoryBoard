@@ -24,12 +24,18 @@ constexpr int EDITOR_MARGIN = 4;
 
 } // namespace
 
-CanvasTextEditor::CanvasTextEditor(CanvasView* view, CanvasScene* scene) : QObject(view), m_view(view), m_scene(scene) {}
+CanvasTextEditor::CanvasTextEditor(CanvasView* view, CanvasScene* scene) : QObject(view), m_view(view), m_scene(scene)
+{
+}
 
 bool CanvasTextEditor::BeginEdit(TextItem* item)
 {
     Commit();
     if (!item || !m_view || !m_scene) {
+        return false;
+    }
+    // 锁定图元（或所在图层不可写）不给进编辑态，任何入口都拦在这一处。
+    if (!m_scene->IsItemEditable(item)) {
         return false;
     }
     m_item = item;

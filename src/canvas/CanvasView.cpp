@@ -533,6 +533,14 @@ void CanvasView::mouseDoubleClickEvent(QMouseEvent* event)
             QGraphicsView::mouseDoubleClickEvent(event);
             return;
         }
+        // 锁定图元只能选中查看：双击不进文字编辑，也不给图形新建容器文字。
+        if (!m_scene->IsItemEditable(canvasItem)) {
+            m_scene->clearSelection();
+            canvasItem->setSelected(true);
+            emit statusMessage(tr("This item is locked; unlock it in the properties panel before editing its text."));
+            event->accept();
+            return;
+        }
         // 与 Excalidraw 一致：双击图形进入容器文字编辑，没有容器文字就新建一段并绑定。
         if (canvasItem->Category() == ItemCategory::SHAPE && !canvasItem->Uid().isEmpty()) {
             TextItem* containerText = nullptr;
