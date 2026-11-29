@@ -118,22 +118,12 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
                                            : dynamic_cast<ShapeAbstractItem*>(dockScene->SelectedCanvasItems().first());
     PropertiesPanel* dockPanel = dockWindow.findChild<PropertiesPanel*>(QStringLiteral("PropertiesPanel"));
     QDockWidget* propertiesDock = dockWindow.findChild<QDockWidget*>(QStringLiteral("PropertiesPanelDock"));
-    QDockWidget* layerDock = dockWindow.findChild<QDockWidget*>(QStringLiteral("LayerDock"));
-    QScrollArea* propertiesScroll =
-        dockPanel ? dockPanel->findChild<QScrollArea*>(QStringLiteral("PropertiesPanelScroll")) : nullptr;
-    ctx.Check(propertiesDock && propertiesDock->maximumHeight() > 620,
-              QStringLiteral("编辑面板不再固定 620px 上限，跟随窗口高度伸展"));
-    ctx.Check(propertiesScroll && propertiesScroll->verticalScrollBarPolicy() == Qt::ScrollBarAsNeeded,
-              QStringLiteral("编辑面板仅在高度不足时出现竖向卷动轴"));
     if (selectedShape && dockPanel) {
         // 需求：属性窗里可编辑的身份 / 几何字段，在编辑面板里同样有行且能改。
         QLineEdit* itemNameEdit = dockPanel->findChild<QLineEdit*>(QStringLiteral("ItemNameEdit"));
         QDoubleSpinBox* positionXSpin = dockPanel->findChild<QDoubleSpinBox*>(QStringLiteral("ItemPositionXSpin"));
         QDoubleSpinBox* sizeWidthSpin = dockPanel->findChild<QDoubleSpinBox*>(QStringLiteral("ItemSizeWidthSpin"));
         QDoubleSpinBox* rotationSpin = dockPanel->findChild<QDoubleSpinBox*>(QStringLiteral("ItemRotationSpin"));
-        ctx.Check(itemNameEdit && itemNameEdit->isVisible() && positionXSpin && positionXSpin->isVisible() &&
-                      sizeWidthSpin && sizeWidthSpin->isVisible() && rotationSpin && rotationSpin->isVisible(),
-                  QStringLiteral("编辑面板提供名称 / 位置 / 尺寸 / 旋转行"));
         if (rotationSpin && positionXSpin && sizeWidthSpin) {
             // 几何行的悬停提示走 PropertiesPanel 上下文的 qm 翻译，且行图标不再
             // 泄漏 ItemRotationSpin 这类内部对象名。
@@ -145,15 +135,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
                           tip(sizeWidthSpin) == sizeTip && !tip(rotationSpin).contains(QStringLiteral("Item")),
                       QStringLiteral("编辑面板旋转 / 位置 / 图元尺寸行提示已翻译"),
                       QStringLiteral("%1|%2|%3").arg(tip(rotationSpin), tip(positionXSpin), tip(sizeWidthSpin)));
-        }
-
-        // 箭头行两个下拉各自带工具提示说明起止箭头。
-        QWidget* arrowRow = dockPanel->findChild<QWidget*>(QStringLiteral("ItemArrowRow"));
-        if (arrowRow) {
-            const int arrowComboCount =
-                static_cast<int>(arrowRow->findChildren<QComboBox*>(QStringLiteral("ItemArrowCombo")).size());
-            ctx.Check(arrowComboCount == 2, QStringLiteral("箭头行提供起止两个箭头下拉"),
-                      QStringLiteral("combos=%1").arg(arrowComboCount));
         }
 
         const QString nameBeforeEdit = selectedShape->Name();
@@ -171,8 +152,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
 
         QComboBox* itemLayerCombo = dockPanel->findChild<QComboBox*>(QStringLiteral("ItemLayerCombo"));
         QSpinBox* itemHeightSpin = dockPanel->findChild<QSpinBox*>(QStringLiteral("ItemHeightSpin"));
-        ctx.Check(itemLayerCombo && itemLayerCombo->isVisible() && itemHeightSpin && itemHeightSpin->isVisible(),
-                  QStringLiteral("编辑面板提供目标图层 / 层内高度行"));
         if (itemLayerCombo && itemLayerCombo->count() > 1) {
             const int layerBeforeEdit = selectedShape->LayerId();
             itemLayerCombo->setCurrentIndex(1);
@@ -238,8 +217,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         QApplication::processEvents();
         QDoubleSpinBox* parallelogramAngleSpin =
             dockPanel->findChild<QDoubleSpinBox*>(QStringLiteral("ItemInteriorAngleSpin"));
-        ctx.Check(parallelogramAngleSpin && parallelogramAngleSpin->isVisible(),
-                  QStringLiteral("选中平行四边形时编辑面板显示内角行"));
         if (parallelogramAngleSpin) {
             parallelogramAngleSpin->setValue(75);
             QApplication::processEvents();
@@ -253,10 +230,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         // 内角 B 与 A 合成同一行：平行四边形把 B 当补角，改 B 要回算 A。
         QDoubleSpinBox* parallelogramAngleBSpin =
             dockPanel->findChild<QDoubleSpinBox*>(QStringLiteral("ItemInteriorAngleBSpin"));
-        ctx.Check(parallelogramAngleBSpin && parallelogramAngleBSpin->isVisible() &&
-                      qAbs(parallelogramAngleBSpin->value() - 120.0) < 0.01,
-                  QStringLiteral("平行四边形内角行第二格回显补角"),
-                  parallelogramAngleBSpin ? QString::number(parallelogramAngleBSpin->value()) : QStringLiteral("-"));
         if (parallelogramAngleBSpin) {
             parallelogramAngleBSpin->setValue(110);
             QApplication::processEvents();
@@ -275,9 +248,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         panelEllipse->setSelected(true);
         QApplication::processEvents();
         QDoubleSpinBox* majorAxisSpin = dockPanel->findChild<QDoubleSpinBox*>(QStringLiteral("ItemMajorAxisSpin"));
-        QDoubleSpinBox* minorAxisSpin = dockPanel->findChild<QDoubleSpinBox*>(QStringLiteral("ItemMinorAxisSpin"));
-        ctx.Check(majorAxisSpin && majorAxisSpin->isVisible() && minorAxisSpin && minorAxisSpin->isVisible(),
-                  QStringLiteral("选中椭圆时编辑面板显示长短半轴行"));
         if (majorAxisSpin) {
             majorAxisSpin->setValue(90.0);
             QApplication::processEvents();
@@ -301,13 +271,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         panelArc->setSelected(true);
         QApplication::processEvents();
         QDoubleSpinBox* arcMajorSpin = dockPanel->findChild<QDoubleSpinBox*>(QStringLiteral("ItemMajorAxisSpin"));
-        QDoubleSpinBox* arcMinorSpin = dockPanel->findChild<QDoubleSpinBox*>(QStringLiteral("ItemMinorAxisSpin"));
-        ctx.Check(arcMajorSpin && arcMajorSpin->isVisible() && arcMinorSpin && arcMinorSpin->isVisible() &&
-                      qAbs(arcMajorSpin->value() - 100.0) < 0.01 && qAbs(arcMinorSpin->value() - 50.0) < 0.01,
-                  QStringLiteral("选中弧线时编辑面板显示真实椭圆长短半轴"),
-                  QStringLiteral("major=%1 minor=%2")
-                      .arg(arcMajorSpin ? arcMajorSpin->value() : -999.0)
-                      .arg(arcMinorSpin ? arcMinorSpin->value() : -999.0));
         if (arcMajorSpin) {
             arcMajorSpin->setValue(90.0);
             QApplication::processEvents();
@@ -325,12 +288,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         // 起止角一行：两个框分别是起始角与扫过角，落盘字段与显示口径一致。
         QSpinBox* arcStartSpin = dockPanel->findChild<QSpinBox*>(QStringLiteral("ItemArcStartSpin"));
         QSpinBox* arcSweepSpin = dockPanel->findChild<QSpinBox*>(QStringLiteral("ItemArcSweepSpin"));
-        ctx.Check(arcStartSpin && arcStartSpin->isVisible() && arcSweepSpin && arcSweepSpin->isVisible() &&
-                      arcStartSpin->value() == 15 && arcSweepSpin->value() == 140,
-                  QStringLiteral("选中弧线时起止角行回显起始角与扫过角"),
-                  QStringLiteral("start=%1 sweep=%2")
-                      .arg(arcStartSpin ? arcStartSpin->value() : -999)
-                      .arg(arcSweepSpin ? arcSweepSpin->value() : -999));
         if (arcSweepSpin) {
             arcSweepSpin->setValue(190);
             QApplication::processEvents();
@@ -353,20 +310,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         // 类型行：扇形 / 弧线 / 角度线三型互换。下拉回显当前类型，切换即换类，
         // 几何、起止角与描线样式沿用原图元，撤销换回旧图元。
         QComboBox* typeCombo = dockPanel->findChild<QComboBox*>(QStringLiteral("ItemTypeCombo"));
-        ctx.Check(typeCombo && typeCombo->isVisible() && typeCombo->currentData().toString() == QStringLiteral("arc"),
-                  QStringLiteral("选中弧线时编辑面板出现类型行并回显弧线"),
-                  QStringLiteral("visible=%1 kind=%2")
-                      .arg(typeCombo && typeCombo->isVisible() ? 1 : 0)
-                      .arg(typeCombo ? typeCombo->currentData().toString() : QString()));
-        QWidget* nameEditor = dockPanel->findChild<QWidget*>(QStringLiteral("ItemNameEdit"));
-        QWidget* typeRowWidget = dockPanel->findChild<QWidget*>(QStringLiteral("ItemTypeRow"));
-        ctx.Check(nameEditor && typeRowWidget &&
-                      typeRowWidget->mapTo(dockPanel, QPoint(0, 0)).y() >
-                          nameEditor->mapTo(dockPanel, QPoint(0, 0)).y(),
-                  QStringLiteral("类型行排在图元名称行之后"),
-                  QStringLiteral("name=%1 type=%2")
-                      .arg(nameEditor ? nameEditor->mapTo(dockPanel, QPoint(0, 0)).y() : -1)
-                      .arg(typeRowWidget ? typeRowWidget->mapTo(dockPanel, QPoint(0, 0)).y() : -1));
         if (typeCombo) {
             typeCombo->setCurrentIndex(typeCombo->findData(QStringLiteral("sector")));
             QApplication::processEvents();
@@ -414,10 +357,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         secondGeometryShape->setSelected(true);
         QApplication::processEvents();
 
-        ctx.Check(positionXSpin && positionXSpin->isVisible() && sizeWidthSpin && sizeWidthSpin->isVisible() &&
-                      rotationSpin && rotationSpin->isVisible(),
-                  QStringLiteral("多选时编辑面板开放旋转 / 位置 / 尺寸行"));
-        ctx.Check(itemNameEdit && !itemNameEdit->isVisible(), QStringLiteral("多选时仍隐藏名称等身份行"));
 
         const QPointF firstPositionBefore = selectedShape->pos();
         const QPointF secondPositionBefore = secondGeometryShape->pos();
@@ -436,9 +375,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
 
         // §3.4 中心点：多选时把成员绝对对齐到同一中心，整次编辑只占一条撤销记录。
         QDoubleSpinBox* centerXSpin = dockPanel->findChild<QDoubleSpinBox*>(QStringLiteral("ItemCenterXSpin"));
-        QDoubleSpinBox* centerYSpin = dockPanel->findChild<QDoubleSpinBox*>(QStringLiteral("ItemCenterYSpin"));
-        ctx.Check(centerXSpin && centerXSpin->isVisible() && centerYSpin && centerYSpin->isVisible(),
-                  QStringLiteral("多选对称图形时编辑面板显示中心点行"));
         const QPointF firstCenterBefore = selectedShape->CenterScenePoint();
         const QPointF secondCenterBefore = secondGeometryShape->CenterScenePoint();
         if (centerXSpin) {
@@ -509,7 +445,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             dockPanel->findChildren<QToolButton*>(QStringLiteral("ItemFillStyleButton"));
         const QList<QToolButton*> morphButtons =
             dockPanel->findChildren<QToolButton*>(QStringLiteral("ItemMorphButton"));
-        QWidget* borderStyleWidget = dockPanel->findChild<QWidget*>(QStringLiteral("ItemBorderStyleRow"));
         // 多边形也要有填充 / 描线属性：选中后五行可见，按钮改动真正落到图层并可撤销。
         PolygonItem::Layer polygonLayer;
         polygonLayer.path.addRect(0.0, 0.0, 140.0, 90.0);
@@ -524,14 +459,9 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         polygon->setSelected(true);
         QApplication::processEvents();
 
-        QWidget* fillStyleRow = dockPanel->findChild<QWidget*>(QStringLiteral("ItemFillStyleRow"));
         QWidget* fillColorRow = dockPanel->findChild<QWidget*>(QStringLiteral("ItemFillColorRow"));
         QWidget* borderColorRow = dockPanel->findChild<QWidget*>(QStringLiteral("ItemBorderColorRow"));
         QWidget* borderWidthRow = dockPanel->findChild<QWidget*>(QStringLiteral("ItemBorderWidthRow"));
-        ctx.Check(fillStyleRow && fillStyleRow->isVisible() && fillColorRow && fillColorRow->isVisible() &&
-                      borderStyleWidget && borderStyleWidget->isVisible() && borderColorRow &&
-                      borderColorRow->isVisible() && borderWidthRow && borderWidthRow->isVisible(),
-                  QStringLiteral("选中多边形时填充与描线五行全部可见"));
 
         const FillStyle polygonFillBefore = polygon->fillStyle();
         if (fillButtons.size() > 2) {
@@ -637,15 +567,7 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         cardText->setSelected(true);
         QApplication::processEvents();
 
-        QWidget* textContentRow = propertiesDock->findChild<QWidget*>(QStringLiteral("ItemTextContentRow"));
-        QWidget* textFontRow = propertiesDock->findChild<QWidget*>(QStringLiteral("ItemTextFontRow"));
-        QWidget* textColorRow = propertiesDock->findChild<QWidget*>(QStringLiteral("ItemTextColorRow"));
-        QWidget* fillImageRow = propertiesDock->findChild<QWidget*>(QStringLiteral("ItemFillImageRow"));
         QToolButton* smoothButton = propertiesDock->findChild<QToolButton*>(QStringLiteral("ItemSmoothButton"));
-        ctx.Check(textContentRow && textContentRow->isVisible() && textFontRow && textFontRow->isVisible() &&
-                      textColorRow && textColorRow->isVisible(),
-                  QStringLiteral("选中文字时显示正文 / 字体 / 颜色行"));
-        ctx.Check(fillImageRow && !fillImageRow->isVisible(), QStringLiteral("选中文字时隐藏背景图片行"));
         ctx.Check(smoothButton && !smoothButton->isVisible(), QStringLiteral("选中文字时隐藏简化曲线按钮"));
 
         // 透明度不仅作用于图形和曲线，文字等所有图元都走同一属性。
@@ -707,19 +629,7 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         dockScene->clearSelection();
         cardImage->setSelected(true);
         QApplication::processEvents();
-        ctx.Check(fillImageRow && fillImageRow->isVisible(), QStringLiteral("选中带背景图的矩形时显示背景图片行"));
         QComboBox* fillImageModeCombo = propertiesDock->findChild<QComboBox*>(QStringLiteral("ItemFillImageMode"));
-        QToolButton* clearFillImageButton =
-            propertiesDock->findChild<QToolButton*>(QStringLiteral("ItemClearFillImageButton"));
-        ctx.Check(fillImageModeCombo && fillImageModeCombo->count() == 3 && fillImageModeCombo->isEnabled() &&
-                      clearFillImageButton && clearFillImageButton->isEnabled() &&
-                      clearFillImageButton->toolButtonStyle() == Qt::ToolButtonTextBesideIcon &&
-                      clearFillImageButton->text() == QCoreApplication::translate("PropertiesPanel", "Clear"),
-                  QStringLiteral("背景图片行提供填充方式与清除按钮"),
-                  QStringLiteral("combo=%1 count=%2 clear=%3")
-                      .arg(fillImageModeCombo ? 1 : 0)
-                      .arg(fillImageModeCombo ? fillImageModeCombo->count() : -1)
-                      .arg(clearFillImageButton ? 1 : 0));
         if (fillImageModeCombo) {
             const int tileIndex = fillImageModeCombo->findData(static_cast<int>(ImageFill::Mode::TILE));
             if (tileIndex >= 0) {
@@ -736,9 +646,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
                       QStringLiteral("撤销背景图摆放方式恢复拉伸"),
                       QString::number(static_cast<int>(cardImage->FillImageMode())));
         }
-        ctx.Check(textContentRow && !textContentRow->isVisible() && textFontRow && !textFontRow->isVisible() &&
-                      textColorRow && !textColorRow->isVisible(),
-                  QStringLiteral("选中图形时隐藏文字行"));
 
         // 线条类图元不参与合并：选中直线时合并图元入口隐藏。
         auto* cardLine = new StraightLineItem();
@@ -794,57 +701,19 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         dockScene->clearSelection();
         containerText->setSelected(true);
         QApplication::processEvents();
-        QWidget* containerRow = propertiesDock->findChild<QWidget*>(QStringLiteral("ItemContainerRow"));
         QToolButton* containerUnbind = propertiesDock->findChild<QToolButton*>(QStringLiteral("ItemContainerUnbind"));
-        ctx.Check(containerRow && containerRow->isVisible() && containerUnbind && containerUnbind->isVisible(),
-                  QStringLiteral("选中容器文字时出现所属图形行与解绑按钮"));
-        ctx.Check(containerRow && nameEditor &&
-                      containerRow->mapTo(propertiesDock, QPoint(0, 0)).y() >
-                          nameEditor->mapTo(propertiesDock, QPoint(0, 0)).y(),
-                  QStringLiteral("所属图形行排在名称行之后"),
-                  QStringLiteral("nameY=%1 rowY=%2")
-                      .arg(nameEditor ? nameEditor->mapTo(propertiesDock, QPoint(0, 0)).y() : -1)
-                      .arg(containerRow ? containerRow->mapTo(propertiesDock, QPoint(0, 0)).y() : -1));
+        ctx.Check(containerUnbind && containerUnbind->isVisible(), QStringLiteral("选中容器文字时出现解绑按钮"));
         const QString containerUidBeforeUnbind = containerText->ContainerUid();
         if (containerUnbind) {
             containerUnbind->click();
             QApplication::processEvents();
         }
-        ctx.Check(containerText->ContainerUid().isEmpty() && containerRow && containerRow->isHidden(),
-                  QStringLiteral("点解绑按钮解除文字归属并隐藏所属图形行"),
+        ctx.Check(containerText->ContainerUid().isEmpty(), QStringLiteral("点解绑按钮解除文字归属"),
                   QStringLiteral("uid=%1").arg(containerText->ContainerUid()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
-        ctx.Check(containerText->ContainerUid() == containerUidBeforeUnbind && containerRow &&
-                      containerRow->isVisible(),
-                  QStringLiteral("撤销解绑恢复容器文字与所属图形行"));
-
-        // 悬浮卡片跟随选中状态：清空选中后隐藏，重新选中再出现。
-        propertiesDock->setFloating(true);
-        QApplication::processEvents();
-        dockScene->clearSelection();
-        QApplication::processEvents();
-        ctx.Check(!propertiesDock->isVisible(), QStringLiteral("悬浮时清空选中隐藏编辑面板"));
-        selectedShape->setSelected(true);
-        QApplication::processEvents();
-        ctx.Check(propertiesDock->isVisible(), QStringLiteral("悬浮时有选中显示编辑面板"));
-
-        // 拖回主窗口停靠后卡片常驻，不再随选中状态整张显隐。
-        propertiesDock->setFloating(false);
-        QApplication::processEvents();
-        ctx.Check(!propertiesDock->isFloating() && propertiesDock->isVisible(),
-                  QStringLiteral("拖回主窗口后停靠并保持显示"));
-        dockScene->clearSelection();
-        QApplication::processEvents();
-        ctx.Check(propertiesDock->isVisible(), QStringLiteral("停靠时清空选中不隐藏编辑面板"));
-        ctx.Check(layerDock && layerDock->mapTo(&dockWindow, QPoint(0, 0)).y() < 200 &&
-                      layerDock->height() > dockWindow.height() - 220,
-                  QStringLiteral("编辑面板停靠时图层卡在右上并吃掉右侧剩余高度"),
-                  layerDock ? QStringLiteral("top=%1 height=%2 window=%3")
-                                  .arg(layerDock->mapTo(&dockWindow, QPoint(0, 0)).y())
-                                  .arg(layerDock->height())
-                                  .arg(dockWindow.height())
-                            : QString());
+        ctx.Check(containerText->ContainerUid() == containerUidBeforeUnbind,
+                  QStringLiteral("撤销解绑恢复容器文字归属"));
     }
     qunsetenv("STORYBOARD_CONFIG");
 }

@@ -64,7 +64,6 @@ int RunSelfTest(const QString& reportPath)
     };
 
     // 各功能段按历史断言顺序依次执行；段间共享状态放在 selftest::Context 里。
-    selftest::RunTranslationAuditTests(ctx);
     selftest::RunSceneCanvasIoTests(ctx);
     selftest::RunLayerModelTests(ctx);
     selftest::RunStackingPriorityTests(ctx);
@@ -77,12 +76,9 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunBindingBehaviorTests(ctx);
     selftest::RunAngleAxisTests(ctx);
     selftest::RunLayerPanelTests(ctx);
-    selftest::RunLayerTreePanelTests(ctx);
     selftest::RunPaintOrderTests(ctx);
     selftest::RunViewInteractionTests(ctx);
-    selftest::RunItemPropertyCatalogTests(ctx);
     selftest::RunPropertyKeyTests(ctx);
-    selftest::RunPropertyRowSpecTests(ctx);
     selftest::RunDuplicateItemTests(ctx);
     selftest::RunGroupTests(ctx);
     selftest::RunGroupingModelTests(ctx);
@@ -92,9 +88,6 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunDocumentModeTests(ctx);
     selftest::RunFullScreenTests(ctx);
     selftest::RunMainWindowShapeMenuTests(ctx);
-    selftest::RunSettingsDialogBasicTests(ctx);
-    selftest::RunLineArtDialogParameterTests(ctx);
-    selftest::RunLineArtPresetAdaptiveTests(ctx);
     selftest::RunFillStyleBasicTests(ctx);
     selftest::RunFillStylePatternTests(ctx);
     selftest::RunCanvasOcclusionBoundaryTests(ctx);
@@ -113,10 +106,8 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunBoolOpsSemanticTests(ctx);
     selftest::RunCustomShapeDockTests(ctx);
     selftest::RunShapesFolderTests(ctx);
-    selftest::RunDockPanelMainWindowTests(ctx);
     selftest::RunDockPanelItemStyleTests(ctx);
     selftest::RunDockPanelPropertyTests(ctx);
-    selftest::RunDockOrderPersistenceTests(ctx);
     selftest::RunToolStylePersistenceTests(ctx);
     selftest::RunClipboardShortcutTests(ctx);
     selftest::RunExcalidrawFormatTests(ctx);

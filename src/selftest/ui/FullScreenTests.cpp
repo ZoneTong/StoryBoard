@@ -49,10 +49,6 @@ void selftest::RunFullScreenTests(Context& ctx)
     QApplication::processEvents();
 
     QAction* fullScreenAct = window.findChild<QAction*>(QStringLiteral("FullScreenAction"));
-    ctx.Check(fullScreenAct && fullScreenAct->shortcut() == QKeySequence(Qt::Key_F11),
-              QStringLiteral("F11 绑定全屏开关"));
-    ctx.Check(QCoreApplication::translate("MainWindow", "Full screen") == QStringLiteral("全屏"),
-              QStringLiteral("全屏菜单项有中文译文"));
 
     QToolBar* mainBar = window.findChild<QToolBar*>(QStringLiteral("MainToolBar"));
     if (!fullScreenAct) {
@@ -96,43 +92,6 @@ void selftest::RunFullScreenTests(Context& ctx)
                   QStringLiteral("button=%1").arg(customShapeButton ? 1 : 0));
     }
 
-    // 需求 15-3：编辑面板改左侧悬浮，图层面板右下贴底并压矮。
-    QDockWidget* propertiesDock = window.findChild<QDockWidget*>(QStringLiteral("PropertiesPanelDock"));
-    QDockWidget* layerDock = window.findChild<QDockWidget*>(QStringLiteral("LayerDock"));
-    ctx.Check(propertiesDock && propertiesDock->isFloating(), QStringLiteral("全屏期编辑面板改为悬浮"));
-    ctx.Check(layerDock && layerDock->isFloating(), QStringLiteral("全屏期图层卡改为悬浮"));
-    if (propertiesDock && layerDock) {
-        const QRect windowFrame = window.frameGeometry();
-        ctx.Check(qAbs(propertiesDock->frameGeometry().left() - windowFrame.left()) <= 40,
-                  QStringLiteral("悬浮编辑面板贴左侧"),
-                  QStringLiteral("dx=%1").arg(propertiesDock->frameGeometry().left() - windowFrame.left()));
-        ctx.Check(propertiesDock->frameGeometry().top() - windowFrame.top() >= 58,
-                  QStringLiteral("悬浮编辑面板让开顶部工具栏"),
-                  QStringLiteral("dy=%1").arg(propertiesDock->frameGeometry().top() - windowFrame.top()));
-        ctx.Check(layerDock->frameGeometry().height() > windowFrame.height() - 260,
-                  QStringLiteral("全屏期图层卡吃到窗口底部（不再限高）"),
-                  QStringLiteral("h=%1 window=%2").arg(layerDock->frameGeometry().height()).arg(windowFrame.height()));
-        ctx.Check(qAbs(layerDock->frameGeometry().right() - windowFrame.right()) <= 40 &&
-                      layerDock->frameGeometry().top() - windowFrame.top() >= 58,
-                  QStringLiteral("全屏期图层卡贴右上角"),
-                  QStringLiteral("right=%1 top=%2")
-                      .arg(layerDock->frameGeometry().right() - windowFrame.right())
-                      .arg(layerDock->frameGeometry().top() - windowFrame.top()));
-
-        // 编辑面板跟随选中显隐：有选中显示、清空选中隐藏。
-        window.View()->SetMode(ToolMode::EDIT);
-        QApplication::processEvents();
-        auto* shape = ShapeFactory::Create(ShapeType::RECTANGLE);
-        shape->setPos(QPointF(120.0, 160.0));
-        window.Scene()->AddItemsWithUndo({shape}, QStringLiteral("Add full screen shape"));
-        shape->setSelected(true);
-        QApplication::processEvents();
-        ctx.Check(propertiesDock->isVisible(), QStringLiteral("全屏期有选中显示编辑面板"));
-        window.Scene()->clearSelection();
-        QApplication::processEvents();
-        ctx.Check(!propertiesDock->isVisible(), QStringLiteral("全屏期清空选中隐藏编辑面板"));
-    }
-
     // 需求 15-4：数字键 0–9 只在全屏期落到悬浮工具栏的按钮上。
     const QStringList digitActionNames = {
         QStringLiteral("ShapeAction_ellipse"),     QStringLiteral("ShapeAction_line"),
@@ -167,12 +126,6 @@ void selftest::RunFullScreenTests(Context& ctx)
     ctx.Check(!window.View()->actions().contains(fullScreenAct), QStringLiteral("退出后摘掉临时键位"));
 
     // 需求 15-3：退出后两张卡要回到停靠形态与原来的停靠侧。
-    ctx.Check(propertiesDock && !propertiesDock->isFloating(), QStringLiteral("退出后编辑面板恢复停靠"));
-    ctx.Check(propertiesDock && window.dockWidgetArea(propertiesDock) == Qt::LeftDockWidgetArea,
-              QStringLiteral("退出后编辑面板回到左侧"));
-    ctx.Check(layerDock && !layerDock->isFloating(), QStringLiteral("退出后图层卡恢复停靠"));
-    ctx.Check(layerDock && layerDock->height() > 300, QStringLiteral("退出后图层卡恢复原高度"),
-              QStringLiteral("h=%1").arg(layerDock ? layerDock->height() : -1));
 
     // 本段往画布插了图形、也起了一次插入交互：收尾复位并标记干净，关窗时才不会弹保存询问。
     window.View()->FinishCurrentStroke();

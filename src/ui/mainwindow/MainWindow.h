@@ -174,7 +174,6 @@ class MainWindow : public QMainWindow {
     friend void selftest::RunFillStyleBasicTests(selftest::Context&);
     friend void selftest::RunMainWindowShapeMenuTests(selftest::Context&);
     // 自检需要直接驱动自定义图形导入，验证多图元自动成组与插入同一条撤销。
-    friend void selftest::RunDockPanelMainWindowTests(selftest::Context&);
     // 自检要直接改最近画布列表并重建文件菜单，验证排序、剔除与占位。
     friend void selftest::RunRecentCanvasTests(selftest::Context&);
     // 自检要核对工具栏填充 / 描线样式的落盘与“无 → 纯色 / 实线”的自动切换。
