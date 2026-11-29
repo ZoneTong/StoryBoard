@@ -219,6 +219,20 @@ void selftest::RunBatchExportTests(Context& ctx)
             ? QString()
             : QStringLiteral("%1 vs %2").arg(fitBatch.pages.at(0).area.width()).arg(fitBatch.pages.at(1).area.width()));
 
+    // 多页 PDF 共用最大页尺寸时，小页内容不能被放大去填充；同尺寸图元必须保持同一物理尺寸。
+    {
+        const QSizeF inner(900.0, 640.0);
+        const QRectF smallPage = ExportWriter::VectorPageContentRect(inner, QSizeF(400.0, 300.0));
+        ctx.Check(qAbs(smallPage.width() - 400.0) < 0.01 && qAbs(smallPage.height() - 300.0) < 0.01 &&
+                      qAbs(smallPage.center().x() - 450.0) < 0.01 && qAbs(smallPage.center().y() - 320.0) < 0.01,
+                  QStringLiteral("PDF 小页内容按原始比例居中，不放大到最大页"),
+                  QStringLiteral("%1x%2 @ %3,%4")
+                      .arg(smallPage.width())
+                      .arg(smallPage.height())
+                      .arg(smallPage.center().x())
+                      .arg(smallPage.center().y()));
+    }
+
     // 单页导出入口（改为走 ExportWriter 之后）仍能写出图片与 PDF，避免批量改动把旧路径改坏。
     {
         MainWindow window;

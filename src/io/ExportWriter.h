@@ -28,6 +28,8 @@ class ExportWriter {
     // 带页眉页脚出图：style 启用时给页面加上下页边并写文字，index/total 供页码使用。
     static bool WriteImage(const QString& path, const QImage& image, const QString& format, QString* errorOut,
                            const PageStyle& style = PageStyle(), int index = 1, int total = 1);
+    // 矢量 PDF 各页共用最大页尺寸；每页内容按自身导出范围原始像素居中，不做放大填充。
+    static QRectF VectorPageContentRect(const QSizeF& innerSize, const QSizeF& pagePixels);
     // 矢量 PDF：同样的多页口径，但每页直接画图元路径与文字，放大不糊。
     // style 启用时统一加大页尺寸留出上下页边，页码按页序自动编号。
     static bool WriteVectorPdf(const QString& path, const QList<VectorPage>& pages, const QString& title,

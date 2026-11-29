@@ -34,18 +34,19 @@ QSize PixelSizeFor(const QRectF& area, qreal scale)
     return QSize(qMax(1, qCeil(pixelSize.width())), qMax(1, qCeil(pixelSize.height())));
 }
 
-QRectF FitRectCentered(const QSizeF& pageSize, const QSizeF& imageSize)
+} // namespace
+
+QRectF ExportWriter::VectorPageContentRect(const QSizeF& innerSize, const QSizeF& pagePixels)
 {
-    if (pageSize.isEmpty() || imageSize.isEmpty()) {
+    if (innerSize.isEmpty() || pagePixels.isEmpty()) {
         return QRectF();
     }
-    const qreal factor = qMin(pageSize.width() / imageSize.width(), pageSize.height() / imageSize.height());
-    QRectF target(QPointF(0.0, 0.0), imageSize * factor);
-    target.moveCenter(QRectF(QPointF(0.0, 0.0), pageSize).center());
+    // 多页共用最大的页尺寸，但每页内容必须按自身范围原始像素居中，不能放大去填满
+    // 最大的那一页；否则同一份 PDF 里，较小内容页上的同尺寸图元会被放大。
+    QRectF target(QPointF(0.0, 0.0), pagePixels);
+    target.moveCenter(QRectF(QPointF(0.0, 0.0), innerSize).center());
     return target;
 }
-
-} // namespace
 
 QImage ExportWriter::RenderPage(CanvasScene* scene, const QRectF& area, qreal scale, int layerId)
 {
@@ -135,7 +136,7 @@ bool ExportWriter::WriteVectorPdf(const QString& path, const QList<VectorPage>& 
                 const QSizeF target(QSizeF(writer.width(), writer.height()));
                 const QSizeF inner(target.width() - band * 2, target.height() - band * 2);
                 const QSizeF pagePixels = QSizeF(page.area.size()) * page.scale;
-                QRectF rect = FitRectCentered(inner, pagePixels);
+                QRectF rect = VectorPageContentRect(inner, pagePixels);
                 rect.translate(band, band);
                 page.scene->RenderVector(&painter, page.area, rect, page.layerId);
                 PageDecoration::Paint(&painter, QRectF(QPointF(0.0, 0.0), target), rect, style, i + 1, pages.size());
