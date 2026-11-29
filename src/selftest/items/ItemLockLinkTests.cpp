@@ -147,6 +147,42 @@ void selftest::RunItemLockLinkTests(Context& ctx)
                   QStringLiteral("链接输入框回填"), linkEdit ? linkEdit->text() : QString());
     }
 
+    // 5b) 多选：锁定行仍是属性交集之一——部分锁定半选，勾上后整组一起锁，再点一下整组解锁。
+    {
+        CanvasScene scene;
+        scene.SetMode(ToolMode::EDIT);
+        RectangleItem* first = MakeRect(scene);
+        RectangleItem* second = MakeRect(scene);
+        second->setPos(QPointF(240.0, 64.0));
+        first->SetLocked(true);
+        scene.clearSelection();
+        first->setSelected(true);
+        second->setSelected(true);
+        PropertiesPanel panel(&scene);
+        panel.Refresh();
+        QWidget* lockRow = panel.findChild<QWidget*>(QStringLiteral("ItemLockRow"));
+        QWidget* linkRow = panel.findChild<QWidget*>(QStringLiteral("ItemLinkRow"));
+        QCheckBox* lockCheck = panel.findChild<QCheckBox*>(QStringLiteral("ItemLockCheck"));
+        ctx.Check(lockRow && !lockRow->isHidden() && lockCheck && lockCheck->checkState() == Qt::PartiallyChecked,
+                  QStringLiteral("多选部分锁定时锁定行可见并显示半选"),
+                  lockCheck ? QString::number(static_cast<int>(lockCheck->checkState())) : QString());
+        ctx.Check(linkRow && linkRow->isHidden(), QStringLiteral("多选时链接行仍隐藏"), QString());
+
+        if (lockCheck) {
+            lockCheck->setCheckState(Qt::Checked);
+            QApplication::processEvents();
+        }
+        ctx.Check(first->IsLocked() && second->IsLocked() && lockCheck && lockCheck->checkState() == Qt::Checked,
+                  QStringLiteral("多选勾上锁定后整组图元一起锁"), QString());
+
+        if (lockCheck) {
+            lockCheck->setCheckState(Qt::Unchecked);
+            QApplication::processEvents();
+        }
+        ctx.Check(!first->IsLocked() && !second->IsLocked() && lockCheck && lockCheck->checkState() == Qt::Unchecked,
+                  QStringLiteral("多选取消勾选后整组图元一起解锁"), QString());
+    }
+
     // 6) 锁定的文字图元双击不进文字编辑；解锁后双击照常进编辑。
     {
         CanvasScene scene;

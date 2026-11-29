@@ -131,8 +131,14 @@ PropertiesPanelIdentityCard::PropertiesPanelIdentityCard(QWidget* parent) : QWid
     m_lockCheck = new QCheckBox(PropertiesPanel::tr("Lock item (selectable, not editable)"), m_lockRow);
     m_lockCheck->setObjectName(QStringLiteral("ItemLockCheck"));
     m_lockCheck->setToolTip(PropertiesPanel::tr("Lock item (selectable, not editable)"));
-    connect(m_lockCheck, &QCheckBox::toggled, this, [this](bool locked) {
-        if (!m_refreshing && m_item && locked != m_item->IsLocked()) {
+    // 多选时部分锁定要显示成半选，所以一律开三态；半选只是回显，用户点一下直接成全锁或全解锁。
+    m_lockCheck->setTristate(true);
+    connect(m_lockCheck, &QCheckBox::stateChanged, this, [this](int state) {
+        if (m_refreshing || m_lockTargetCount <= 0 || state == Qt::PartiallyChecked) {
+            return;
+        }
+        const bool locked = state == Qt::Checked;
+        if (locked != m_lockAllLocked) {
             emit lockChosen(locked);
         }
     });
@@ -200,28 +206,36 @@ PropertiesPanelIdentityCard::PropertiesPanelIdentityCard(QWidget* parent) : QWid
     });
 }
 
-void PropertiesPanelIdentityCard::Refresh(CanvasScene* scene, CanvasItem* item)
+void PropertiesPanelIdentityCard::Refresh(CanvasScene* scene, const QList<CanvasItem*>& items)
 {
     m_scene = scene;
+    // 名称 / 类型 / 图层 / 链接改成同一个值时对多个图元没有意义，按单选口径只取首个；
+    // 锁定行则作用于整个选中集合，多选时仍保留。
+    CanvasItem* item = items.size() == 1 ? items.first() : nullptr;
     m_item = item;
-    const bool enabled = scene && item;
+    const bool enabled = scene && !items.isEmpty();
     setEnabled(enabled);
 
-    // 类型行只对可互换的三型开放；其它图元（含无选中）整行隐藏，
+    // 类型行只对可互换的三型开放；其它图元（含多选、无选中）整行隐藏，
     // 不给一个选了也没用的下拉。
     const QString kind = item ? ItemTypeConversion::TypeOf(item) : QString();
     const bool convertible = enabled && !kind.isEmpty();
     m_typeRow->setVisible(convertible);
     m_lockRow->setVisible(enabled);
-    m_linkRow->setVisible(enabled);
+    m_linkRow->setVisible(enabled && item != nullptr);
 
     // 所属图形行只对已绑定容器的文字出现；容器被删掉时仍显示原 uid，便于看出是孤儿。
     TextItem* text = dynamic_cast<TextItem*>(item);
     const bool hasContainer = enabled && text && !text->ContainerUid().isEmpty();
     m_containerRow->setVisible(hasContainer);
+    m_nameRow->setVisible(enabled && item != nullptr);
+    m_layerRow->setVisible(enabled && item != nullptr);
 
     if (!enabled) {
         m_refreshing = true;
+        m_lockTargetCount = 0;
+        m_lockAllLocked = false;
+        m_lockCheck->setCheckState(Qt::Unchecked);
         m_containerLabel->clear();
         m_nameRow->Refresh(QString());
         m_linkEdit->clear();
@@ -232,30 +246,43 @@ void PropertiesPanelIdentityCard::Refresh(CanvasScene* scene, CanvasItem* item)
     }
 
     m_refreshing = true;
-    if (hasContainer) {
-        CanvasItem* container = scene->ItemByUid(text->ContainerUid());
-        m_containerLabel->setText(container ? container->Name() : text->ContainerUid());
-    } else {
-        m_containerLabel->clear();
-    }
-    if (convertible) {
-        const int index = m_typeCombo->findData(kind);
-        if (index >= 0) {
-            m_typeCombo->setCurrentIndex(index);
+    // 锁定是集合属性：全部锁定才勾上，部分锁定显示半选，一个都没锁就是空。
+    int lockedCount = 0;
+    for (CanvasItem* target : items) {
+        if (target->IsLocked()) {
+            ++lockedCount;
         }
     }
-    m_nameRow->Refresh(item->Name());
-    m_lockCheck->setChecked(item->IsLocked());
-    if (!m_linkEdit->hasFocus()) {
-        m_linkEdit->setText(item->Link());
-    }
-    m_linkOpen->setEnabled(!m_linkEdit->text().trimmed().isEmpty());
+    m_lockTargetCount = items.size();
+    m_lockAllLocked = lockedCount == items.size();
+    m_lockCheck->setCheckState(m_lockAllLocked ? Qt::Checked
+                                               : (lockedCount > 0 ? Qt::PartiallyChecked : Qt::Unchecked));
 
-    // 与属性窗一致：同层最高高度上再加一格；不改当前值，允许保留下来的空洞。
-    int maximum = 0;
-    for (CanvasItem* peer : scene->LayerItems(item->LayerId())) {
-        maximum = qMax(maximum, peer->ZOrder());
+    if (item) {
+        if (hasContainer) {
+            CanvasItem* container = scene->ItemByUid(text->ContainerUid());
+            m_containerLabel->setText(container ? container->Name() : text->ContainerUid());
+        } else {
+            m_containerLabel->clear();
+        }
+        if (convertible) {
+            const int index = m_typeCombo->findData(kind);
+            if (index >= 0) {
+                m_typeCombo->setCurrentIndex(index);
+            }
+        }
+        m_nameRow->Refresh(item->Name());
+        if (!m_linkEdit->hasFocus()) {
+            m_linkEdit->setText(item->Link());
+        }
+        m_linkOpen->setEnabled(!m_linkEdit->text().trimmed().isEmpty());
+
+        // 与属性窗一致：同层最高高度上再加一格；不改当前值，允许保留下来的空洞。
+        int maximum = 0;
+        for (CanvasItem* peer : scene->LayerItems(item->LayerId())) {
+            maximum = qMax(maximum, peer->ZOrder());
+        }
+        m_layerRow->Refresh(scene, item->LayerId(), item->ZOrder(), qMax(maximum + 1, item->ZOrder()));
     }
-    m_layerRow->Refresh(scene, item->LayerId(), item->ZOrder(), qMax(maximum + 1, item->ZOrder()));
     m_refreshing = false;
 }

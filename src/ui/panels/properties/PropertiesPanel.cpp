@@ -408,9 +408,11 @@ void PropertiesPanel::Refresh()
     const bool routeVisible = routeLine && !routeLine->StartBinding().isEmpty() && !routeLine->EndBinding().isEmpty();
     m_valueCard->SetRouteVisible(routeVisible);
     m_valueCard->SetLineRoute(routeVisible ? static_cast<int>(routeLine->LineRoute()) : 0);
-    m_identityCard->setVisible(singleItem);
+    // 身份行里的名称 / 类型 / 图层 / 链接只在单选时开放；锁定行多选也保留，
+    // 作为选中集合的属性交集——全锁勾选、部分半选、一个没锁就是空。
+    m_identityCard->setVisible(hasSelection);
     m_geometryCard->setVisible(hasSelection);
-    m_identityCard->Refresh(m_scene, singleItem ? items.first() : nullptr);
+    m_identityCard->Refresh(m_scene, items);
     m_geometryCard->Refresh(hasSelection ? items.first() : nullptr);
 
     // 中心点行按属性交集显隐：多选时也开放，写入侧只对上报了该属性的成员生效。
