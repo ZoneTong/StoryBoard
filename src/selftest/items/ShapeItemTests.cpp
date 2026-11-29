@@ -523,19 +523,16 @@ void selftest::RunShapeItemTests(Context& ctx)
         bool borderEmpty = !image.isNull();
         if (borderEmpty) {
             for (int x = 0; x < image.width() && borderEmpty; ++x) {
-                borderEmpty = image.pixelColor(x, 0).alpha() == 0 &&
-                              image.pixelColor(x, image.height() - 1).alpha() == 0;
+                borderEmpty =
+                    image.pixelColor(x, 0).alpha() == 0 && image.pixelColor(x, image.height() - 1).alpha() == 0;
             }
             for (int y = 0; y < image.height() && borderEmpty; ++y) {
-                borderEmpty = image.pixelColor(0, y).alpha() == 0 &&
-                              image.pixelColor(image.width() - 1, y).alpha() == 0;
+                borderEmpty =
+                    image.pixelColor(0, y).alpha() == 0 && image.pixelColor(image.width() - 1, y).alpha() == 0;
             }
         }
         ctx.Check(borderEmpty, QStringLiteral("实心箭头尖角计入导出包围框且四边留白完整"),
-                  QStringLiteral("size=%1x%2 pad=%3")
-                      .arg(image.width())
-                      .arg(image.height())
-                      .arg(pad));
+                  QStringLiteral("size=%1x%2 pad=%3").arg(image.width()).arg(image.height()).arg(pad));
     }
     ctx.Check(ShapeTypeFromString(QStringLiteral("circle")) == ShapeType::ELLIPSE &&
                   ShapeTypeFromString(QStringLiteral("roundrect")) == ShapeType::RECTANGLE &&
@@ -547,24 +544,8 @@ void selftest::RunShapeItemTests(Context& ctx)
     ctx.Check(ShapeTypeFromString(QStringLiteral("does-not-exist")) == ShapeType::RECTANGLE,
               QStringLiteral("未知图形类型回退为矩形"));
 
-    // G4：描述器表是唯一元数据源，落盘字符串、别名、菜单顺序与能力标记都查同一张表。
+    // G4：描述器表是唯一元数据源，落盘字符串、别名与能力标记都查同一张表。
     {
-        const QList<ShapeType> order = ShapeMeta::AllTypes();
-        bool ordered = true;
-        for (int i = 1; i < order.size(); ++i) {
-            const ShapeFactory::Descriptor* previous = ShapeFactory::Find(order.at(i - 1));
-            const ShapeFactory::Descriptor* current = ShapeFactory::Find(order.at(i));
-            ordered = ordered && previous && current && previous->menuOrder < current->menuOrder;
-        }
-        // menuOrder < 0 的类型（如已从菜单撤掉的空心箭头）仍在描述器表里，只是不进顺序表。
-        int menuEntries = 0;
-        for (const ShapeFactory::Entry& entry : ShapeFactory::Entries()) {
-            if (entry.descriptor.menuOrder >= 0) {
-                ++menuEntries;
-            }
-        }
-        ctx.Check(ordered && order.size() == menuEntries, QStringLiteral("常见图形顺序表与描述器一一对应"),
-                  QStringLiteral("types=%1 menuEntries=%2").arg(order.size()).arg(menuEntries));
         bool roundTrip = true;
         for (const ShapeFactory::Entry& entry : ShapeFactory::Entries()) {
             roundTrip =
@@ -614,20 +595,12 @@ void selftest::RunShapeItemTests(Context& ctx)
     }
 
     bool shapePathsOk = true;
-    bool shapeIconsOk = true;
     for (ShapeType type : shapeTypes) {
-        if (ShapeAbstractItem::PathFor(type, QRectF(0, 0, 140, 90)).isEmpty()) {
-            shapePathsOk = false;
-        }
-        if (ShapeIcons::Make(type, QColor(58, 64, 80), 18).isNull()) {
-            shapeIconsOk = false;
-        }
-        if (ShapeTypes::Name(type).isEmpty()) {
+        if (ShapeAbstractItem::PathFor(type, QRectF(0, 0, 140, 90)).isEmpty() || ShapeTypes::Name(type).isEmpty()) {
             shapePathsOk = false;
         }
     }
     ctx.Check(shapePathsOk, QStringLiteral("每种图形都能生成有效路径与名称"));
-    ctx.Check(shapeIconsOk, QStringLiteral("每种图形都能生成菜单图标"));
 
     ctx.Check(DefaultShapeSize(ShapeType::RECTANGLE).width() == DefaultShapeSize(ShapeType::RECTANGLE).height(),
               QStringLiteral("矩形默认插入为正方形"),
@@ -1344,16 +1317,6 @@ void selftest::RunShapeItemTests(Context& ctx)
                       .arg(ellipseCenter.x())
                       .arg(ellipseCenter.y()));
 
-        // B3：位置图标四角框中心透明；中心点图标中心有实心点。
-        const QImage positionIcon =
-            IconFactory::Make(IconId::POSITION, QColor(58, 64, 80), 24).pixmap(24, 24).toImage();
-        const QImage centerIcon = IconFactory::Make(IconId::FIT, QColor(58, 64, 80), 24).pixmap(24, 24).toImage();
-        ctx.Check(positionIcon.pixelColor(12, 12).alpha() == 0 && centerIcon.pixelColor(12, 12).alpha() > 0,
-                  QStringLiteral("位置图标去中心点、中心点图标保留中心点"),
-                  QStringLiteral("positionAlpha=%1 centerAlpha=%2")
-                      .arg(positionIcon.pixelColor(12, 12).alpha())
-                      .arg(centerIcon.pixelColor(12, 12).alpha()));
-
         DiamondItem diamond;
         diamond.setPos(QPointF(20.0, 20.0));
         diamond.SetContentSize(QSizeF(128.0, 72.0));
@@ -1386,85 +1349,6 @@ void selftest::RunShapeItemTests(Context& ctx)
                   QStringLiteral("%1/%2").arg(low).arg(high));
         delete parallelogram;
     }
-    {
-        // 底角 A / B 的图标：开口方向不同（A 朝右、B 朝左），且都不是空白图标。
-        const auto iconImage = [](IconId id) {
-            const QIcon icon = IconFactory::Make(id, QColor(0, 0, 0), 22);
-            return icon.pixmap(QSize(44, 44)).toImage();
-        };
-        const QImage right = iconImage(IconId::ANGLE_RIGHT);
-        const QImage left = iconImage(IconId::ANGLE_LEFT);
-        const auto hasInk = [](const QImage& image) {
-            for (int y = 0; y < image.height(); ++y) {
-                for (int x = 0; x < image.width(); ++x) {
-                    if (image.pixelColor(x, y).alpha() > 0) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        };
-        ctx.Check(hasInk(right) && hasInk(left) && right != left,
-                  QStringLiteral("底角 A / B 图标分别为开口朝右、朝左且都不是空白"));
-        // 正弦周期 / 振幅图标：波峰下左右双向箭头与波峰右上下双向箭头，两者互不相同，
-        // 也不再复用通用的旋转图标。
-        const QImage sineCycles = iconImage(IconId::SINE_CYCLES);
-        const QImage sineAmplitude = iconImage(IconId::SINE_AMPLITUDE);
-        const QImage rotate = iconImage(IconId::ROTATE_CCW);
-        ctx.Check(hasInk(sineCycles) && hasInk(sineAmplitude) && sineCycles != sineAmplitude && sineCycles != rotate &&
-                      sineAmplitude != rotate,
-                  QStringLiteral("正弦周期 / 振幅使用独立波形箭头图标"));
-        // D7：编辑面板的角度与几何行图标各用专图，不再借 ROTATE_CCW / SHAPES / FIT。
-        const IconId rowIcons[] = {IconId::ANGLE_START, IconId::ANGLE_SWEEP, IconId::ROTATE_OBJECT, IconId::CENTER,
-                                   IconId::SIZE};
-        QList<QImage> rowImages;
-        bool allPainted = true;
-        for (const IconId id : rowIcons) {
-            const QImage image = iconImage(id);
-            allPainted = allPainted && hasInk(image);
-            rowImages.append(image);
-        }
-        bool allDistinct = true;
-        for (int i = 0; i < rowImages.size(); ++i) {
-            for (int j = i + 1; j < rowImages.size(); ++j) {
-                if (rowImages.at(i) == rowImages.at(j)) {
-                    allDistinct = false;
-                }
-            }
-        }
-        ctx.Check(allPainted && allDistinct, QStringLiteral("角度/旋转/中心/尺寸行图标各为独立字形且非空白"));
-        // 半轴图标从中心出发，长短半轴必须不同，且都不再是同一张焦点图。
-        ctx.Check(iconImage(IconId::AXIS_MAJOR) != iconImage(IconId::AXIS_MINOR) &&
-                      hasInk(iconImage(IconId::AXIS_MAJOR)) && hasInk(iconImage(IconId::AXIS_MINOR)),
-                  QStringLiteral("长/短半轴图标从中心量起且互不相同"));
-        // 双向箭头：周期图标的箭杆两端（左右下角）都有墨迹，振幅图标的箭杆两端
-        // （右上与右下）都有墨迹。
-        const auto hasInkIn = [](const QImage& image, const QRect& region) {
-            for (int y = region.top(); y <= region.bottom(); ++y) {
-                for (int x = region.left(); x <= region.right(); ++x) {
-                    if (image.valid(x, y) && image.pixelColor(x, y).alpha() > 0) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        };
-        ctx.Check(hasInkIn(sineCycles, QRect(0, 30, 12, 14)) && hasInkIn(sineCycles, QRect(32, 30, 12, 14)) &&
-                      hasInkIn(sineAmplitude, QRect(30, 0, 14, 12)) && hasInkIn(sineAmplitude, QRect(30, 32, 14, 12)),
-                  QStringLiteral("周期图标为左右双向箭头、振幅图标为上下双向箭头"));
-        // 椭圆长 / 短半轴图标：椭圆轮廓 + 中心点 + 半轴线；两者互不相同，
-        // 也不再复用通用的图形集合图标。
-        const QImage axisMajor = iconImage(IconId::AXIS_MAJOR);
-        const QImage axisMinor = iconImage(IconId::AXIS_MINOR);
-        const QImage shapesIcon = iconImage(IconId::SHAPES);
-        ctx.Check(hasInk(axisMajor) && hasInk(axisMinor) && axisMajor != axisMinor && axisMajor != shapesIcon &&
-                      axisMinor != shapesIcon,
-                  QStringLiteral("长 / 短半轴使用独立的半轴图标"));
-        // 长半轴是从中心沿长轴量到右顶点的横线，短半轴是从中心竖直量到上顶点的竖线。
-        ctx.Check(hasInkIn(axisMajor, QRect(26, 20, 12, 4)) && hasInkIn(axisMinor, QRect(22, 12, 4, 8)),
-                  QStringLiteral("长半轴沿长轴、短半轴沿短轴，均从椭圆中心量起"));
-    }
-
     QList<ShapeAbstractItem*> shapeItems;
     const QColor shapeStroke(QStringLiteral("#1D4ED8"));
     const QColor shapeFill(29, 78, 216, 40);

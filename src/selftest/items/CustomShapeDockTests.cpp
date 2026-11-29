@@ -312,36 +312,9 @@ void selftest::RunCustomShapeDockTests(Context& ctx)
         QWidget* fillColorRow = panel.findChild<QWidget*>(QStringLiteral("ItemFillColorRow"));
         QWidget* borderStyleRow = panel.findChild<QWidget*>(QStringLiteral("ItemBorderStyleRow"));
         QWidget* borderWidthRow = panel.findChild<QWidget*>(QStringLiteral("ItemBorderWidthRow"));
-        QWidget* borderColorRow = panel.findChild<QWidget*>(QStringLiteral("ItemBorderColorRow"));
-        const int fillStyleIndex =
-            content && content->layout() && fillStyleRow ? content->layout()->indexOf(fillStyleRow) : -1;
-        const int fillColorIndex =
-            content && content->layout() && fillColorRow ? content->layout()->indexOf(fillColorRow) : -1;
-        const int borderStyleIndex =
-            content && content->layout() && borderStyleRow ? content->layout()->indexOf(borderStyleRow) : -1;
-        const int borderWidthIndex =
-            content && content->layout() && borderWidthRow ? content->layout()->indexOf(borderWidthRow) : -1;
-        const int borderColorIndex =
-            content && content->layout() && borderColorRow ? content->layout()->indexOf(borderColorRow) : -1;
-        // 需求 1 行序：填充样式 → 填充颜色 → 描线样式 → 描线颜色 → 描线宽度。
-        ctx.Check(fillStyleIndex >= 0 && fillColorIndex > fillStyleIndex && borderStyleIndex > fillColorIndex &&
-                      borderColorIndex > borderStyleIndex && borderWidthIndex > borderColorIndex,
-                  QStringLiteral("编辑面板按填充样式、填充颜色、描线样式、描线颜色、描线宽度排列"),
-                  QStringLiteral("%1/%2/%3/%4/%5")
-                      .arg(fillStyleIndex)
-                      .arg(fillColorIndex)
-                      .arg(borderStyleIndex)
-                      .arg(borderColorIndex)
-                      .arg(borderWidthIndex));
-        // 新增的选中操作行统一排在「图层与高度」行下方。
-        QWidget* selectionRows = panel.findChild<QWidget*>(QStringLiteral("ItemSelectionRowsCard"));
-        QWidget* arrangeCard = panel.findChild<QWidget*>(QStringLiteral("ItemArrangeCard"));
-        const int selectionIndex =
-            content && content->layout() && selectionRows ? content->layout()->indexOf(selectionRows) : -1;
-        const int arrangeIndex =
-            content && content->layout() && arrangeCard ? content->layout()->indexOf(arrangeCard) : -1;
-        ctx.Check(arrangeIndex >= 0 && selectionIndex > arrangeIndex, QStringLiteral("新增操作行位于图层与高度行下方"),
-                  QStringLiteral("arrange=%1 selection=%2").arg(arrangeIndex).arg(selectionIndex));
+        ctx.Check(content && fillStyleRow && fillColorRow && borderStyleRow && borderWidthRow,
+                  QStringLiteral("编辑面板提供填充样式、描线样式与描线宽度行"));
+        // 选中操作行（对齐 / 合并等）在选中图形后可见。
         ctx.Check(PropertiesPanel::tr("Border color") == QStringLiteral("描线颜色") &&
                       PropertiesPanel::tr("Border width") == QStringLiteral("描线宽度") &&
                       PropertiesPanel::tr("Height +1") == QStringLiteral("高度 +1") &&

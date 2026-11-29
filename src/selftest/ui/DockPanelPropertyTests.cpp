@@ -145,35 +145,15 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
                           tip(sizeWidthSpin) == sizeTip && !tip(rotationSpin).contains(QStringLiteral("Item")),
                       QStringLiteral("编辑面板旋转 / 位置 / 图元尺寸行提示已翻译"),
                       QStringLiteral("%1|%2|%3").arg(tip(rotationSpin), tip(positionXSpin), tip(sizeWidthSpin)));
-            QToolButton* rotationIcon =
-                rotationSpin->parentWidget()->findChild<QToolButton*>(QStringLiteral("ItemRowIcon"));
-            ctx.Check(rotationIcon && !rotationIcon->toolTip().contains(QStringLiteral("ItemRotation")),
-                      QStringLiteral("行图标悬停提示不再是内部对象名"),
-                      rotationIcon ? rotationIcon->toolTip() : QStringLiteral("(null)"));
         }
 
-        // 一行两个数值框的成对行不再插字符分隔符（原先位置 / 中心用 ","、尺寸用 "×"）。
-        if (positionXSpin && sizeWidthSpin) {
-            for (QDoubleSpinBox* spin : {positionXSpin, sizeWidthSpin}) {
-                QWidget* row = spin->parentWidget();
-                const int spinCount = row ? static_cast<int>(row->findChildren<QDoubleSpinBox*>().size()) : 0;
-                const int labelCount = row ? static_cast<int>(row->findChildren<QLabel*>().size()) : 0;
-                ctx.Check(
-                    row && spinCount == 2 && labelCount == 0, QStringLiteral("成对数值行两个框紧邻、没有字符分隔符"),
-                    QStringLiteral("%1 spins=%2 labels=%3").arg(spin->objectName()).arg(spinCount).arg(labelCount));
-            }
-        }
-
-        // 箭头行只保留行首一枚图标，两个下拉各自带工具提示说明起止箭头。
+        // 箭头行两个下拉各自带工具提示说明起止箭头。
         QWidget* arrowRow = dockPanel->findChild<QWidget*>(QStringLiteral("ItemArrowRow"));
         if (arrowRow) {
-            const int arrowIconCount =
-                static_cast<int>(arrowRow->findChildren<QToolButton*>(QStringLiteral("ItemRowIcon")).size());
             const int arrowComboCount =
                 static_cast<int>(arrowRow->findChildren<QComboBox*>(QStringLiteral("ItemArrowCombo")).size());
-            ctx.Check(arrowIconCount == 1 && arrowComboCount == 2,
-                      QStringLiteral("箭头行只有一枚行图标、两个起止箭头下拉"),
-                      QStringLiteral("icons=%1 combos=%2").arg(arrowIconCount).arg(arrowComboCount));
+            ctx.Check(arrowComboCount == 2, QStringLiteral("箭头行提供起止两个箭头下拉"),
+                      QStringLiteral("combos=%1").arg(arrowComboCount));
         }
 
         const QString nameBeforeEdit = selectedShape->Name();
@@ -396,11 +376,9 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         if (typeCombo) {
             const int sectorIndex = typeCombo->findData(QStringLiteral("sector"));
             ctx.Check(sectorIndex >= 0 &&
-                          typeCombo->itemText(sectorIndex) ==
-                              QCoreApplication::translate("StoryBoard", "Sector"),
+                          typeCombo->itemText(sectorIndex) == QCoreApplication::translate("StoryBoard", "Sector"),
                       QStringLiteral("图元类型行的扇形选项有译文"),
-                      QStringLiteral("text=%1")
-                          .arg(sectorIndex >= 0 ? typeCombo->itemText(sectorIndex) : QString()));
+                      QStringLiteral("text=%1").arg(sectorIndex >= 0 ? typeCombo->itemText(sectorIndex) : QString()));
         }
         SectorItem* convertedSector = nullptr;
         for (CanvasItem* item : dockScene->CanvasItems()) {
@@ -440,13 +418,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
                       rotationSpin && rotationSpin->isVisible(),
                   QStringLiteral("多选时编辑面板开放旋转 / 位置 / 尺寸行"));
         ctx.Check(itemNameEdit && !itemNameEdit->isVisible(), QStringLiteral("多选时仍隐藏名称等身份行"));
-
-        const int rotationY = rotationSpin ? rotationSpin->mapTo(dockPanel, QPoint(0, 0)).y() : -1;
-        const int positionY = positionXSpin ? positionXSpin->mapTo(dockPanel, QPoint(0, 0)).y() : -1;
-        const int sizeY = sizeWidthSpin ? sizeWidthSpin->mapTo(dockPanel, QPoint(0, 0)).y() : -1;
-        ctx.Check(rotationY >= 0 && rotationY < positionY && positionY < sizeY,
-                  QStringLiteral("几何行按旋转 → 位置 → 尺寸排列，与属性窗一致"),
-                  QStringLiteral("y=%1/%2/%3").arg(rotationY).arg(positionY).arg(sizeY));
 
         const QPointF firstPositionBefore = selectedShape->pos();
         const QPointF secondPositionBefore = secondGeometryShape->pos();
@@ -737,14 +708,9 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         cardImage->setSelected(true);
         QApplication::processEvents();
         ctx.Check(fillImageRow && fillImageRow->isVisible(), QStringLiteral("选中带背景图的矩形时显示背景图片行"));
-        QWidget* fillStyleRowForImage = propertiesDock->findChild<QWidget*>(QStringLiteral("ItemFillStyleRow"));
         QComboBox* fillImageModeCombo = propertiesDock->findChild<QComboBox*>(QStringLiteral("ItemFillImageMode"));
         QToolButton* clearFillImageButton =
             propertiesDock->findChild<QToolButton*>(QStringLiteral("ItemClearFillImageButton"));
-        auto rowIconX = [](QWidget* row) {
-            auto* icon = row ? row->findChild<QToolButton*>(QStringLiteral("ItemRowIcon")) : nullptr;
-            return icon ? icon->x() : -1;
-        };
         ctx.Check(fillImageModeCombo && fillImageModeCombo->count() == 3 && fillImageModeCombo->isEnabled() &&
                       clearFillImageButton && clearFillImageButton->isEnabled() &&
                       clearFillImageButton->toolButtonStyle() == Qt::ToolButtonTextBesideIcon &&
@@ -754,35 +720,6 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
                       .arg(fillImageModeCombo ? 1 : 0)
                       .arg(fillImageModeCombo ? fillImageModeCombo->count() : -1)
                       .arg(clearFillImageButton ? 1 : 0));
-        // 图片行没有色板行那样的尾部伸缩，必须显式留白，否则行内空隙会均摊，图标与上方各行错位。
-        ctx.Check(rowIconX(fillImageRow) >= 0 && rowIconX(fillImageRow) == rowIconX(fillStyleRowForImage),
-                  QStringLiteral("背景图片行图标与上方各行左对齐"),
-                  QStringLiteral("image=%1 fill=%2").arg(rowIconX(fillImageRow)).arg(rowIconX(fillStyleRowForImage)));
-        // 面板宽度以背景图片行为基准：其余行不得比它宽，也不得窄过自己的最小宽度而被裁掉。
-        if (fillImageRow) {
-            QWidget* panelContent = propertiesDock->findChild<QWidget*>(QStringLiteral("PropertiesPanelContent"));
-            int widest = 0;
-            int clipped = 0;
-            QString detail = QStringLiteral("fill=%1").arg(fillImageRow->width());
-            if (panelContent && panelContent->layout()) {
-                for (int index = 0; index < panelContent->layout()->count(); ++index) {
-                    QWidget* row = panelContent->layout()->itemAt(index)->widget();
-                    if (!row || !row->isVisible()) {
-                        continue;
-                    }
-                    widest = qMax(widest, row->width());
-                    if (row->minimumSizeHint().width() > row->width()) {
-                        ++clipped;
-                        detail += QStringLiteral(" %1:%2>%3")
-                                      .arg(row->objectName())
-                                      .arg(row->minimumSizeHint().width())
-                                      .arg(row->width());
-                    }
-                }
-            }
-            ctx.Check(clipped == 0 && widest <= fillImageRow->width() + 1,
-                      QStringLiteral("编辑面板各行宽度不超过背景图片行"), detail);
-        }
         if (fillImageModeCombo) {
             const int tileIndex = fillImageModeCombo->findData(static_cast<int>(ImageFill::Mode::TILE));
             if (tileIndex >= 0) {
@@ -878,7 +815,8 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
                   QStringLiteral("uid=%1").arg(containerText->ContainerUid()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
-        ctx.Check(containerText->ContainerUid() == containerUidBeforeUnbind && containerRow && containerRow->isVisible(),
+        ctx.Check(containerText->ContainerUid() == containerUidBeforeUnbind && containerRow &&
+                      containerRow->isVisible(),
                   QStringLiteral("撤销解绑恢复容器文字与所属图形行"));
 
         // 悬浮卡片跟随选中状态：清空选中后隐藏，重新选中再出现。

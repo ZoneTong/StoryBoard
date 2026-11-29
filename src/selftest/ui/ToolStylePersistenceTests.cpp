@@ -99,7 +99,7 @@ void selftest::RunToolStylePersistenceTests(Context& ctx)
                       shape->StrokeColor() == QColor(QStringLiteral("#0F766E")),
                   QStringLiteral("描线样式为无时选描线色自动切为实线描线"));
         ctx.Check(window.Scene()->UndoStack()->index() == strokeUndoBefore + 1,
-                  QStringLiteral("跑回实线与描线取色合并成一条撤销"),
+                  QStringLiteral("切回实线与描线取色合并成一条撤销"),
                   QString::number(window.Scene()->UndoStack()->index() - strokeUndoBefore));
 
         // 4) 编辑面板的填色 / 描线色走同一规则。

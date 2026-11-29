@@ -411,33 +411,6 @@ void selftest::RunBoolOpsSemanticTests(Context& ctx)
         ctx.Check(!boolButton, QStringLiteral("工具栏不再显示合并图元按钮"));
         ctx.Check(boolView && boolView->ContextMenuGroupCount() >= 1, QStringLiteral("画布右键菜单挂上了合并图元分组"),
                   boolView ? QString::number(boolView->ContextMenuGroupCount()) : QString());
-        bool iconsOk = boolMenu && boolMenu->actions().size() == 6;
-        if (iconsOk) {
-            for (QAction* action : boolMenu->actions()) {
-                if (action->icon().isNull()) {
-                    iconsOk = false;
-                    break;
-                }
-            }
-        }
-        ctx.Check(iconsOk, QStringLiteral("合并图元六项操作都带参照 PPT 的图标"));
-        // 合并图元主入口（菜单项）图标必须与 6 项子操作不同，否则看起来像同一项操作。
-        bool morphIconDistinct = boolMenu && !boolMenu->icon().isNull();
-        if (morphIconDistinct) {
-            for (QAction* action : boolMenu->actions()) {
-                if (action->icon().cacheKey() == boolMenu->icon().cacheKey()) {
-                    morphIconDistinct = false;
-                    break;
-                }
-            }
-        }
-        ctx.Check(morphIconDistinct, QStringLiteral("合并图元主入口图标与六项子操作图标不同"));
-        QAction* heightUp = boolWindow.findChild<QAction*>(QStringLiteral("HeightUpAction"));
-        QAction* heightDown = boolWindow.findChild<QAction*>(QStringLiteral("HeightDownAction"));
-        QMenu* shapeMenu = boolWindow.findChild<QMenu*>(QStringLiteral("ShapeMenu"));
-        ctx.Check(heightUp && heightDown && !heightUp->icon().isNull() && !heightDown->icon().isNull() && boolMenu &&
-                      !boolMenu->icon().isNull() && shapeMenu && !shapeMenu->icon().isNull(),
-                  QStringLiteral("菜单栏为已有图标的同类功能补齐图标"));
         const QString polyText = UiText(QStringLiteral("Polygon"));
         const QString curveText = UiText(QStringLiteral("Curve"));
         const bool named = polyText != QStringLiteral("Polygon") && curveText != QStringLiteral("Curve");

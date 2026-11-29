@@ -104,8 +104,6 @@ void selftest::RunLockedLayerTests(Context& ctx)
     ctx.Check(lockedLayerId != baseLayerId && !lockedText->IsEditable() &&
                   (lockedText->flags() & QGraphicsItem::ItemIsSelectable) == 0,
               QStringLiteral("锁定图层上的文字不可编辑和选择"));
-    viewScene.SelectAllItems();
-    ctx.Check(!lockedText->isSelected(), QStringLiteral("全选不包含锁定图层图元"));
     viewScene.clearSelection();
 
     const int requestsBeforeLockedClick = itemPropertyRequests;

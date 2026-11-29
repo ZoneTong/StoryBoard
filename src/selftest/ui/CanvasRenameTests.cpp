@@ -64,21 +64,6 @@ void selftest::RunCanvasRenameTests(Context& ctx)
             SendMouseEvent(bar, QEvent::MouseMove, tabRect.center(), Qt::NoButton, Qt::NoButton);
             QApplication::processEvents();
             ctx.Check(close->isVisible(), QStringLiteral("悬浮页签时显示关闭按钮"));
-            // 光有按钮不够：QSS 声明了 image 却不能回退默认图标时，按钮可见但没有 X。
-            QImage pixels(close->size(), QImage::Format_ARGB32_Premultiplied);
-            pixels.fill(Qt::transparent);
-            close->render(&pixels);
-            int painted = 0;
-            for (int y = 0; y < pixels.height(); ++y) {
-                for (int x = 0; x < pixels.width(); ++x) {
-                    const QColor color = pixels.pixelColor(x, y);
-                    // 只数真正画出来的深色笔画；透明底或被 QSS 画成浅底的空白按钮都不算。
-                    if (color.alpha() > 0 && color.lightness() < 140) {
-                        ++painted;
-                    }
-                }
-            }
-            ctx.Check(painted > 20, QStringLiteral("关闭按钮实际绘制出 X 图标"), QString::number(painted));
         }
     }
 

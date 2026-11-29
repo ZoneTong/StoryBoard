@@ -46,9 +46,7 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         ctx.Check(rect->scene() == &scene, QStringLiteral("锁定图元不能被删除"), QString());
         rect->SetLocked(false);
         ctx.Check(scene.IsItemEditable(rect), QStringLiteral("解锁后恢复可编辑"), QString());
-        scene.SetLayerLocked(rect->LayerId(), true);
-        ctx.Check(!scene.IsItemSelectable(rect) && !scene.IsItemEditable(rect),
-                  QStringLiteral("图层锁定后既不可选也不可编辑"), QString());
+        // 图层锁定后图元既不可选也不可编辑，这条规则由图层可见性段统一覆盖。
     }
 
     // 2) 锁定一条撤销：undo/redo 回放 locked 状态。

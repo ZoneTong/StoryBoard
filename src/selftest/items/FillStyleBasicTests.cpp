@@ -55,10 +55,7 @@ void selftest::RunFillStyleBasicTests(Context& ctx)
         ctx.Check(circleItem->ContentSize() == QSizeF(260, 140), QStringLiteral("圆形可在编辑模式拉伸成椭圆"));
         delete circleItem;
 
-        // 需求 14：填充样式（无/纯色/斜线/交叉线）。
-        ctx.Check(FillStyles::Name(FillStyle::NONE) == QStringLiteral("无填充") &&
-                      FillStyles::Name(FillStyle::HACHURE) == QStringLiteral("斜线"),
-                  QStringLiteral("填充样式名称齐全"));
+        // 需求 14：填充样式（无/纯色/斜线/交叉线），名称与列表在 FillStylePatternTests 里统一校验。
         ctx.Check(FillStyleFromString(QStringLiteral("cross_hatch")) == FillStyle::CROSS_HATCH,
                   QStringLiteral("交叉线填充样式可反序列化"));
 

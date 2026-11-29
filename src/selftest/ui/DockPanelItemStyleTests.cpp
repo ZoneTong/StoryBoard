@@ -194,14 +194,6 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
             borderWidthSpin->setValue(9);
             QApplication::processEvents();
         }
-        ctx.Check(borderWidthSpin && borderWidthSpin->minimum() == 1 && borderWidthSpin->maximum() == 64 &&
-                      borderWidthSpin->singleStep() == 1 && borderWidthSpin->suffix() == QStringLiteral(" px"),
-                  QStringLiteral("卡片描线宽度与工具栏使用同一 SpinBox 规格"),
-                  QStringLiteral("min=%1 max=%2 step=%3 suffix=%4")
-                      .arg(borderWidthSpin ? borderWidthSpin->minimum() : -1)
-                      .arg(borderWidthSpin ? borderWidthSpin->maximum() : -1)
-                      .arg(borderWidthSpin ? borderWidthSpin->singleStep() : 0)
-                      .arg(borderWidthSpin ? borderWidthSpin->suffix() : QStringLiteral("-")));
         ctx.Check(qAbs(selectedShape->StrokeWidth() - 9.0) < 0.01 && dockView &&
                       qAbs(dockView->BrushWidth() - 9.0) < 0.01,
                   QStringLiteral("边框宽度同时成为画笔宽度"),

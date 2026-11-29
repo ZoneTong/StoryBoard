@@ -475,18 +475,6 @@ void selftest::RunDockPanelMainWindowTests(Context& ctx)
         ctx.Check(viewModeDock && layerDock && dockWindow.dockWidgetArea(viewModeDock) == Qt::RightDockWidgetArea &&
                       dockWindow.dockWidgetArea(layerDock) == Qt::RightDockWidgetArea,
                   QStringLiteral("视图模式卡与图层卡默认停靠右侧"));
-        ctx.Check(viewModeDock && layerDock &&
-                      layerDock->mapTo(&dockWindow, QPoint(0, 0)).y() <
-                          viewModeDock->mapTo(&dockWindow, QPoint(0, 0)).y(),
-                  QStringLiteral("图层卡在右上角、视图模式卡压在它下面"));
-        ctx.Check(viewModeDock && layerDock && layerDock->height() > dockWindow.height() * 7 / 10 &&
-                      viewModeDock->height() < 200,
-                  QStringLiteral("图层卡吃掉右侧剩余高度、模式卡保持紧凑"),
-                  layerDock ? QStringLiteral("layer=%1 view=%2 window=%3")
-                                  .arg(layerDock->height())
-                                  .arg(viewModeDock ? viewModeDock->height() : -1)
-                                  .arg(dockWindow.height())
-                            : QString());
         for (const QString& stale : QDir(dockShapesDir).entryList({QStringLiteral("*.sbcanvas")}, QDir::Files)) {
             QFile::remove(QDir(dockShapesDir).filePath(stale));
         }

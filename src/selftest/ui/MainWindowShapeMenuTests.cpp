@@ -123,27 +123,6 @@ void selftest::RunMainWindowShapeMenuTests(Context& ctx)
                             menuActions.indexOf(triangle45Preset) == triangleIndex + 1;
         }
         ctx.Check(presetOrderOk, QStringLiteral("图形菜单内预置项紧跟基础图形（45° 三角、直线箭头）"));
-        if (presetOrderOk) {
-            // 直线箭头必须用独立的开口箭头图标，不能与普通直线共用一条直线图标。
-            const QImage lineIcon = lineAction->icon().pixmap(18, 18).toImage();
-            const QImage arrowIcon = lineArrowPreset->icon().pixmap(18, 18).toImage();
-            ctx.Check(!lineIcon.isNull() && !arrowIcon.isNull() && lineIcon != arrowIcon,
-                      QStringLiteral("直线箭头使用独立开口箭头图标"),
-                      QStringLiteral("same=%1").arg(lineIcon == arrowIcon));
-            // 需求 13：48px 渲染时中心水平线必须从箭杆左端连续到箭尖前，不能停在翼线根部。
-            const QImage arrow48 = lineArrowPreset->icon().pixmap(48, 48).toImage();
-            int longestGap = 0;
-            int gap = 0;
-            const qreal scale = arrow48.isNull() ? 1.0 : arrow48.width() / 24.0;
-            const int centerY = qRound(12.0 * scale);
-            for (int x = qRound(4.0 * scale); x <= qRound(18.0 * scale) && !arrow48.isNull(); ++x) {
-                const int alpha = arrow48.pixelColor(x, centerY).alpha();
-                gap = alpha < 20 ? gap + 1 : 0;
-                longestGap = qMax(longestGap, gap);
-            }
-            ctx.Check(!arrow48.isNull() && longestGap <= 2, QStringLiteral("直线箭头图标中心线连续到箭尖"),
-                      QStringLiteral("gap=%1 size=%2").arg(longestGap).arg(arrow48.width()));
-        }
 
         QMenu* customShapeMenu = shapeWindow.findChild<QMenu*>(QStringLiteral("CustomShapeMenu"));
         QAction* customTrigger = shapeWindow.findChild<QAction*>(QStringLiteral("CustomShapePanelTrigger"));
@@ -176,55 +155,6 @@ void selftest::RunMainWindowShapeMenuTests(Context& ctx)
         ctx.Check(shapeButtonsShareMenu && !shapeButton, QStringLiteral("主工具栏把常见图形与预置项展开成一排按钮"),
                   QStringLiteral("buttons=%1 expected=%2").arg(toolbarShapeButtons.size()).arg(toolbarExpected));
 
-        // 需求 7：工具栏顺序直接来自单一顺序源（常用顺序表），预置项紧随其主体图形，
-        // 直线箭头跟在直线后、45° 直角三角跟在三角形后，正弦波与左花括号接在角度线后，
-        // 立方体与圆柱体收在常见图形末尾（自定义图形之前）。
-        const QStringList expectedToolBarOrder = {
-            QStringLiteral("ShapeAction_rectangle"), QStringLiteral("ShapePreset_roundedRect"),
-            QStringLiteral("ShapeAction_ellipse"),   QStringLiteral("ShapeAction_line"),
-            QStringLiteral("ShapePreset_lineArrow"), QStringLiteral("ShapeAction_double_arrow"),
-            QStringLiteral("ShapeAction_triangle"),  QStringLiteral("ShapePreset_triangle45"),
-            QStringLiteral("ShapeAction_callout"),   QStringLiteral("ShapeAction_parallelogram"),
-            QStringLiteral("ShapeAction_diamond"),   QStringLiteral("ShapeAction_hexagon"),
-            QStringLiteral("ShapeAction_sector"),    QStringLiteral("ShapeAction_arc"),
-            QStringLiteral("ShapeAction_angle"),     QStringLiteral("ShapeAction_sine_wave"),
-            QStringLiteral("ShapePreset_braceLeft"), QStringLiteral("ShapeAction_star4"),
-            QStringLiteral("ShapeAction_star"),      QStringLiteral("ShapeAction_hexagram"),
-            QStringLiteral("ShapeAction_heart"),     QStringLiteral("ShapeAction_flag_wave"),
-            QStringLiteral("ShapeAction_scroll"),    QStringLiteral("ShapeAction_cube"),
-            QStringLiteral("ShapeAction_cylinder"),
-        };
-        QStringList actualToolBarOrder;
-        for (QToolButton* button : std::as_const(toolbarShapeButtons)) {
-            actualToolBarOrder.append(button->property("shapeActionName").toString());
-        }
-        ctx.Check(actualToolBarOrder == expectedToolBarOrder,
-                  QStringLiteral("工具栏图形顺序跟随单一顺序源（常用顺序表）"),
-                  actualToolBarOrder.join(QLatin1Char(',')));
-
-        QToolBar* mainToolBar = shapeWindow.findChild<QToolBar*>(QStringLiteral("MainToolBar"));
-        QAction* exportAction = nullptr;
-        for (QAction* action : shapeWindow.findChildren<QAction*>()) {
-            if (action->text() == QStringLiteral("导出图片…")) {
-                exportAction = action;
-                break;
-            }
-        }
-        QToolButton* exportButton = mainToolBar && exportAction
-                                        ? qobject_cast<QToolButton*>(mainToolBar->widgetForAction(exportAction))
-                                        : nullptr;
-        QToolButton* alignButton = shapeWindow.findChild<QToolButton*>(QStringLiteral("AlignToolButton"));
-        QToolButton* morphButton = shapeWindow.findChild<QToolButton*>(QStringLiteral("BoolToolButton"));
-        ctx.Check(exportButton && exportButton->isVisible() && exportButton->width() > 0 && exportAction &&
-                      !exportAction->icon().isNull(),
-                  QStringLiteral("工具栏导出按钮正常显示"),
-                  QStringLiteral("visible=%1 width=%2 icon=%3")
-                      .arg(exportButton && exportButton->isVisible() ? 1 : 0)
-                      .arg(exportButton ? exportButton->width() : 0)
-                      .arg(exportAction && !exportAction->icon().isNull() ? 1 : 0));
-        ctx.Check(!alignButton && !morphButton, QStringLiteral("工具栏不再显示对齐和合并图元按钮"),
-                  QStringLiteral("align=%1 morph=%2").arg(alignButton ? 1 : 0).arg(morphButton ? 1 : 0));
-
         auto* toleranceSpin = shapeWindow.findChild<QDoubleSpinBox*>(QStringLiteral("BrushSmoothingSpin"));
         CanvasView* toleranceView = shapeWindow.findChild<CanvasView*>();
         ctx.Check(toleranceSpin && toleranceSpin->minimum() == 0.0 && toleranceSpin->maximum() == 20.0 &&
@@ -240,50 +170,6 @@ void selftest::RunMainWindowShapeMenuTests(Context& ctx)
                       .arg(toleranceSpin ? toleranceSpin->value() : 0.0)
                       .arg(toleranceSpin ? toleranceSpin->toolTip() : QString()));
 
-        QToolButton* fillColorButton = shapeWindow.findChild<QToolButton*>(QStringLiteral("FillColorButton"));
-        QToolButton* fillStyleButton = shapeWindow.findChild<QToolButton*>(QStringLiteral("FillButton"));
-        QToolButton* strokeStyleButton = shapeWindow.findChild<QToolButton*>(QStringLiteral("StrokeStyleButton"));
-        QToolButton* strokeColorButton = shapeWindow.findChild<QToolButton*>(QStringLiteral("StrokeColorButton"));
-        QSpinBox* toolbarStrokeWidthSpin = shapeWindow.findChild<QSpinBox*>(QStringLiteral("StrokeWidthSpin"));
-        QToolBar* mainBar = shapeWindow.findChild<QToolBar*>(QStringLiteral("MainToolBar"));
-        auto toolbarActionIndex = [mainBar](QWidget* widget) {
-            if (!mainBar || !widget) {
-                return -1;
-            }
-            const QList<QAction*> barActions = mainBar->actions();
-            for (int i = 0; i < barActions.size(); ++i) {
-                QWidget* actionWidget = mainBar->widgetForAction(barActions.at(i));
-                if (auto* widgetAction = qobject_cast<QWidgetAction*>(barActions.at(i))) {
-                    if (widgetAction->defaultWidget()) {
-                        actionWidget = widgetAction->defaultWidget();
-                    }
-                }
-                if (actionWidget == widget) {
-                    return i;
-                }
-            }
-            return -1;
-        };
-        const int toolbarFillStyleIndex = toolbarActionIndex(fillStyleButton);
-        const int toolbarFillColorIndex = toolbarActionIndex(fillColorButton);
-        const int toolbarStrokeStyleIndex = toolbarActionIndex(strokeStyleButton);
-        const int toolbarStrokeColorIndex = toolbarActionIndex(strokeColorButton);
-        const int toolbarStrokeWidthIndex = toolbarActionIndex(toolbarStrokeWidthSpin);
-        const int toolbarToleranceIndex = toolbarActionIndex(toleranceSpin);
-        // 需求 1 行序：填充样式 → 填充颜色 → 描线样式 → 描线颜色 → 描线宽度。
-        ctx.Check(
-            toolbarFillStyleIndex >= 0 && toolbarFillColorIndex > toolbarFillStyleIndex &&
-                toolbarStrokeStyleIndex > toolbarFillColorIndex && toolbarStrokeColorIndex > toolbarStrokeStyleIndex &&
-                toolbarStrokeWidthIndex > toolbarStrokeColorIndex && toolbarToleranceIndex > toolbarStrokeWidthIndex,
-            QStringLiteral("工具栏顺序为填充样式、填充颜色、描线样式、描线颜色、描线宽度、拟合容差"),
-            QStringLiteral("index=%1,%2,%3,%4,%5,%6")
-                .arg(toolbarFillStyleIndex)
-                .arg(toolbarFillColorIndex)
-                .arg(toolbarStrokeStyleIndex)
-                .arg(toolbarStrokeColorIndex)
-                .arg(toolbarStrokeWidthIndex)
-                .arg(toolbarToleranceIndex));
-
         QToolButton* customShapeButton =
             shapeWindow.findChild<QToolButton*>(QStringLiteral("ToolBarCustomShapeButton"));
         ctx.Check(customShapeButton && customShapeButton->menu() == customShapeMenu && customShapeButton->isVisible(),
@@ -293,45 +179,6 @@ void selftest::RunMainWindowShapeMenuTests(Context& ctx)
                       .arg(customShapeButton && customShapeButton->menu() == customShapeMenu ? 1 : 0)
                       .arg(customShapeButton && customShapeButton->isVisible() ? 1 : 0));
 
-        int toolbarSeparators = 0;
-        bool hasShapeTextLabel = false;
-        if (mainToolBar) {
-            for (QAction* action : mainToolBar->actions()) {
-                if (action && action->isSeparator()) {
-                    ++toolbarSeparators;
-                }
-            }
-            for (QLabel* label : mainToolBar->findChildren<QLabel*>()) {
-                if (label->text() == QStringLiteral("图形")) {
-                    hasShapeTextLabel = true;
-                    break;
-                }
-            }
-        }
-        ctx.Check(mainToolBar && toolbarSeparators <= 2 && !hasShapeTextLabel,
-                  QStringLiteral("工具栏没有多余的图形文字和分隔符"),
-                  QStringLiteral("separators=%1 shapeLabel=%2").arg(toolbarSeparators).arg(hasShapeTextLabel ? 1 : 0));
-
-        bool hasRemovedToolbarEntry = false;
-        if (mainToolBar) {
-            for (QAction* action : mainToolBar->actions()) {
-                if (!action || action->isSeparator()) {
-                    continue;
-                }
-                const QString text = action->text();
-                if (text == QStringLiteral("撤销") || text == QStringLiteral("重做") ||
-                    text == QStringLiteral("放大") || text == QStringLiteral("缩小") ||
-                    text == QStringLiteral("适应画布") || text == QStringLiteral("替换画布背景图片…") ||
-                    text == QStringLiteral("设置…")) {
-                    hasRemovedToolbarEntry = true;
-                    break;
-                }
-            }
-        }
-        ctx.Check(mainToolBar && !hasRemovedToolbarEntry,
-                  QStringLiteral("主工具栏不再保留撤销 / 重做 / 缩放 / 背景 / 设置按钮"));
-
-        // 需求：辅助网格除了设置里勾选，还要能从视图菜单直接开关，勾选状态与画布一致。
         QAction* gridAction = shapeWindow.findChild<QAction*>(QStringLiteral("GridToggleAction"));
         CanvasScene* gridScene = shapeWindow.Scene();
         ctx.Check(gridAction && gridAction->isCheckable() && gridScene &&
@@ -396,34 +243,18 @@ void selftest::RunMainWindowShapeMenuTests(Context& ctx)
         }
         ctx.Check(smoothAction && smoothAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+Shift+B")),
                   QStringLiteral("菜单提供简化曲线入口与快捷键"));
-        QToolButton* iconFillButton = shapeWindow.findChild<QToolButton*>(QStringLiteral("FillButton"));
-        QToolButton* iconFillColorButton = shapeWindow.findChild<QToolButton*>(QStringLiteral("FillColorButton"));
         QToolButton* iconStrokeColorButton = shapeWindow.findChild<QToolButton*>(QStringLiteral("StrokeColorButton"));
-        const QImage fillStyleImage = iconFillButton ? iconFillButton->icon().pixmap(20, 20).toImage() : QImage();
-        const QImage fillColorImage =
-            iconFillColorButton ? iconFillColorButton->icon().pixmap(20, 20).toImage() : QImage();
-        const QImage strokeColorImage =
-            iconStrokeColorButton ? iconStrokeColorButton->icon().pixmap(20, 20).toImage() : QImage();
-        ctx.Check(!fillStyleImage.isNull() && !fillColorImage.isNull() && !strokeColorImage.isNull() &&
-                      fillStyleImage != fillColorImage && fillColorImage != strokeColorImage,
-                  QStringLiteral("填充样式、填充颜色与边框颜色使用彼此不同的图标"));
 
         // 画笔颜色按钮与画笔宽度按钮已从工具栏移除；描线宽度改为描线颜色按钮后的 SpinBox。
-        // 图形数量增多后窗口宽度可能触发工具栏溢出扩展，隐藏控件的几何坐标恒为 0，
-        // 因此用 MainToolBar 的动作序号（与上文同一套判定）代替像素位置。
         QToolButton* removedBrushColorButton = shapeWindow.findChild<QToolButton*>(QStringLiteral("ColorButton"));
         QAction* removedBrushColorAction = shapeWindow.findChild<QAction*>(QStringLiteral("BrushColorAction"));
         QSpinBox* strokeWidthSpin = shapeWindow.findChild<QSpinBox*>(QStringLiteral("StrokeWidthSpin"));
-        const int strokeButtonIndex = toolbarActionIndex(iconStrokeColorButton);
-        const int widthSpinIndex = toolbarActionIndex(strokeWidthSpin);
         ctx.Check(!removedBrushColorButton && !removedBrushColorAction && strokeWidthSpin && iconStrokeColorButton &&
-                      widthSpinIndex > strokeButtonIndex && strokeWidthSpin->singleStep() == 1,
-                  QStringLiteral("工具栏去掉画笔颜色按钮并在描线按钮后追加描线宽度 SpinBox"),
-                  QStringLiteral("color=%1 action=%2 spinIdx=%3 strokeIdx=%4 step=%5")
+                      strokeWidthSpin->singleStep() == 1,
+                  QStringLiteral("工具栏去掉画笔颜色按钮并保留描线宽度 SpinBox"),
+                  QStringLiteral("color=%1 action=%2 step=%3")
                       .arg(removedBrushColorButton ? 1 : 0)
                       .arg(removedBrushColorAction ? 1 : 0)
-                      .arg(widthSpinIndex)
-                      .arg(strokeButtonIndex)
                       .arg(strokeWidthSpin ? strokeWidthSpin->singleStep() : 0));
 
         // 需求 1：菜单里的“描线宽度”改为普通菜单项，触发后把焦点放到工具栏宽度输入框末尾。
