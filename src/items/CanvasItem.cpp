@@ -230,13 +230,19 @@ QString LogNumber(qreal value)
     return text;
 }
 
+// 锁角标的本地几何：画与命中用同一份，避免两边各写一版坐标对不上。
+QRectF LockBadgeRect(const QRectF& frame)
+{
+    return QRectF(frame.right() - 24.0, frame.top() + 8.0, 14.0, 14.0);
+}
+
 // 锁定角标：画在内容之上、选中框旁边，导出时不画，避免进成片。
 void DrawLockBadge(QPainter* painter, const QRectF& frame)
 {
     if (frame.isEmpty()) {
         return;
     }
-    const QRectF badge(frame.right() - 24.0, frame.top() + 8.0, 14.0, 14.0);
+    const QRectF badge = LockBadgeRect(frame);
     painter->save();
     painter->setOpacity(1.0);
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -622,6 +628,19 @@ bool CanvasItem::ShowsEditOverlays() const
     // 没有场景的独立图元（自检里直接渲染）沿用旧行为。
     const CanvasScene* canvas = canvasScene();
     return !canvas || canvas->mode() != ToolMode::VIEW;
+}
+
+QRectF CanvasItem::LockBadgeSceneRect() const
+{
+    if (!m_locked || !ShowsEditOverlays()) {
+        return QRectF();
+    }
+    const QRectF frame = FrameRect();
+    if (frame.isEmpty()) {
+        return QRectF();
+    }
+    // 命中区比画出来的 14px 放宽一圈，小图元上也点得中。
+    return mapRectToScene(LockBadgeRect(frame).adjusted(-3.0, -3.0, 3.0, 3.0));
 }
 
 CanvasScene* CanvasItem::canvasScene() const

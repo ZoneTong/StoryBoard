@@ -522,6 +522,20 @@ void CanvasView::mouseDoubleClickEvent(QMouseEvent* event)
     // 双击只做“精确单选”：把命中的成员图元单独选出来（组内成员不再展开整组），
     // 属性窗改走编辑菜单、编辑面板与右键菜单，双击不再弹窗。
     if (event->button() == Qt::LeftButton && m_mode == ToolMode::EDIT) {
+        // 双击右上角锁角标直接解锁：锁角标就是为“锁着也看得见”而画的，
+        // 顺着它点回去是最短路径，不必绕去编辑面板或右键菜单。
+        const QPointF scenePos = mapToScene(event->position().toPoint());
+        for (QGraphicsItem* graphicsItem : m_scene->items()) {
+            auto* candidate = qgraphicsitem_cast<CanvasItem*>(graphicsItem);
+            if (!candidate || !candidate->isVisible() || !candidate->LockBadgeSceneRect().contains(scenePos)) {
+                continue;
+            }
+            m_scene->SetItemsLocked({candidate}, false);
+            m_scene->clearSelection();
+            candidate->setSelected(true);
+            event->accept();
+            return;
+        }
         CanvasItem* canvasItem = m_hits->EditableItemAt(event->position().toPoint());
         if (!canvasItem) {
             if (m_hits->TopItemAt(event->position().toPoint())) {

@@ -182,6 +182,8 @@ class CanvasItem : public QGraphicsObject {
     // 编辑辅助层（锁定角标、选中框）是否该画：导出与查看模式都不画，
     // 查看模式只保留图元本身的叠加效果。
     bool ShowsEditOverlays() const;
+    // 右上角锁角标的命中区域（场景坐标）：双击它可以直接解锁，未锁定时返回空矩形。
+    QRectF LockBadgeSceneRect() const;
 
     // 旋转手柄的屏幕尺寸随视图缩放变化；缩放后重新声明 boundingRect。
     void RefreshViewDependentGeometry();

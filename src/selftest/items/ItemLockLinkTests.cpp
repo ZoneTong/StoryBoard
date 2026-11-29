@@ -219,4 +219,45 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         ctx.Check(view.IsTextEditing(), QStringLiteral("解锁后双击文字图元恢复文字编辑"));
         view.EndTextEdit();
     }
+
+    // 7) 双击右上角锁角标直接解锁；点图元本体则仍只做锁定提示。
+    {
+        CanvasScene scene;
+        scene.SetMode(ToolMode::EDIT);
+        scene.ApplyCanvasSize(QSizeF(640.0, 480.0));
+        RectangleItem* rect = MakeRect(scene);
+        rect->SetContentSize(QSizeF(180.0, 120.0));
+        rect->setPos(QPointF(80.0, 80.0));
+
+        CanvasView view(&scene);
+        view.resize(800, 600);
+        view.SetMode(ToolMode::EDIT);
+        view.show();
+        view.FitAll();
+        QApplication::processEvents();
+
+        rect->SetLocked(true);
+        const QRectF badge = rect->LockBadgeSceneRect();
+        const QRectF contentRect = rect->SceneContentRect();
+        ctx.Check(!badge.isEmpty() && badge.center().x() > contentRect.center().x() &&
+                      badge.center().y() < contentRect.center().y(),
+                  QStringLiteral("锁定后在内容右上角留出可点的锁角标区域"),
+                  QStringLiteral("%1,%2 / %3,%4")
+                      .arg(badge.center().x())
+                      .arg(badge.center().y())
+                      .arg(contentRect.center().x())
+                      .arg(contentRect.center().y()));
+
+        auto doubleClickAt = [&view](const QPoint& point) {
+            QMouseEvent event(QEvent::MouseButtonDblClick, QPointF(point), QPointF(view.viewport()->mapToGlobal(point)),
+                              Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(view.viewport(), &event);
+            QApplication::processEvents();
+        };
+        doubleClickAt(view.mapFromScene(badge.center()));
+        ctx.Check(!rect->IsLocked() && rect->isSelected(), QStringLiteral("双击右上角锁角标直接解锁该图元"));
+
+        // 解锁后角标不再存在，同样的位置双击不再有解锁语义（回到普通双击）。
+        ctx.Check(rect->LockBadgeSceneRect().isEmpty(), QStringLiteral("解锁后锁角标区域消失"), QString());
+    }
 }
