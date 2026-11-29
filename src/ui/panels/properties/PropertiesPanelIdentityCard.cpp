@@ -131,16 +131,14 @@ PropertiesPanelIdentityCard::PropertiesPanelIdentityCard(QWidget* parent) : QWid
     m_lockCheck = new QCheckBox(PropertiesPanel::tr("Lock item (selectable, not editable)"), m_lockRow);
     m_lockCheck->setObjectName(QStringLiteral("ItemLockCheck"));
     m_lockCheck->setToolTip(PropertiesPanel::tr("Lock item (selectable, not editable)"));
-    // 多选时部分锁定要显示成半选，所以一律开三态；半选只是回显，用户点一下直接成全锁或全解锁。
-    m_lockCheck->setTristate(true);
-    connect(m_lockCheck, &QCheckBox::stateChanged, this, [this](int state) {
-        if (m_refreshing || m_lockTargetCount <= 0 || state == Qt::PartiallyChecked) {
+    // 半选只在多选且部分锁定时出现（见 Refresh），平时保持两态，第一次点击就直接是对勾 / 取消。
+    m_lockCheck->setTristate(false);
+    connect(m_lockCheck, &QCheckBox::clicked, this, [this]() {
+        if (m_refreshing || m_lockTargetCount <= 0) {
             return;
         }
-        const bool locked = state == Qt::Checked;
-        if (locked != m_lockAllLocked) {
-            emit lockChosen(locked);
-        }
+        // 点击的语义看集合原来的状态：没全锁就锁全，已全锁就解全；半选那一档只是回显。
+        emit lockChosen(!m_lockAllLocked);
     });
     lockLayout->addWidget(m_lockCheck, 1);
     layout->addWidget(m_lockRow);
@@ -235,6 +233,7 @@ void PropertiesPanelIdentityCard::Refresh(CanvasScene* scene, const QList<Canvas
         m_refreshing = true;
         m_lockTargetCount = 0;
         m_lockAllLocked = false;
+        m_lockCheck->setTristate(false);
         m_lockCheck->setCheckState(Qt::Unchecked);
         m_containerLabel->clear();
         m_nameRow->Refresh(QString());
@@ -255,6 +254,8 @@ void PropertiesPanelIdentityCard::Refresh(CanvasScene* scene, const QList<Canvas
     }
     m_lockTargetCount = items.size();
     m_lockAllLocked = lockedCount == items.size();
+    // 只有“部分锁定”才用三态显示半选；其余保持两态，避免第一次点击先落到灰色半选档。
+    m_lockCheck->setTristate(lockedCount > 0 && !m_lockAllLocked);
     m_lockCheck->setCheckState(m_lockAllLocked ? Qt::Checked
                                                : (lockedCount > 0 ? Qt::PartiallyChecked : Qt::Unchecked));
 

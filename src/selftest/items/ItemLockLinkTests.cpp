@@ -145,6 +145,19 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         ctx.Check(lockCheck && lockCheck->isChecked(), QStringLiteral("锁定勾选框回填"), QString());
         ctx.Check(linkEdit && linkEdit->text() == QStringLiteral("https://example.com/b"),
                   QStringLiteral("链接输入框回填"), linkEdit ? linkEdit->text() : QString());
+
+        // 单选第一次点击就是取消对勾，不该先经过灰色半选档。
+        if (lockCheck) {
+            lockCheck->click();
+            QApplication::processEvents();
+        }
+        ctx.Check(!rect->IsLocked() && lockCheck && lockCheck->checkState() == Qt::Unchecked &&
+                      !lockCheck->isTristate(),
+                  QStringLiteral("单选第一次点击锁定框直接取消对勾，不经过半选档"),
+                  lockCheck ? QStringLiteral("state=%1 tristate=%2")
+                                  .arg(static_cast<int>(lockCheck->checkState()))
+                                  .arg(lockCheck->isTristate() ? 1 : 0)
+                            : QString());
     }
 
     // 5b) 多选：锁定行仍是属性交集之一——部分锁定半选，勾上后整组一起锁，再点一下整组解锁。
@@ -169,14 +182,14 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         ctx.Check(linkRow && linkRow->isHidden(), QStringLiteral("多选时链接行仍隐藏"), QString());
 
         if (lockCheck) {
-            lockCheck->setCheckState(Qt::Checked);
+            lockCheck->click();
             QApplication::processEvents();
         }
         ctx.Check(first->IsLocked() && second->IsLocked() && lockCheck && lockCheck->checkState() == Qt::Checked,
                   QStringLiteral("多选勾上锁定后整组图元一起锁"), QString());
 
         if (lockCheck) {
-            lockCheck->setCheckState(Qt::Unchecked);
+            lockCheck->click();
             QApplication::processEvents();
         }
         ctx.Check(!first->IsLocked() && !second->IsLocked() && lockCheck && lockCheck->checkState() == Qt::Unchecked,
