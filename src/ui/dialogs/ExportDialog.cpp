@@ -104,6 +104,9 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     fileRow->addWidget(browseButton);
     form->addRow(tr("Output file"), fileRow);
     m_pathLabel = qobject_cast<QLabel*>(form->labelForField(fileRow));
+    if (m_pathLabel) {
+        m_pathLabel->setObjectName(QStringLiteral("ExportPathLabel"));
+    }
 
     // 输出尺寸与它的“自适应尺寸”勾选项同一行：勾上后范围与比例改由当前视图决定，
     // 输出像素正好等于全景视图在屏幕上的像素尺寸。
@@ -234,17 +237,18 @@ void ExportDialog::UpdatePathRowLabel()
     if (!m_pathLabel) {
         return;
     }
+    // 标签列宽度不能随格式 / 页数变化：长限定语只放在悬浮提示里，标签本身始终用短文本。
+    m_pathLabel->setText(tr("Output file"));
+    m_pathLabel->setToolTip(QString());
     if (BatchExportSelected()) {
         if (SelectedFormat() == QStringLiteral("PDF")) {
-            m_pathLabel->setText(tr("Output file"));
             m_pathEdit->setToolTip(tr("All pages are merged into one PDF document"));
         } else {
-            m_pathLabel->setText(tr("Output file (base name for each page)"));
+            m_pathLabel->setToolTip(tr("Output file (base name for each page)"));
             m_pathEdit->setToolTip(tr("Each page gets its own file, numbered from _01"));
         }
         return;
     }
-    m_pathLabel->setText(tr("Output file"));
     m_pathEdit->setToolTip(SeparateLayersSelected() ? tr("Base path: each visible layer gets its own file")
                                                     : m_pathEdit->text());
 }

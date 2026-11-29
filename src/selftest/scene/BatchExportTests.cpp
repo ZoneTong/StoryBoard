@@ -15,11 +15,13 @@
 #include <QCheckBox>
 #include <QColor>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QFont>
 #include <QImage>
+#include <QLabel>
 #include <QSizeF>
 #include <QStringList>
 
@@ -195,6 +197,13 @@ void selftest::RunBatchExportTests(Context& ctx)
                   svgBatch.pages.at(0).path != svgBatch.pages.at(1).path &&
                   svgBatch.pages.at(0).path.endsWith(QStringLiteral(".svg")),
               QStringLiteral("SVG 档批量导出为一页一个矢量文件"));
+
+    // 切到 SVG 这类逐页格式时，标签列保持短文本，长限定语只在悬浮提示里，不能撑宽表单。
+    QLabel* pathLabel = dialog.findChild<QLabel*>(QStringLiteral("ExportPathLabel"));
+    ctx.Check(pathLabel && pathLabel->text() == QCoreApplication::translate("ExportDialog", "Output file") &&
+                  !pathLabel->toolTip().isEmpty(),
+              QStringLiteral("批量切到 SVG 后输出文件标签仍为短文本，限定语在悬浮提示"),
+              pathLabel ? pathLabel->text() + QStringLiteral(" / ") + pathLabel->toolTip() : QString());
 
     // 自适应尺寸：批量时每页取各自可见图元包围框，不是所有画布的并集。
     auto* fitCheck = dialog.findChild<QCheckBox*>(QStringLiteral("ExportFitViewCheck"));
