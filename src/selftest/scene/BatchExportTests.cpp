@@ -17,6 +17,7 @@
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDir>
+#include <QDoubleSpinBox>
 #include <QFile>
 #include <QFileInfo>
 #include <QFont>
@@ -55,6 +56,9 @@ bool PathsFollowPageOrder(const QStringList& paths, const QStringList& nameHints
 
 void selftest::RunBatchExportTests(Context& ctx)
 {
+    // 导出选项记忆是进程内静态状态，先清空，避免受同进程里更早的弹窗用例影响。
+    ExportDialog::ClearRememberedOptions();
+
     // 两页同尺寸画布，各自一张矩形；第二页用带分隔符的名字验证文件名清洗。
     CanvasScene firstScene;
     firstScene.ApplyCanvasSize(QSizeF(384.0, 256.0));
@@ -232,6 +236,37 @@ void selftest::RunBatchExportTests(Context& ctx)
                       .arg(smallPage.center().x())
                       .arg(smallPage.center().y()));
     }
+
+    // 同一个进程里再开弹窗，应带回上次关闭时的页档、格式与比例；这里不读写任何设置文件。
+    {
+        if (fitCheck) {
+            fitCheck->setChecked(false);
+        }
+        auto* formatCombo = dialog.findChild<QComboBox*>(QStringLiteral("ExportFormatCombo"));
+        auto* scaleSpin = dialog.findChild<QDoubleSpinBox*>(QStringLiteral("ExportScaleSpin"));
+        if (formatCombo) {
+            formatCombo->setCurrentIndex(formatCombo->findData(QStringLiteral("PDF")));
+        }
+        if (scaleSpin) {
+            scaleSpin->setValue(2.0);
+        }
+        dialog.accept();
+
+        ExportDialog reopened(&firstScene, exportDir, nullptr, &view);
+        reopened.SetPageSources(QList<CanvasScene*>{&firstScene, &secondScene}, pageNames);
+        const ExportDialog::Options restored = reopened.options();
+        const QComboBox* reopenedScope = reopened.findChild<QComboBox*>(QStringLiteral("ExportPageScopeCombo"));
+        const QComboBox* reopenedFormat = reopened.findChild<QComboBox*>(QStringLiteral("ExportFormatCombo"));
+        const QDoubleSpinBox* reopenedScale = reopened.findChild<QDoubleSpinBox*>(QStringLiteral("ExportScaleSpin"));
+        ctx.Check(reopenedScope && reopenedScope->currentIndex() == 1 && reopenedFormat &&
+                      reopenedFormat->currentData().toString() == QStringLiteral("PDF") && reopenedScale &&
+                      qAbs(reopenedScale->value() - 2.0) < 0.001,
+                  QStringLiteral("同一进程内重新打开导出弹窗，带回上次的页档、格式与比例"));
+        ctx.Check(restored.allCanvases && restored.format == QStringLiteral("PDF") &&
+                      restored.filePath.endsWith(QStringLiteral(".pdf")) && qAbs(restored.scale - 2.0) < 0.001,
+                  QStringLiteral("回填格式后输出路径后缀与导出参数同步"), restored.filePath);
+    }
+    ExportDialog::ClearRememberedOptions();
 
     // 单页导出入口（改为走 ExportWriter 之后）仍能写出图片与 PDF，避免批量改动把旧路径改坏。
     {

@@ -26,6 +26,27 @@
 #include <QVBoxLayout>
 #include <QtMath>
 
+namespace {
+
+// 进程内记住上一次导出弹窗的选择：只活在当前运行期间，退出程序即遗忘，不写配置文件。
+struct ExportDialogSessionState {
+    bool valid = false;
+    int pageScopeIndex = 0;
+    int scopeIndex = 0;
+    qreal scale = 1.0;
+    QString format = QStringLiteral("PNG");
+    int layerModeIndex = 0;
+    bool fitView = false;
+    bool decoration = false;
+    QString header;
+    QString footer;
+    bool pageNumbers = false;
+};
+
+ExportDialogSessionState g_exportDialogState;
+
+} // namespace
+
 ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QWidget* parent, CanvasView* view,
                            bool fitViewSize, const PageStyle& style)
     : QDialog(parent), m_scene(scene), m_view(view)
@@ -73,6 +94,7 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     form->addRow(tr("Export area"), m_scopeCombo);
 
     m_scaleSpin = new QDoubleSpinBox(group);
+    m_scaleSpin->setObjectName(QStringLiteral("ExportScaleSpin"));
     m_scaleSpin->setRange(0.25, 4.0);
     m_scaleSpin->setSingleStep(0.25);
     m_scaleSpin->setDecimals(2);
@@ -191,7 +213,10 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     connect(browseButton, &QPushButton::clicked, this, &ExportDialog::BrowseForFile);
     connect(buttons, &QDialogButtonBox::accepted, this, &ExportDialog::ValidateAndAccept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    // 不论确认还是取消，关闭时都把当前选择记进进程内缓存，下次打开原样带回。
+    connect(this, &QDialog::finished, this, [this](int) { RememberOptions(); });
 
+    ApplyRememberedOptions();
     ApplyFitViewState();
     ApplyDecorationState();
 }
@@ -208,6 +233,57 @@ void ExportDialog::SetPageSources(const QList<CanvasScene*>& scenes, const QStri
         m_pageScopeCombo->setCurrentIndex(0);
     }
     ApplyPageScopeState();
+}
+
+void ExportDialog::ApplyRememberedOptions()
+{
+    if (!g_exportDialogState.valid) {
+        return;
+    }
+    m_pageScopeCombo->setCurrentIndex(g_exportDialogState.pageScopeIndex);
+    m_scopeCombo->setCurrentIndex(g_exportDialogState.scopeIndex);
+    m_scaleSpin->setValue(g_exportDialogState.scale);
+    const int formatIndex = m_formatCombo->findData(g_exportDialogState.format);
+    if (formatIndex >= 0) {
+        m_formatCombo->setCurrentIndex(formatIndex);
+    }
+    m_layerModeCombo->setCurrentIndex(g_exportDialogState.layerModeIndex);
+    if (m_fitViewCheck->isEnabled()) {
+        m_fitViewCheck->setChecked(g_exportDialogState.fitView);
+    }
+    m_decorationCheck->setChecked(g_exportDialogState.decoration);
+    m_headerEdit->setText(g_exportDialogState.header);
+    m_footerEdit->setText(g_exportDialogState.footer);
+    m_pageNumberCheck->setChecked(g_exportDialogState.pageNumbers);
+}
+
+void ExportDialog::RememberOptions()
+{
+    g_exportDialogState.valid = true;
+    // 只在当前弹窗真的允许改这项时更新；被批量 / 无视图 / 逐图层临时禁用的控件不覆盖上次选择。
+    if (m_batchScenes.size() > 1) {
+        g_exportDialogState.pageScopeIndex = m_pageScopeCombo->currentIndex();
+    }
+    g_exportDialogState.scopeIndex = m_scopeCombo->currentIndex();
+    g_exportDialogState.scale = m_scaleSpin->value();
+    g_exportDialogState.format = SelectedFormat();
+    if (m_layerModeCombo->isEnabled()) {
+        g_exportDialogState.layerModeIndex = m_layerModeCombo->currentIndex();
+    }
+    if (m_fitViewCheck->isEnabled()) {
+        g_exportDialogState.fitView = FitViewSelected();
+    }
+    if (m_decorationCheck->isEnabled()) {
+        g_exportDialogState.decoration = DecorationSelected();
+        g_exportDialogState.header = m_headerEdit->text();
+        g_exportDialogState.footer = m_footerEdit->text();
+        g_exportDialogState.pageNumbers = m_pageNumberCheck->isChecked();
+    }
+}
+
+void ExportDialog::ClearRememberedOptions()
+{
+    g_exportDialogState = ExportDialogSessionState();
 }
 
 bool ExportDialog::BatchExportSelected() const

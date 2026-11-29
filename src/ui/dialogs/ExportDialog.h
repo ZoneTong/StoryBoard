@@ -55,7 +55,13 @@ class ExportDialog : public QDialog {
 
     Options options() const;
 
+    // 只供自检清理进程内缓存，避免同一进程里的用例互相带入上一次弹窗的选择。
+    static void ClearRememberedOptions();
+
   private:
+    // 进程内会话记忆：每次弹窗关闭时写入，下一次构造时回填，不落配置文件。
+    void ApplyRememberedOptions();
+    void RememberOptions();
     QRectF SelectedArea() const;
     // 勾选「自适应尺寸」时按画布内容出图：范围取可见图元并集的最小包围框，比例取 1，
     // 于是输出像素恰好等于包围框的场景尺寸；没拿到场景时回退到下拉选的范围。
