@@ -1,5 +1,6 @@
 #include "ui/mainwindow/MainWindowInsertController.h"
 
+#include "app/LifecycleLog.h"
 #include "app/Settings.h"
 #include "app/TestMode.h"
 #include "canvas/CanvasView.h"
@@ -536,6 +537,10 @@ void MainWindowInsertController::InsertCustomShape(const QString& filePath)
         }
     }
     m_window->m_view->setFocus();
+    // 自定义图形名称来自模板文件名，只有插入入口知道；图元 Create 日志里没有这条上下文。
+    LifecycleLog::LogEdit(m_window->m_scene->LogUid(), m_window->m_scene->LogLabel(),
+                          QStringLiteral("Insert custom shape"),
+                          QStringLiteral("name=\"%1\" items=%2").arg(customShape.name).arg(items.size()));
     m_window->statusBar()->showMessage(
         MainWindow::tr("Inserted custom shape “%1” from the shapes folder").arg(customShape.name), 4000);
 }

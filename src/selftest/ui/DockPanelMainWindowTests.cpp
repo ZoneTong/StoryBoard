@@ -1,4 +1,5 @@
 #include "app/I18n.h"
+#include "app/LogService.h"
 #include "app/Settings.h"
 #include "canvas/CanvasView.h"
 #include "io/CustomShapeTemplates.h"
@@ -277,8 +278,25 @@ void selftest::RunDockPanelMainWindowTests(Context& ctx)
                 beforeSet.insert(item);
             }
             const int countBefore = importScene->CanvasItemCount();
+            // 自定义图形插入日志必须带模板名：图元 Create 日志只有通用图元类型。
+            LogService::SetLevel(LogLevel::LOG_EVENT);
+            const QString customShapeLog =
+                QDir(LogService::LogDirectory())
+                    .filePath(QStringLiteral("canvases/canvas-%1.log").arg(importScene->LogUid()));
+            QFile::remove(customShapeLog);
             dockWindow.InsertCustomShape(twoPartPath);
             QApplication::processEvents();
+            QString customShapeLogText;
+            if (QFile logFile(customShapeLog); logFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                customShapeLogText = QString::fromUtf8(logFile.readAll());
+            }
+            ctx.Check(customShapeLogText.contains(QStringLiteral("Insert custom shape")) &&
+                          customShapeLogText.contains(QStringLiteral("name=\"双块探针\"")) &&
+                          customShapeLogText.contains(QStringLiteral("items=2")),
+                      QStringLiteral("插入自定义图形时日志记录模板名称"),
+                      customShapeLogText.isEmpty() ? QStringLiteral("no log") : customShapeLogText);
+            QFile::remove(customShapeLog);
+            LogService::SetLevel(LogLevel::LOG_WARNING);
             const QList<CanvasItem*> added = collectAdded(beforeSet);
             const int sharedGroup = added.isEmpty() ? 0 : added.constFirst()->GroupId();
             bool sameGroup = added.size() == 2 && sharedGroup > 0;
