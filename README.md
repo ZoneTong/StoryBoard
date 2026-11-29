@@ -109,7 +109,7 @@ StoryBoard.exe --export-canvas demo.excalidraw --export-formats png,pdf,svg
 
 ## 构建与运行
 
-要求 Qt 6.5+、C++17、CMake 3.21+；Windows / Linux 验证链为 GCC 15.1（Qt 官方 mingw1510_64），macOS 用 Qt 官方 AppleClang。项目名取仓库根目录名，版本只在 `CMakeLists.txt` 的 `project(... VERSION ...)` 维护。
+要求 Qt 6.5+、C++17、CMake 3.21+；Windows / Linux 验证链为 GCC 15.1（Qt 官方 mingw1510_64），macOS 用 Qt 官方 AppleClang。项目名取仓库根目录名，版本只在 `CMakeLists.txt` 的 `project(... VERSION ...)` 维护，当前 **0.4.6**。
 
 源码按文件夹收集：清单在 `STORYBOARD_SOURCE_FOLDERS`，增删文件由 `CONFIGURE_DEPENDS` 自动同步；新增子目录加一行。
 
@@ -175,7 +175,7 @@ QT_QPA_PLATFORM=offscreen ./build/bin/$APP --self-test build/selftest.txt
 | 格式化 | 以根目录 `.clang-format` 为准（4 空格、120 列、函数大括号换行）；提交前统一格式化 |
 | 命名检查 | `.clang-tidy` 只启用 `readability-identifier-naming`；`scripts/naming-check.sh` 可查指定文件或暂存改动，`.githooks/pre-commit` 随提交自动跑 |
 | 快捷键 | 一个动作一个主键，标准键可作副键；新动作按「文件 → 视图 → 编辑 → 插入 → 帮助」插入 |
-| 翻译 | `translations/*.ts` 手工维护，不直接跑 `lupdate`；`scripts/check-translations.py` 只读对账条目 |
+| 翻译 | `translations/*.ts` 手工维护，不直接跑 `lupdate`；`scripts/check-translations.py` 只读对账条目；打 tag 前先跑 `scripts/check-translation-coverage.py`，从源码串反推缺口并补齐再打包 |
 | 文件名 | 用 `<领域><职责>`，禁用 `Helpers` / `Utils` / `Common` 兜底名 |
 | 文档 | 以简洁为主，命令行与时间照实保留；每条功能三句以内并写明入口 |
 
@@ -204,17 +204,23 @@ git config core.hooksPath .githooks        # 让命名检查随提交自动跑
 
 ```text
 StoryBoard/
-├─ CMakeLists.txt
-├─ .clang-format / .clang-tidy
+├─ CMakeLists.txt / .clang-format / .clang-tidy / .githooks
 ├─ src/
-│  ├─ scene/           CanvasScene：画布、图元、图层、序列化、叠放
-│  ├─ selftest/        自检上下文与按功能段的用例
-│  └─ *Controller.cpp  MainWindow 的文档、导入导出、编辑与插入控制器
-├─ resources/          图标、qrc、Windows rc 模板
-├─ translations/       storyboard_zh.ts 与 qtbase_zh_CN.qm
-├─ scripts/            naming-check、check-translations、package-portable
-├─ examples/           示例画布与自定义图形模板
-└─ docs/               README 截图
+│  ├─ app/          启动、设置、日志、自动备份，以及标签页 / 文档 / 全屏 / 停靠 / 快捷键控制器
+│  ├─ scene/        CanvasScene：图元集合、图层、分组、层内叠放、序列化与撤销命令
+│  ├─ canvas/       CanvasView 与选择、绘制、文字编辑等交互控制器
+│  ├─ items/        CanvasItem 基类，下分 shapes / lines / text / polygon / properties
+│  ├─ ui/           MainWindow、面板、对话框、图标与通用控件
+│  ├─ io/           Excalidraw 与图片导入、导出、内嵌图片压缩、自定义图形模板
+│  ├─ ops/          布尔运算、区域合并、对齐、按线分割
+│  ├─ lineart/      图片线稿化流水线与参数对话框
+│  └─ selftest/     自检上下文与按功能分组的用例
+├─ resources/       图标与 qrc、Windows rc 模板
+├─ translations/    storyboard_zh.ts 与 qtbase_zh_CN.qm
+├─ scripts/         命名检查、译文对账、便携打包、worktree 辅助
+├─ examples/        示例画布与自定义图形模板
+├─ tools/           线稿相似度比对与外壳探测
+└─ docs/            README 截图
 ```
 
 ## 已知限制
@@ -237,4 +243,4 @@ StoryBoard/
 
 Copyright (C) 2026 ZoneTong
 
-最后更新：2026-11-29 16:23
+最后更新：2026-11-29 16:39
