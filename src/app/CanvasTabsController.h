@@ -6,8 +6,8 @@
 class CanvasSession;
 class MainWindow;
 class QTabWidget;
-class QToolButton;
-class QWidget;
+class QTabBar;
+class TabCloseHoverController;
 
 // 中央区的画布标签：持有 QTabWidget 与全部 CanvasSession，负责新建 / 激活 /
 // 前后切换 / 关页后的收尾，以及与「当前会话」指针的重绑衔接。
@@ -37,10 +37,6 @@ class CanvasTabsController {
     // 1 起算：Ctrl+1 到第 1 个画布；超出数量时不动作。
     void SwitchToNumber(int oneBasedNumber);
 
-    // 标签栏：右下角（TopRightCorner）的「+」新建画布，双击标签改名。
-    QWidget* CornerWidget() const { return m_corner; }
-    QToolButton* NewCanvasButton() const { return m_newCanvasButton; }
-
     // 移除会话并销毁它；若移除的是最后一页，自动补一份空白画布。
     // 调用方（DocumentController）负责先做完未保存询问。
     void RemoveSession(CanvasSession* session);
@@ -56,9 +52,7 @@ class CanvasTabsController {
   private:
     MainWindow* m_window = nullptr;
     QTabWidget* m_tabs = nullptr;
-    // 标签栏右侧的加号容器：不随标签滚动，全屏时与标签栏一起隐藏。
-    QWidget* m_corner = nullptr;
-    QToolButton* m_newCanvasButton = nullptr;
+    TabCloseHoverController* m_closeHover = nullptr;
     QList<CanvasSession*> m_sessions;
     CanvasSession* m_current = nullptr;
     int m_untitledCount = 0;

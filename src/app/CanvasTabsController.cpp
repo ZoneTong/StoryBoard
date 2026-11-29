@@ -9,16 +9,84 @@
 #include "scene/CanvasScene.h"
 #include "ui/mainwindow/MainWindow.h"
 
+#include <QAbstractButton>
+#include <QCursor>
 #include <QFileInfo>
-#include <QFont>
-#include <QHBoxLayout>
-#include <QPalette>
+#include <QMouseEvent>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTimer>
-#include <QToolButton>
 #include <QUndoStack>
 #include <utility>
+
+// 标签页关闭按钮的显隐：默认全部藏起来，鼠标进入某个页签才露出它的关闭按钮。
+// 挂事件过滤器而不是改 QTabBar 子类，避免为了 3 个鼠标事件再拆一套控件。
+class TabCloseHoverController final : public QObject {
+  public:
+    explicit TabCloseHoverController(QTabBar* bar) : QObject(bar), m_bar(bar)
+    {
+        m_bar->setMouseTracking(true);
+        m_bar->installEventFilter(this);
+    }
+
+    // 新页签插入后调用：拿到 Qt 自建的关闭按钮，先隐藏并监听它的离开事件。
+    void TrackTab(int index)
+    {
+        if (QAbstractButton* close = CloseButton(index)) {
+            close->installEventFilter(this);
+            close->setVisible(false);
+        }
+    }
+
+  protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        Q_UNUSED(watched);
+        if (event->type() == QEvent::MouseMove && watched == m_bar) {
+            const QMouseEvent* mouse = static_cast<const QMouseEvent*>(event);
+            ShowOnly(m_bar->tabAt(mouse->position().toPoint()));
+        } else if (event->type() == QEvent::Leave) {
+            // 离开页签或关闭按钮后延后一拍：若指针仍在页签 / 关闭按钮上就不藏。
+            QTimer::singleShot(0, this, [this]() { HideIfPointerOutside(); });
+        }
+        return false;
+    }
+
+  private:
+    QAbstractButton* CloseButton(int index) const
+    {
+        return qobject_cast<QAbstractButton*>(m_bar->tabButton(index, QTabBar::RightSide));
+    }
+
+    void ShowOnly(int index)
+    {
+        for (int i = 0; i < m_bar->count(); ++i) {
+            if (QAbstractButton* close = CloseButton(i)) {
+                close->setVisible(i == index);
+            }
+        }
+    }
+
+    void HideIfPointerOutside()
+    {
+        const QPoint local = m_bar->mapFromGlobal(QCursor::pos());
+        const int tab = m_bar->tabAt(local);
+        if (tab >= 0 && m_bar->rect().contains(local)) {
+            ShowOnly(tab);
+            return;
+        }
+        for (int i = 0; i < m_bar->count(); ++i) {
+            QAbstractButton* close = CloseButton(i);
+            if (close && close->isVisible() && close->rect().contains(close->mapFromGlobal(QCursor::pos()))) {
+                ShowOnly(i);
+                return;
+            }
+        }
+        ShowOnly(-1);
+    }
+
+    QTabBar* m_bar = nullptr;
+};
 
 CanvasTabsController::CanvasTabsController(MainWindow* window) : m_window(window)
 {
@@ -29,9 +97,10 @@ CanvasTabsController::CanvasTabsController(MainWindow* window) : m_window(window
     m_tabs->setMovable(true);
     m_tabs->setElideMode(Qt::ElideRight);
     m_tabs->setUsesScrollButtons(true);
-    if (m_tabs->tabBar()) {
-        m_tabs->tabBar()->setObjectName(QStringLiteral("CanvasTabBar"));
-        m_tabs->tabBar()->setExpanding(false);
+    if (QTabBar* bar = m_tabs->tabBar()) {
+        bar->setObjectName(QStringLiteral("CanvasTabBar"));
+        bar->setExpanding(false);
+        m_closeHover = new TabCloseHoverController(bar);
     }
 
     QObject::connect(m_tabs, &QTabWidget::currentChanged, m_window, [this](int index) { ActivateIndex(index); });
@@ -41,32 +110,6 @@ CanvasTabsController::CanvasTabsController(MainWindow* window) : m_window(window
             m_window->CloseCanvasSession(session);
         }
     });
-
-    // 标签栏右侧常驻的「+」：QTabWidget 的 corner 与标签栏同一行、右对齐，
-    // 不参与滚动，也不会像额外标签那样被 canCloseCurrent 之类逻辑误伤。
-    m_corner = new QWidget(m_tabs);
-    m_corner->setObjectName(QStringLiteral("CanvasCorner"));
-    auto* cornerLayout = new QHBoxLayout(m_corner);
-    // 右侧留 2px，按钮不贴住标签栏边缘。
-    cornerLayout->setContentsMargins(0, 0, 2, 0);
-    cornerLayout->setSpacing(0);
-    m_newCanvasButton = new QToolButton(m_corner);
-    m_newCanvasButton->setObjectName(QStringLiteral("NewCanvasButton"));
-    // 标签栏右侧只放一个「＋」字形，不用文件菜单的纸页图标，避免和新标签的语义混淆。
-    m_newCanvasButton->setText(QStringLiteral("+"));
-    m_newCanvasButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    QFont plusFont = m_newCanvasButton->font();
-    plusFont.setPointSizeF(12.0);
-    m_newCanvasButton->setFont(plusFont);
-    QPalette plusPalette = m_newCanvasButton->palette();
-    plusPalette.setColor(QPalette::ButtonText, QColor(58, 64, 80));
-    m_newCanvasButton->setPalette(plusPalette);
-    m_newCanvasButton->setAutoRaise(true);
-    m_newCanvasButton->setFixedSize(26, 26);
-    m_newCanvasButton->setToolTip(MainWindow::tr("Create an empty canvas (Ctrl+N)"));
-    cornerLayout->addWidget(m_newCanvasButton);
-    m_tabs->setCornerWidget(m_corner, Qt::TopRightCorner);
-    QObject::connect(m_newCanvasButton, &QToolButton::clicked, m_window, [this]() { m_window->NewCanvas(); });
 
     // 双击标签改名：只用 tabBar 自己的信号（Qt 6.5 一定有），空白处给 -1 直接忽略。
     QObject::connect(m_tabs->tabBar(), &QTabBar::tabBarDoubleClicked, m_window, [this](int index) {
@@ -92,6 +135,9 @@ void CanvasTabsController::AdoptSession(CanvasSession* session)
         m_current = session;
     }
     m_tabs->addTab(session->View(), QString());
+    if (m_closeHover) {
+        m_closeHover->TrackTab(m_tabs->count() - 1);
+    }
     UpdateTabLabel(session);
     if (m_window) {
         m_window->AttachSession(session);
@@ -323,8 +369,4 @@ void CanvasTabsController::RefreshLabels()
 void CanvasTabsController::SetTabBarVisible(bool visible)
 {
     m_tabs->tabBar()->setVisible(visible);
-    // 隐藏 tabBar 后 corner 控件仍会“可见但零高”，必须显式收放。
-    if (m_corner) {
-        m_corner->setVisible(visible);
-    }
 }

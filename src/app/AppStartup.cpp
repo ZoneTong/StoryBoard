@@ -71,6 +71,10 @@ QTabBar#CanvasTabBar::tab { background: transparent; color: #5B6472; padding: 5p
 QTabBar#CanvasTabBar::tab:hover { color: #1F2937; background: #F1F4F9; }
 QTabBar#CanvasTabBar::tab:selected { color: #1F2937; background: #FFFFFF; border-bottom-color: #2563EB; }
 QTabBar#CanvasTabBar::tab:disabled { color: #A8AFBB; }
+/* 关闭按钮由控制器按悬浮页签显隐；底色透明，直接沿用所在页签的背景，避免出现灰底方块。 */
+QTabBar#CanvasTabBar::close-button { background: transparent; border: none; image: url(:/icons/tab-close.svg); }
+QTabBar#CanvasTabBar::close-button:hover { background: transparent; border: none; image: url(:/icons/tab-close-hover.svg); }
+QTabBar#CanvasTabBar::close-button:pressed { background: transparent; border: none; image: url(:/icons/tab-close.svg); }
 QSpinBox, QDoubleSpinBox { background: #FFFFFF; border: 1px solid #DDE2EA; border-radius: 6px; padding: 4px 24px 4px 8px; min-height: 20px; color: #2B2F36; }
 QSpinBox:focus, QDoubleSpinBox:focus { border-color: #7C9BFF; }
 QSpinBox::up-button, QDoubleSpinBox::up-button { subcontrol-origin: border; subcontrol-position: top right; width: 22px; height: 15px; border: none; background: transparent; }

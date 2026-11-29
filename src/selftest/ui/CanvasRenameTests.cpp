@@ -3,11 +3,16 @@
 #include "app/DocumentController.h"
 #include "selftest/core/SelfTestContext.h"
 #include "selftest/core/SelftestEntries.h"
+#include "selftest/core/SelftestHelpers.h"
 #include "ui/mainwindow/MainWindow.h"
 
+#include <QAbstractButton>
+#include <QApplication>
+#include <QColor>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
 #include <QMetaObject>
 #include <QTabBar>
 #include <QTabWidget>
@@ -30,21 +35,50 @@ bool WriteDummyCanvas(const QString& path)
 
 void selftest::RunCanvasRenameTests(Context& ctx)
 {
-    // 1) 标签栏右侧的 + 按钮在位，点一下真的多出一个画布标签。
+    // 1) 标签栏右侧不再放「+」按钮，新建画布改走文件菜单 / 控制器。
     {
         MainWindow window;
         CanvasTabsController* tabs = window.Tabs();
-        const bool hasWidgets = tabs && tabs->NewCanvasButton() && tabs->CornerWidget();
-        ctx.Check(hasWidgets, QStringLiteral("标签栏右侧存在 + 按钮容器"),
-                  hasWidgets ? tabs->CornerWidget()->objectName() : QStringLiteral("(missing)"));
-        if (hasWidgets) {
-            ctx.Check(tabs->NewCanvasButton()->text() == QStringLiteral("+") &&
-                          tabs->NewCanvasButton()->toolButtonStyle() == Qt::ToolButtonTextOnly,
-                      QStringLiteral("+ 按钮使用加号字形"), tabs->NewCanvasButton()->text());
+        const bool noCornerButton =
+            tabs && tabs->Tabs()->findChild<QToolButton*>(QStringLiteral("NewCanvasButton")) == nullptr &&
+            tabs->Tabs()->cornerWidget(Qt::TopRightCorner) == nullptr;
+        ctx.Check(noCornerButton, QStringLiteral("标签栏右侧不再有 + 按钮"));
+        if (tabs) {
             const int before = tabs->Count();
-            tabs->NewCanvasButton()->click();
-            ctx.Check(tabs->Count() == before + 1, QStringLiteral("点 + 新建一个画布标签"),
+            tabs->CreateSession(true);
+            ctx.Check(tabs->Count() == before + 1, QStringLiteral("控制器仍可新建画布标签"),
                       QStringLiteral("before=%1 after=%2").arg(before).arg(tabs->Count()));
+        }
+    }
+
+    // 2) 页签关闭按钮默认隐藏，鼠标悬浮到页签上才显示。
+    {
+        MainWindow window;
+        window.show();
+        QApplication::processEvents();
+        QTabBar* bar = window.findChild<QTabBar*>(QStringLiteral("CanvasTabBar"));
+        QAbstractButton* close = bar ? qobject_cast<QAbstractButton*>(bar->tabButton(0, QTabBar::RightSide)) : nullptr;
+        ctx.Check(close && !close->isVisible(), QStringLiteral("页签关闭按钮默认隐藏"));
+        if (close && bar) {
+            const QRect tabRect = bar->tabRect(0);
+            SendMouseEvent(bar, QEvent::MouseMove, tabRect.center(), Qt::NoButton, Qt::NoButton);
+            QApplication::processEvents();
+            ctx.Check(close->isVisible(), QStringLiteral("悬浮页签时显示关闭按钮"));
+            // 光有按钮不够：QSS 声明了 image 却不能回退默认图标时，按钮可见但没有 X。
+            QImage pixels(close->size(), QImage::Format_ARGB32_Premultiplied);
+            pixels.fill(Qt::transparent);
+            close->render(&pixels);
+            int painted = 0;
+            for (int y = 0; y < pixels.height(); ++y) {
+                for (int x = 0; x < pixels.width(); ++x) {
+                    const QColor color = pixels.pixelColor(x, y);
+                    // 只数真正画出来的深色笔画；透明底或被 QSS 画成浅底的空白按钮都不算。
+                    if (color.alpha() > 0 && color.lightness() < 140) {
+                        ++painted;
+                    }
+                }
+            }
+            ctx.Check(painted > 20, QStringLiteral("关闭按钮实际绘制出 X 图标"), QString::number(painted));
         }
     }
 

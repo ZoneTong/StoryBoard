@@ -5,5 +5,7 @@
         <file alias="app.ico">app.ico</file>
         <file alias="chevron-down.png">chevron-down.png</file>
         <file alias="chevron-up.png">chevron-up.png</file>
+        <file alias="tab-close.svg">tab-close.svg</file>
+        <file alias="tab-close-hover.svg">tab-close-hover.svg</file>
     </qresource>
 </RCC>
