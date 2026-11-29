@@ -283,6 +283,8 @@ void MergeSettings(SettingsMap& values, const AppSettings& settings)
     values.insert(QStringLiteral("paths/export"), settings.lastExportDir);
     values.insert(QStringLiteral("export/fitViewSize"),
                   settings.exportFitViewSize ? QStringLiteral("true") : QStringLiteral("false"));
+    values.insert(QStringLiteral("export/decoration"),
+                  settings.exportDecoration ? QStringLiteral("true") : QStringLiteral("false"));
     values.insert(QStringLiteral("export/headerText"), settings.exportHeaderText);
     values.insert(QStringLiteral("export/footerText"), settings.exportFooterText);
     values.insert(QStringLiteral("export/pageNumbers"),
@@ -397,6 +399,13 @@ void AppSettings::Load()
     exportHeaderText = values.value(QStringLiteral("export/headerText"), exportHeaderText);
     exportFooterText = values.value(QStringLiteral("export/footerText"), exportFooterText);
     exportPageNumbers = BoolFromMap(values, QStringLiteral("export/pageNumbers"), exportPageNumbers);
+    // 老版本没有 export/decoration 这个键：只要有页眉页脚文字或页码，就按“开着”带回来。
+    const bool decorationSaved = values.contains(QStringLiteral("export/decoration"));
+    exportDecoration = BoolFromMap(values, QStringLiteral("export/decoration"), exportDecoration);
+    if (!decorationSaved) {
+        exportDecoration = exportDecoration || !exportHeaderText.trimmed().isEmpty() ||
+                           !exportFooterText.trimmed().isEmpty() || exportPageNumbers;
+    }
     lastImageDir = values.value(QStringLiteral("paths/image"), lastImageDir);
     lastCanvasPath = values.value(QStringLiteral("paths/canvas"), lastCanvasPath);
     recentCanvases.clear();

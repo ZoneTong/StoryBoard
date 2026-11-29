@@ -29,6 +29,7 @@
 namespace {
 
 // 进程内记住上一次导出弹窗的选择：只活在当前运行期间，退出程序即遗忘，不写配置文件。
+// 「自适应尺寸」与页眉页脚/页码是跨会话偏好，走 StoryBoard.ini，不放在这份会话缓存里。
 struct ExportDialogSessionState {
     bool valid = false;
     int pageScopeIndex = 0;
@@ -36,11 +37,6 @@ struct ExportDialogSessionState {
     qreal scale = 1.0;
     QString format = QStringLiteral("PNG");
     int layerModeIndex = 0;
-    bool fitView = false;
-    bool decoration = false;
-    QString header;
-    QString footer;
-    bool pageNumbers = false;
 };
 
 ExportDialogSessionState g_exportDialogState;
@@ -48,7 +44,7 @@ ExportDialogSessionState g_exportDialogState;
 } // namespace
 
 ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QWidget* parent, CanvasView* view,
-                           bool fitViewSize, const PageStyle& style)
+                           bool fitViewSize, const PageStyle& style, bool decoration)
     : QDialog(parent), m_scene(scene), m_view(view)
 {
     setWindowTitle(tr("Export image"));
@@ -151,7 +147,7 @@ ExportDialog::ExportDialog(CanvasScene* scene, const QString& startDirectory, QW
     // 页眉页脚与页码：只影响出口排版，不改画布内容，因此放在同一张输出设置表里。
     m_decorationCheck = new QCheckBox(tr("Header and footer"), group);
     m_decorationCheck->setObjectName(QStringLiteral("ExportDecorationCheck"));
-    m_decorationCheck->setChecked(style.Active());
+    m_decorationCheck->setChecked(decoration);
     m_decorationCheck->setToolTip(tr("Adds a title band above and a footer band below every exported page"));
     form->addRow(tr("Page decoration"), m_decorationCheck);
 
@@ -248,13 +244,6 @@ void ExportDialog::ApplyRememberedOptions()
         m_formatCombo->setCurrentIndex(formatIndex);
     }
     m_layerModeCombo->setCurrentIndex(g_exportDialogState.layerModeIndex);
-    if (m_fitViewCheck->isEnabled()) {
-        m_fitViewCheck->setChecked(g_exportDialogState.fitView);
-    }
-    m_decorationCheck->setChecked(g_exportDialogState.decoration);
-    m_headerEdit->setText(g_exportDialogState.header);
-    m_footerEdit->setText(g_exportDialogState.footer);
-    m_pageNumberCheck->setChecked(g_exportDialogState.pageNumbers);
 }
 
 void ExportDialog::RememberOptions()
@@ -269,15 +258,6 @@ void ExportDialog::RememberOptions()
     g_exportDialogState.format = SelectedFormat();
     if (m_layerModeCombo->isEnabled()) {
         g_exportDialogState.layerModeIndex = m_layerModeCombo->currentIndex();
-    }
-    if (m_fitViewCheck->isEnabled()) {
-        g_exportDialogState.fitView = FitViewSelected();
-    }
-    if (m_decorationCheck->isEnabled()) {
-        g_exportDialogState.decoration = DecorationSelected();
-        g_exportDialogState.header = m_headerEdit->text();
-        g_exportDialogState.footer = m_footerEdit->text();
-        g_exportDialogState.pageNumbers = m_pageNumberCheck->isChecked();
     }
 }
 
@@ -539,6 +519,7 @@ ExportDialog::Options ExportDialog::options() const
     result.format = SelectedFormat();
     result.separateLayers = SeparateLayersSelected();
     result.fitViewSize = FitViewSelected();
+    result.decoration = DecorationSelected();
     result.filePath = m_pathEdit->text().trimmed();
     result.filePaths = OutputFilePaths();
     if (result.separateLayers && m_scene) {

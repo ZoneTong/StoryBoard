@@ -56,7 +56,7 @@ void ImportExportController::ExportCanvas()
     style.footer = m_window->m_settings.exportFooterText;
     style.pageNumbers = m_window->m_settings.exportPageNumbers;
     ExportDialog dialog(m_window->m_scene, startDirectory, m_window, m_window->m_view,
-                        m_window->m_settings.exportFitViewSize, style);
+                        m_window->m_settings.exportFitViewSize, style, m_window->m_settings.exportDecoration);
     // 把全部打开的画布交给弹窗，多于一份时才开放「全部打开的画布」这一档。
     QList<CanvasScene*> scenes;
     QStringList pageNames;
@@ -73,10 +73,15 @@ void ImportExportController::ExportCanvas()
         m_window->m_settings.exportFitViewSize = options.fitViewSize;
         m_window->m_settings.Save();
     }
-    // 页眉页脚同样是纯偏好：取消导出也照样记住，下次打开弹窗直接带上。
-    if (m_window->m_settings.exportHeaderText != options.style.header ||
-        m_window->m_settings.exportFooterText != options.style.footer ||
-        m_window->m_settings.exportPageNumbers != options.style.pageNumbers) {
+    // 页眉页脚同样是纯偏好：取消导出也照样记住开关；关掉时不动已存的文字与页码，
+    // 否则用户下次打开就会发现之前打的标题被清空了。
+    if (m_window->m_settings.exportDecoration != options.decoration) {
+        m_window->m_settings.exportDecoration = options.decoration;
+        m_window->m_settings.Save();
+    }
+    if (options.decoration && (m_window->m_settings.exportHeaderText != options.style.header ||
+                               m_window->m_settings.exportFooterText != options.style.footer ||
+                               m_window->m_settings.exportPageNumbers != options.style.pageNumbers)) {
         m_window->m_settings.exportHeaderText = options.style.header;
         m_window->m_settings.exportFooterText = options.style.footer;
         m_window->m_settings.exportPageNumbers = options.style.pageNumbers;
@@ -177,7 +182,7 @@ bool ImportExportController::ExportToFile(const QString& path, const QRectF& are
 
         if (rawImage.isNull()) {
             ReportExportWarning(m_window, MainWindow::tr("Export image"),
-                          MainWindow::tr("Rendering the canvas failed: nothing to export."));
+                                MainWindow::tr("Rendering the canvas failed: nothing to export."));
             return false;
         }
         // PNG 保留透明背景；JPEG 不支持透明，先合成白底。

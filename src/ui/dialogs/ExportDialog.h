@@ -38,6 +38,8 @@ class ExportDialog : public QDialog {
         bool separateLayers = false;
         // 勾选过「自适应尺寸」时记下来，调用方写回设置，下次打开弹窗保持同一状态。
         bool fitViewSize = false;
+        // 页眉页脚开关本身也回给调用方：关掉时不拿 style 的空值去覆盖已存的文字。
+        bool decoration = false;
         QStringList filePaths;
         QList<int> layerIds;
         // 「全部打开的画布」档：pages 里按标签顺序一页一项；PDF 的 path 是同一个文档。
@@ -48,7 +50,8 @@ class ExportDialog : public QDialog {
     };
 
     explicit ExportDialog(CanvasScene* scene, const QString& startDirectory, QWidget* parent = nullptr,
-                          CanvasView* view = nullptr, bool fitViewSize = false, const PageStyle& style = PageStyle());
+                          CanvasView* view = nullptr, bool fitViewSize = false, const PageStyle& style = PageStyle(),
+                          bool decoration = false);
 
     // 补充「全部打开的画布」候选：多于一份时才在弹窗里开放这一档。
     void SetPageSources(const QList<CanvasScene*>& scenes, const QStringList& names);

@@ -1,3 +1,4 @@
+#include "app/Settings.h"
 #include "canvas/CanvasView.h"
 #include "io/ExportWriter.h"
 #include "io/ImportExportController.h"
@@ -23,6 +24,7 @@
 #include <QFont>
 #include <QImage>
 #include <QLabel>
+#include <QLineEdit>
 #include <QSizeF>
 #include <QStringList>
 
@@ -56,7 +58,6 @@ bool PathsFollowPageOrder(const QStringList& paths, const QStringList& nameHints
 
 void selftest::RunBatchExportTests(Context& ctx)
 {
-    // 导出选项记忆是进程内静态状态，先清空，避免受同进程里更早的弹窗用例影响。
     ExportDialog::ClearRememberedOptions();
 
     // 两页同尺寸画布，各自一张矩形；第二页用带分隔符的名字验证文件名清洗。
@@ -267,6 +268,53 @@ void selftest::RunBatchExportTests(Context& ctx)
                   QStringLiteral("回填格式后输出路径后缀与导出参数同步"), restored.filePath);
     }
     ExportDialog::ClearRememberedOptions();
+
+    // 自适应尺寸 / 页眉页脚 / 页码计入设置文件：写进 ini 读回后，弹窗按存下的开关与文字回填。
+    {
+        const QString optionsConfig = QDir(ctx.workDirectory).filePath(QStringLiteral("export-options-config.ini"));
+        QFile::remove(optionsConfig);
+        qputenv("STORYBOARD_CONFIG", optionsConfig.toLocal8Bit());
+
+        AppSettings seededOptions;
+        seededOptions.exportFitViewSize = true;
+        seededOptions.exportDecoration = true;
+        seededOptions.exportHeaderText = QStringLiteral("方案说明");
+        seededOptions.exportFooterText = QStringLiteral("StoryBoard");
+        seededOptions.exportPageNumbers = true;
+        const bool optionsSaved = seededOptions.Save();
+        AppSettings reloadedOptions;
+        reloadedOptions.Load();
+        ctx.Check(optionsSaved && reloadedOptions.exportFitViewSize && reloadedOptions.exportDecoration &&
+                      reloadedOptions.exportPageNumbers &&
+                      reloadedOptions.exportHeaderText == QStringLiteral("方案说明") &&
+                      reloadedOptions.exportFooterText == QStringLiteral("StoryBoard"),
+                  QStringLiteral("自适应尺寸与页眉页脚、页码写入设置文件并可读回"));
+
+        PageStyle storedStyle;
+        storedStyle.header = reloadedOptions.exportHeaderText;
+        storedStyle.footer = reloadedOptions.exportFooterText;
+        storedStyle.pageNumbers = reloadedOptions.exportPageNumbers;
+        ExportDialog storedDialog(&firstScene, exportDir, nullptr, &view, reloadedOptions.exportFitViewSize,
+                                  storedStyle, reloadedOptions.exportDecoration);
+        auto* storedFitCheck = storedDialog.findChild<QCheckBox*>(QStringLiteral("ExportFitViewCheck"));
+        auto* storedDecorationCheck = storedDialog.findChild<QCheckBox*>(QStringLiteral("ExportDecorationCheck"));
+        auto* storedHeaderEdit = storedDialog.findChild<QLineEdit*>(QStringLiteral("ExportHeaderEdit"));
+        const ExportDialog::Options storedOptions = storedDialog.options();
+        ctx.Check(storedFitCheck && storedFitCheck->isChecked() && storedDecorationCheck &&
+                      storedDecorationCheck->isChecked() && storedHeaderEdit &&
+                      storedHeaderEdit->text() == QStringLiteral("方案说明") && storedOptions.fitViewSize &&
+                      storedOptions.decoration && storedOptions.style.pageNumbers,
+                  QStringLiteral("弹窗按设置文件回填自适应尺寸与页眉页脚、页码"));
+
+        // 开关关掉时只记开关：Options 里不带文字，调用方据此跳过覆盖，已存的页眉页脚不会被清空。
+        ExportDialog offDialog(&firstScene, exportDir, nullptr, &view, false, storedStyle, false);
+        auto* offDecorationCheck = offDialog.findChild<QCheckBox*>(QStringLiteral("ExportDecorationCheck"));
+        const ExportDialog::Options offOptions = offDialog.options();
+        ctx.Check(offDecorationCheck && !offDecorationCheck->isChecked() && !offOptions.decoration &&
+                      offOptions.style.header.isEmpty() && offOptions.style.footer.isEmpty(),
+                  QStringLiteral("关掉页眉页脚时导出参数不带文字，不覆盖设置文件里已存的内容"));
+        qunsetenv("STORYBOARD_CONFIG");
+    }
 
     // 单页导出入口（改为走 ExportWriter 之后）仍能写出图片与 PDF，避免批量改动把旧路径改坏。
     {

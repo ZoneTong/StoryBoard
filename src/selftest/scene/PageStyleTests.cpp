@@ -146,7 +146,7 @@ void selftest::RunPageStyleTests(Context& ctx)
               QStringLiteral("%1 vs %2").arg(QFileInfo(pdfStyled).size()).arg(QFileInfo(pdfPlain).size()));
 
     // 弹窗：开关默认跟随传入偏好，关掉时三个输入项置灰且不参与 Options。
-    ExportDialog dialog(&scene, dir, nullptr, nullptr, false, style);
+    ExportDialog dialog(&scene, dir, nullptr, nullptr, false, style, true);
     auto* check = dialog.findChild<QCheckBox*>(QStringLiteral("ExportDecorationCheck"));
     auto* headerEdit = dialog.findChild<QLineEdit*>(QStringLiteral("ExportHeaderEdit"));
     auto* footerEdit = dialog.findChild<QLineEdit*>(QStringLiteral("ExportFooterEdit"));
