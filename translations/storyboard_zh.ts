@@ -187,7 +187,23 @@
         <location filename="../src/scene/CanvasSceneItemStacking.cpp" line="52"/>
         <source>Grouped items cannot be moved to another layer on their own; ungroup first</source>
         <translation>组内图元不能单独换层，请先解除分组</translation>
-    </message></context>
+    </message>    <message>
+        <source>Edit item link</source>
+        <translation>编辑图元链接</translation>
+    </message>
+    <message>
+        <source>Lock items</source>
+        <translation>锁定图元</translation>
+    </message>
+    <message>
+        <source>Unbind arrow</source>
+        <translation>解绑箭头</translation>
+    </message>
+    <message>
+        <source>Unlock items</source>
+        <translation>解锁图元</translation>
+    </message>
+</context>
 <context>
     <name>CanvasTextEditor</name><message>
         <location filename="../src/canvas/controllers/CanvasTextEditor.cpp" line="78"/>
@@ -280,7 +296,23 @@
     </message><message>
         <source>Canvas size: %1 × %2 (undoable)</source>
         <translation>画布尺寸：%1 × %2（可撤销）</translation>
-    </message></context>
+    </message>    <message>
+        <source>Add text</source>
+        <translation>添加文字</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>文字</translation>
+    </message>
+    <message>
+        <source>The current layer is locked or hidden; text cannot be added.</source>
+        <translation>当前图层已锁定或隐藏，无法添加文字。</translation>
+    </message>
+    <message>
+        <source>This item is locked; unlock it in the properties panel before editing its text.</source>
+        <translation>该图元已锁定，请先在属性面板解锁再编辑文字。</translation>
+    </message>
+</context>
 <context>
     <name>CustomShapePanel</name><message>
         <source>Custom shapes…</source>
@@ -545,7 +577,11 @@
     </message><message>
         <source>%1 pages · up to %2 × %3 px</source>
         <translation>%1 页 · 最大 %2 × %3 px</translation>
-    </message></context>
+    </message>    <message>
+        <source>Prints "current / total" in the footer band</source>
+        <translation>在页脚条打印“当前 / 总页数”</translation>
+    </message>
+</context>
 
 <context>
     <name>ExportWriter</name><message>
@@ -1112,6 +1148,10 @@
         <location filename="../src/ui/panels/properties/PropertiesPanelTextApply.cpp" line="144"/>
         <source>Crop fill image</source>
         <translation>裁剪填充图片</translation>
+    </message>
+    <message>
+        <source>https://…</source>
+        <translation>https://…</translation>
     </message>
 </context>
 <context>
@@ -3656,6 +3696,54 @@ Files are copied first and the old copies are removed only after the copy succee
         <translation>无法重命名文件：
 %1</translation>
     </message>
+    <message>
+        <source>"%1" has unsaved changes.</source>
+        <translation>“%1”有未保存的更改。</translation>
+    </message>
+    <message>
+        <source>Close the current canvas tab (Ctrl+F4)</source>
+        <translation>关闭当前画布标签页（Ctrl+F4）</translation>
+    </message>
+    <message>
+        <source>Could not read the file</source>
+        <translation>无法读取文件</translation>
+    </message>
+    <message>
+        <source>Failed to parse the canvas file: %1</source>
+        <translation>解析画布文件失败：%1</translation>
+    </message>
+    <message>
+        <source>Found %1 unsaved canvas(es) from a previous session:
+%2
+
+Recover them now?</source>
+        <translation>发现上次会话未保存的画布 %1 个：
+%2
+
+现在恢复吗？</translation>
+    </message>
+    <message>
+        <source>Some canvases could not be opened:
+%1</source>
+        <translation>部分画布无法打开：
+%1</translation>
+    </message>
+    <message>
+        <source>Switch to the next canvas tab (Ctrl+Tab)</source>
+        <translation>切换到下一个画布标签页（Ctrl+Tab）</translation>
+    </message>
+    <message>
+        <source>Switch to the previous canvas tab (Ctrl+Shift+Tab)</source>
+        <translation>切换到上一个画布标签页（Ctrl+Shift+Tab）</translation>
+    </message>
+    <message>
+        <source>This file is larger than 20MB</source>
+        <translation>该文件超过 20MB</translation>
+    </message>
+    <message>
+        <source>Untitled canvas 1</source>
+        <translation>未命名画布 1</translation>
+    </message>
 </context>
 <context>
     <name>QCoreApplication</name><message>
@@ -5942,6 +6030,13 @@ Use the checkbox to show or hide it.</source>
     <message>
         <source>Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp);;All files (*)</source>
         <translation>图片 (*.png *.jpg *.jpeg *.bmp *.gif *.webp);;所有文件 (*)</translation>
+    </message>
+</context>
+<context>
+    <name>AngleItem</name>
+    <message>
+        <source>Adjust angle</source>
+        <translation>调整角度</translation>
     </message>
 </context>
 </TS>
