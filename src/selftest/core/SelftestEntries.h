@@ -30,6 +30,7 @@ void RunDocumentModeTests(Context& ctx);
 void RunFullScreenTests(Context& ctx);
 void RunMultiCanvasTests(Context& ctx);
 void RunCanvasDuplicateTests(Context& ctx);
+void RunTranslationAuditTests(Context& ctx);
 void RunMainWindowShapeMenuTests(Context& ctx);
 void RunFillStyleBasicTests(Context& ctx);
 void RunFillStylePatternTests(Context& ctx);

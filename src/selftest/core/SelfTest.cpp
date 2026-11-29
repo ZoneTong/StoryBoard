@@ -118,6 +118,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunImageCompressionTests(ctx);
     selftest::RunMultiCanvasTests(ctx);
     selftest::RunCanvasDuplicateTests(ctx);
+    selftest::RunTranslationAuditTests(ctx);
 
     int passCount = 0;
     for (const QString& line : ctx.lines) {
