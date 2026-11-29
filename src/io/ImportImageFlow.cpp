@@ -1,14 +1,15 @@
-#include "io/ImportExportController.h"
-
-#include "app/I18n.h"
-#include "app/Settings.h"
-#include "app/TestMode.h"
 #include "app/CanvasSession.h"
 #include "app/DocumentController.h"
+#include "app/I18n.h"
+#include "app/LifecycleLog.h"
+#include "app/Settings.h"
+#include "app/TestMode.h"
 #include "canvas/CanvasView.h"
 #include "io/ExportReport.h"
 #include "io/ImageCompression.h"
+#include "io/ImportExportController.h"
 #include "items/CanvasItem.h"
+#include "items/CanvasTypes.h"
 #include "items/lines/CurveItem.h"
 #include "items/properties/ImageFill.h"
 #include "items/shapes/ShapeFactory.h"
@@ -25,9 +26,11 @@
 #include <QImageReader>
 #include <QMimeData>
 #include <QPixmap>
-#include <QStatusBar>
 #include <QStandardPaths>
+#include <QStatusBar>
+#include <QUndoStack>
 #include <QUrl>
+#include <utility>
 
 namespace {
 
@@ -127,15 +130,15 @@ void ImportExportController::ImportOutlineImageFile(const QString& file, const L
     const QImage image = reader.read();
     if (image.isNull()) {
         ReportExportWarning(m_window, MainWindow::tr("Import outline image"),
-                      MainWindow::tr("Could not read the image:\n%1").arg(QDir::toNativeSeparators(file)));
+                            MainWindow::tr("Could not read the image:\n%1").arg(QDir::toNativeSeparators(file)));
         return;
     }
 
     const LineArtConverter::Result traced = LineArtConverter::Extract(image, options);
     if (!traced.ok || traced.outlines.isEmpty()) {
         ReportExportWarning(m_window, MainWindow::tr("Import outline image"),
-                      traced.error.isEmpty() ? MainWindow::tr("No color blocks were found in the image.")
-                                             : UiText(traced.error));
+                            traced.error.isEmpty() ? MainWindow::tr("No color blocks were found in the image.")
+                                                   : UiText(traced.error));
         return;
     }
 
@@ -174,14 +177,45 @@ void ImportExportController::ImportOutlineImageFile(const QString& file, const L
 
     if (items.isEmpty()) {
         ReportExportWarning(m_window, MainWindow::tr("Import outline image"),
-                      MainWindow::tr("No color blocks were found in the image."));
+                            MainWindow::tr("No color blocks were found in the image."));
         return;
     }
 
-    m_window->m_scene->AddItemsWithUndo(items, MainWindow::tr("Import outline image"));
+    const QString imageName = QFileInfo(file).fileName();
+    const QString insertText = MainWindow::tr("Import outline image");
+    CanvasScene* scene = m_window->m_scene;
+    QUndoStack* undoStack = scene->UndoStack();
+    // 多笔轮廓默认合成一个组，组名取源图片文件名；插入与建组合成一条撤销记录。
+    const bool groupable = items.size() >= 2;
+    if (groupable && undoStack) {
+        undoStack->beginMacro(insertText);
+    }
+    scene->AddItemsWithUndo(items, insertText);
+    for (CanvasItem* item : std::as_const(items)) {
+        item->setSelected(true);
+    }
+
+    int groupId = 0;
+    if (groupable) {
+        GroupFailureReason reason = GroupFailureReason::NONE;
+        groupId = scene->AssignNewGroupWithUndo(items, &reason, imageName, insertText);
+        if (groupId == 0) {
+            m_window->statusBar()->showMessage(GroupFailureReasonText(reason), 5000);
+        }
+    }
+    if (groupable && undoStack) {
+        undoStack->endMacro();
+    }
 
     m_window->m_settings.lastImageDir = QFileInfo(file).absolutePath();
     m_window->m_settings.Save();
+
+    // 线稿图元自身不知道来自哪张图片，这里把源文件名和本次组号写进编辑日志。
+    LifecycleLog::LogEdit(scene->LogUid(), scene->LogLabel(), QStringLiteral("Import outline image"),
+                          QStringLiteral("name=\"%1\" items=%2 group=\"%3\"")
+                              .arg(imageName)
+                              .arg(items.size())
+                              .arg(groupId > 0 ? scene->GroupName(groupId) : QString()));
 
     m_window->statusBar()->showMessage(MainWindow::tr("%1 stroke(s) created from the image outlines").arg(items.size()),
                                        5000);
@@ -267,8 +301,8 @@ void ImportExportController::ImportImageFiles(const QStringList& files)
     m_window->statusBar()->showMessage(MainWindow::tr("%1 image(s) inserted").arg(items.size()), 4000);
     if (!failed.isEmpty()) {
         ReportExportWarning(m_window, MainWindow::tr("Some images were not inserted"),
-                      MainWindow::tr("The following files could not be read:\n%1")
-                          .arg(QDir::toNativeSeparators(failed.join(QLatin1Char('\n')))));
+                            MainWindow::tr("The following files could not be read:\n%1")
+                                .arg(QDir::toNativeSeparators(failed.join(QLatin1Char('\n')))));
     }
 }
 

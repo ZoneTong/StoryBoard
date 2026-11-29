@@ -1,7 +1,9 @@
 #include "app/I18n.h"
+#include "app/LogService.h"
 #include "app/Settings.h"
 #include "canvas/CanvasView.h"
 #include "io/CustomShapeTemplates.h"
+#include "io/ImportExportController.h"
 #include "items/CanvasTypes.h"
 #include "items/lines/CurveItem.h"
 #include "items/polygon/PolygonItem.h"
@@ -298,5 +300,71 @@ void selftest::RunLineArtConverterTests(Context& ctx)
         gradientScene.AddItemsWithUndo(gradientItems, QStringLiteral("导入图片线稿化"));
         const QImage rendered = gradientScene.RenderImage(QRectF(0.0, 0.0, 400.0, 300.0), 1.5);
         rendered.save(QDir(ctx.workDirectory).filePath(QStringLiteral("lineart-gradient.png")));
+    }
+
+    // 导入图片线稿化：多笔轮廓默认合成一个组，组名与日志都记住源图片文件名。
+    {
+        QImage source(240, 160, QImage::Format_RGB32);
+        source.fill(Qt::white);
+        {
+            QPainter painter(&source);
+            painter.setPen(Qt::NoPen);
+            painter.fillRect(QRect(24, 24, 80, 56), QColor(220, 60, 60));
+            painter.fillRect(QRect(136, 72, 72, 64), QColor(60, 90, 200));
+        }
+        const QString sourcePath = QDir(ctx.workDirectory).filePath(QStringLiteral("outline-group-source.png"));
+        ctx.Check(source.save(sourcePath), QStringLiteral("线稿分组用例的源图片可写出"), sourcePath);
+
+        MainWindow window;
+        CanvasScene* scene = window.Scene();
+        const int countBefore = scene->CanvasItemCount();
+        QUndoStack* undoStack = scene->UndoStack();
+        const int undoBefore = undoStack ? undoStack->count() : 0;
+        QSet<int> groupsBefore;
+        for (int groupId : scene->GroupIds()) {
+            groupsBefore.insert(groupId);
+        }
+
+        LogService::SetLevel(LogLevel::LOG_EVENT);
+        const QString outlineLog =
+            QDir(LogService::LogDirectory()).filePath(QStringLiteral("canvases/canvas-%1.log").arg(scene->LogUid()));
+        QFile::remove(outlineLog);
+        ImportExportController importer(&window);
+        importer.ImportOutlineImageFile(sourcePath, LineArtConverter::Options());
+        QApplication::processEvents();
+
+        const int added = scene->CanvasItemCount() - countBefore;
+        QList<int> newGroups;
+        for (int groupId : scene->GroupIds()) {
+            if (!groupsBefore.contains(groupId)) {
+                newGroups.append(groupId);
+            }
+        }
+        ctx.Check(added >= 2, QStringLiteral("导入线稿生成多个曲线图元"), QStringLiteral("items=%1").arg(added));
+        ctx.Check(newGroups.size() == 1, QStringLiteral("导入线稿默认只生成一个图元分组"),
+                  QStringLiteral("groups=%1").arg(newGroups.size()));
+        const int groupId = newGroups.size() == 1 ? newGroups.constFirst() : 0;
+        ctx.Check(groupId > 0 && scene->GroupName(groupId) == QFileInfo(sourcePath).fileName() &&
+                      scene->AllLeafItems(groupId).size() == added,
+                  QStringLiteral("线稿组名取源图片文件名且包含本次全部轮廓"),
+                  groupId > 0 ? scene->GroupName(groupId) : QStringLiteral("no group"));
+
+        QString logText;
+        if (QFile logFile(outlineLog); logFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            logText = QString::fromUtf8(logFile.readAll());
+        }
+        ctx.Check(logText.contains(QStringLiteral("Import outline image")) &&
+                      logText.contains(QFileInfo(sourcePath).fileName()) &&
+                      logText.contains(QStringLiteral("items=%1").arg(added)),
+                  QStringLiteral("导入线稿的日志记录源图片文件名"), logText);
+        ctx.Check(undoStack && undoStack->count() == undoBefore + 1, QStringLiteral("导入线稿与建组合成一条撤销记录"));
+        if (undoStack) {
+            undoStack->undo();
+        }
+        ctx.Check(scene->CanvasItemCount() == countBefore && newGroups.size() == 1 &&
+                      !scene->GroupIds().contains(newGroups.constFirst()),
+                  QStringLiteral("撤销一次即可同时移除线稿图元与新分组"));
+        QFile::remove(outlineLog);
+        LogService::SetLevel(LogLevel::LOG_WARNING);
     }
 }
