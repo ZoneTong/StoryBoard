@@ -118,6 +118,15 @@ void DockPanelController::SetScene(CanvasScene* scene)
     }
 }
 
+void DockPanelController::UpdateViewModeTitle()
+{
+    if (!m_viewModeDock) {
+        return;
+    }
+    const ToolMode mode = m_window->View() ? m_window->View()->mode() : ToolMode::VIEW;
+    m_viewModeDock->setWindowTitle(ToolModeName(mode));
+}
+
 void DockPanelController::CreateViewModeDock()
 {
     // 卡片标题在构造时取当前模式，之后随模式切换刷新，不再固定写死「查看模式」。
@@ -130,13 +139,6 @@ void DockPanelController::CreateViewModeDock()
     m_window->addDockWidget(Qt::RightDockWidgetArea, m_viewModeDock);
     m_viewModeDock->setMinimumHeight(90);
     m_viewModeDock->setMaximumHeight(130);
-    if (m_window->View()) {
-        QObject::connect(m_window->View(), &CanvasView::modeChanged, m_window, [this](ToolMode mode) {
-            if (m_viewModeDock) {
-                m_viewModeDock->setWindowTitle(ToolModeName(mode));
-            }
-        });
-    }
 }
 
 void DockPanelController::AttachViewModeToolBar()

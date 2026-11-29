@@ -159,6 +159,13 @@ void FullScreenController::RefreshCanvasName()
     }
 }
 
+void FullScreenController::SyncModeBadge()
+{
+    if (m_active && m_bar) {
+        m_bar->SyncModeBadge();
+    }
+}
+
 void FullScreenController::HandleWindowStateChange()
 {
     if (!m_active || !m_window || m_window->isFullScreen()) {

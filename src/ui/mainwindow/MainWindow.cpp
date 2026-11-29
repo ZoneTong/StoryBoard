@@ -468,6 +468,12 @@ void MainWindow::SetToolMode(ToolMode mode)
 void MainWindow::UpdateModeUi()
 {
     m_viewStatus->UpdateModeUi();
+    if (m_docks) {
+        m_docks->UpdateViewModeTitle();
+    }
+    if (m_fullScreen) {
+        m_fullScreen->SyncModeBadge();
+    }
 }
 
 void MainWindow::UpdateActions()

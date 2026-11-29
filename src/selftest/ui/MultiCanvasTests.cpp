@@ -156,7 +156,58 @@ void selftest::RunMultiCanvasTests(Context& ctx)
                   QStringLiteral("撤销栈按标签隔离，第二页没有可撤销记录"));
     }
 
-    // 5) 打开示例画布：标签名取文件基名，同一路径再开只切标签。
+    // 5) 撤销 / 重做 / 删除 / 全选等会话动作只打当前页，不能沿用构造期第一页的指针。
+    {
+        MainWindow window;
+        window.Tabs()->CreateSession(true);
+        CanvasSession* first = window.Tabs()->SessionAt(0);
+        CanvasSession* second = window.Tabs()->SessionAt(1);
+        window.Tabs()->SetCurrent(first);
+        window.View()->SetMode(ToolMode::EDIT);
+        window.InsertShape(ShapeType::RECTANGLE);
+        window.Tabs()->SetCurrent(second);
+        window.View()->SetMode(ToolMode::EDIT);
+        window.InsertShape(ShapeType::RECTANGLE);
+        QApplication::processEvents();
+        ctx.Check(first->Scene()->CanvasItemCount() == 1 && second->Scene()->CanvasItemCount() == 1,
+                  QStringLiteral("两页各有一个图元作为会话动作隔离的前置条件"));
+        first->Scene()->clearSelection();
+        second->Scene()->clearSelection();
+
+        QAction* selectAll = FindAction(&window, QStringLiteral("SelectAllItemsAction"));
+        if (selectAll) {
+            selectAll->trigger();
+            QApplication::processEvents();
+        }
+        ctx.Check(second->Scene()->SelectedCanvasItems().size() == 1 && first->Scene()->SelectedCanvasItems().isEmpty(),
+                  QStringLiteral("全选只作用于当前页"));
+
+        QAction* del = FindAction(&window, QStringLiteral("DeleteItemsAction"));
+        if (del) {
+            del->trigger();
+            QApplication::processEvents();
+        }
+        ctx.Check(second->Scene()->CanvasItemCount() == 0 && first->Scene()->CanvasItemCount() == 1,
+                  QStringLiteral("删除只作用于当前页"));
+
+        QAction* undo = FindAction(&window, QStringLiteral("UndoAction"));
+        if (undo) {
+            undo->trigger();
+            QApplication::processEvents();
+        }
+        ctx.Check(second->Scene()->CanvasItemCount() == 1 && first->Scene()->CanvasItemCount() == 1,
+                  QStringLiteral("撤销只作用于当前页"));
+
+        QAction* redo = FindAction(&window, QStringLiteral("RedoAction"));
+        if (redo) {
+            redo->trigger();
+            QApplication::processEvents();
+        }
+        ctx.Check(second->Scene()->CanvasItemCount() == 0 && first->Scene()->CanvasItemCount() == 1,
+                  QStringLiteral("重做只作用于当前页"));
+    }
+
+    // 6) 打开示例画布：标签名取文件基名，同一路径再开只切标签。
     {
         const QString path = tempDir.filePath(QStringLiteral("board-a.sbcanvas"));
         ctx.Check(WriteCanvas(path, 1), QStringLiteral("写出测试画布 a"));
@@ -172,7 +223,7 @@ void selftest::RunMultiCanvasTests(Context& ctx)
                   QStringLiteral("count=%1").arg(window.Tabs()->Count()));
     }
 
-    // 6) 关闭当前标签回到上一页；关最后一个自动补空白页。
+    // 7) 关闭当前标签回到上一页；关最后一个自动补空白页。
     {
         MainWindow window;
         window.Tabs()->CreateSession(true);
@@ -187,7 +238,7 @@ void selftest::RunMultiCanvasTests(Context& ctx)
                   QStringLiteral("关闭最后一个标签自动补空白画布"));
     }
 
-    // 7) 面板随标签重绑：图层列表行数跟随目标场景。
+    // 8) 面板随标签重绑：图层列表行数跟随目标场景。
     {
         MainWindow window;
         window.show();
@@ -203,7 +254,7 @@ void selftest::RunMultiCanvasTests(Context& ctx)
                   QStringLiteral("rows=%1").arg(secondRows));
     }
 
-    // 8) 全屏：隐藏标签栏、显示画布名；切换后名字更新；退出恢复标签栏。
+    // 9) 全屏：隐藏标签栏、显示画布名；切换后名字更新；退出恢复标签栏。
     {
         MainWindow window;
         window.show();
@@ -230,7 +281,7 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         ctx.Check(!nameLabel || !nameLabel->isVisible(), QStringLiteral("退出全屏隐藏画布名标签"));
     }
 
-    // 9) 干净空页复用：直接打开文件，标签数仍为 1。
+    // 10) 干净空页复用：直接打开文件，标签数仍为 1。
     {
         const QString path = tempDir.filePath(QStringLiteral("board-b.sbcanvas"));
         ctx.Check(WriteCanvas(path, 2), QStringLiteral("写出测试画布 b"));

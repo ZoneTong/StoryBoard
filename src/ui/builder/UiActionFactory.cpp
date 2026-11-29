@@ -105,9 +105,11 @@ void UiActionFactory::Build()
 
     m_window->m_undoAct = MakeAction(m_window, IconId::UNDO, MainWindow::tr("Undo"), QKeySequence::Undo,
                                      MainWindow::tr("Undo the last step (Ctrl+Z)"));
+    m_window->m_undoAct->setObjectName(QStringLiteral("UndoAction"));
     m_window->m_undoAct->setEnabled(false);
     m_window->m_redoAct = MakeAction(m_window, IconId::REDO, MainWindow::tr("Redo"),
                                      QKeySequence(QStringLiteral("Ctrl+Y")), MainWindow::tr("Redo (Ctrl+Y)"));
+    m_window->m_redoAct->setObjectName(QStringLiteral("RedoAction"));
     // 副键 Ctrl+Shift+Z 是 macOS / GNOME 级的重做标准。
     m_window->m_redoAct->setShortcuts(
         {QKeySequence(QStringLiteral("Ctrl+Y")), QKeySequence(QStringLiteral("Ctrl+Shift+Z"))});
@@ -115,6 +117,7 @@ void UiActionFactory::Build()
 
     m_window->m_deleteAct = MakeAction(m_window, IconId::DELETE, MainWindow::tr("Delete selected items"),
                                        QKeySequence::Delete, MainWindow::tr("Delete the selected items (Delete)"));
+    m_window->m_deleteAct->setObjectName(QStringLiteral("DeleteItemsAction"));
     m_window->m_duplicateAct = new QAction(MainWindow::tr("Duplicate selected items"), m_window);
     m_window->m_duplicateAct->setIcon(
         IconFactory::Make(IconId::COPY, QColor(58, 64, 80), MainWindow::TOOL_BAR_ICON_SIZE));
@@ -195,6 +198,7 @@ void UiActionFactory::Build()
         }
     });
     m_window->m_selectAllAct = new QAction(MainWindow::tr("Select all items"), m_window);
+    m_window->m_selectAllAct->setObjectName(QStringLiteral("SelectAllItemsAction"));
     m_window->m_selectAllAct->setShortcut(QKeySequence::SelectAll);
     m_window->m_selectAllAct->setStatusTip(MainWindow::tr("Select all items (Ctrl+A)"));
     m_window->m_rotateCwAct = MakeAction(m_window, IconId::ROTATE_CW, MainWindow::tr("Rotate 45° clockwise"),
@@ -367,20 +371,44 @@ void UiActionFactory::Build()
     QObject::connect(m_window->m_exportCustomShapeAct, &QAction::triggered, m_window, &MainWindow::ExportCustomShape);
     QObject::connect(m_window->m_quitAct, &QAction::triggered, m_window, &QWidget::close);
 
-    QObject::connect(m_window->m_undoAct, &QAction::triggered, m_window->m_undo, &QUndoStack::undo);
-    QObject::connect(m_window->m_redoAct, &QAction::triggered, m_window->m_undo, &QUndoStack::redo);
-    QObject::connect(m_window->m_mirrorHorizontalAct, &QAction::triggered, m_window,
-                     [this]() { m_window->m_scene->MirrorSelected(true); });
-    QObject::connect(m_window->m_mirrorVerticalAct, &QAction::triggered, m_window,
-                     [this]() { m_window->m_scene->MirrorSelected(false); });
-    QObject::connect(m_window->m_deleteAct, &QAction::triggered, m_window->m_scene, &CanvasScene::DeleteSelected);
+    // 撤销 / 重做与场景类动作必须按触发时的当前会话取目标：窗口构造期只存在第一个
+    // 画布，直接绑定 m_undo / m_scene 会让第二页的 Ctrl+Z、删除、全选都打回第一页。
+    QObject::connect(m_window->m_undoAct, &QAction::triggered, m_window, [this]() {
+        if (m_window->m_undo) {
+            m_window->m_undo->undo();
+        }
+    });
+    QObject::connect(m_window->m_redoAct, &QAction::triggered, m_window, [this]() {
+        if (m_window->m_undo) {
+            m_window->m_undo->redo();
+        }
+    });
+    QObject::connect(m_window->m_mirrorHorizontalAct, &QAction::triggered, m_window, [this]() {
+        if (m_window->m_scene) {
+            m_window->m_scene->MirrorSelected(true);
+        }
+    });
+    QObject::connect(m_window->m_mirrorVerticalAct, &QAction::triggered, m_window, [this]() {
+        if (m_window->m_scene) {
+            m_window->m_scene->MirrorSelected(false);
+        }
+    });
+    QObject::connect(m_window->m_deleteAct, &QAction::triggered, m_window, [this]() {
+        if (m_window->m_scene) {
+            m_window->m_scene->DeleteSelected();
+        }
+    });
     QObject::connect(m_window->m_copyAct, &QAction::triggered, m_window,
                      [this]() { m_window->m_editActions->CopySelectedItems(); });
     QObject::connect(m_window->m_cutAct, &QAction::triggered, m_window,
                      [this]() { m_window->m_editActions->CutSelectedItems(); });
     QObject::connect(m_window->m_pasteAct, &QAction::triggered, m_window,
                      [this]() { m_window->m_editActions->PasteItems(); });
-    QObject::connect(m_window->m_selectAllAct, &QAction::triggered, m_window->m_scene, &CanvasScene::SelectAllItems);
+    QObject::connect(m_window->m_selectAllAct, &QAction::triggered, m_window, [this]() {
+        if (m_window->m_scene) {
+            m_window->m_scene->SelectAllItems();
+        }
+    });
     QObject::connect(m_window->m_rotateCwAct, &QAction::triggered, m_window,
                      [this]() { m_window->RotateSelected(45.0); });
     QObject::connect(m_window->m_rotateCcwAct, &QAction::triggered, m_window,

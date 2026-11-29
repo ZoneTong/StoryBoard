@@ -26,6 +26,8 @@ class FullScreenController {
     void HandleWindowStateChange();
     // 切页 / 存盘后刷新全屏上方的画布名小字（不在全屏时什么也不做）。
     void RefreshCanvasName();
+    // 切页 / 切模式后刷新全屏浮层的模式徽标。
+    void SyncModeBadge();
     // 主窗口尺寸变化时把悬浮工具栏重新摆到顶部居中。
     void HandleWindowEvent(class QObject* watched, class QEvent* event);
 

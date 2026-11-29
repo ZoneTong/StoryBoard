@@ -123,9 +123,6 @@ FullScreenBar::FullScreenBar(MainWindow* window) : QWidget(window), m_window(win
             m_widthSpin->setValue(value);
         });
     }
-    if (m_window->m_view) {
-        QObject::connect(m_window->m_view, &CanvasView::modeChanged, this, [this](ToolMode) { UpdateModeBadge(); });
-    }
 }
 
 QToolButton* FullScreenBar::AddShapeButton(const QString& actionName, const QString& keyText)
@@ -244,6 +241,11 @@ void FullScreenBar::SyncCanvasName()
     const QString name = m_window->CurrentCanvasName();
     const bool dirty = m_window->CurrentCanvasDirty();
     m_nameLabel->setText(dirty ? MainWindow::tr("%1 *").arg(name) : name);
+}
+
+void FullScreenBar::SyncModeBadge()
+{
+    UpdateModeBadge();
 }
 
 void FullScreenBar::PlaceAt(int centerX, int topInset)

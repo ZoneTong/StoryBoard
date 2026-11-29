@@ -25,6 +25,8 @@ class FullScreenBar : public QWidget {
     void PlaceAt(int centerX, int topInset);
     // 全屏期显示器上方的淡色小字：当前画布名，未保存时带 ✳。
     void SyncCanvasName();
+    // 切画布或切模式后刷新模式徽标；不在全屏时由控制器直接跳过。
+    void SyncModeBadge();
     // 数字键 0–9 触发对应图形按钮（9 直接打开自定义图形面板）；返回是否确有对应按钮。
     bool TriggerDigit(int digit);
 
