@@ -3,6 +3,7 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <utility>
 
 // 多边形的序列化单独成文件：路径元素表与图层快照都和绘制无关，
 // 只在这里与画布文件的 JSON 结构对接。
@@ -96,6 +97,9 @@ QJsonObject PolygonItem::ToJson() const
 void PolygonItem::FromJson(const QJsonObject& json)
 {
     ApplyBaseJson(json);
+    // ApplyBaseJson 已按落盘的 w/h 定好显示尺寸；设计尺寸只当路径的归一化基准，
+    // 不能再覆盖它，否则缩放过的多边形一存一读就弹回设计尺寸。
+    const QSizeF restoredSize = ContentSize();
     m_layers.clear();
     const QJsonArray layers = json.value(QStringLiteral("layers")).toArray();
     for (const QJsonValue& value : layers) {
@@ -120,9 +124,26 @@ void PolygonItem::FromJson(const QJsonObject& json)
     m_strokeStyle = strokeStyle >= static_cast<int>(Qt::NoPen) && strokeStyle <= static_cast<int>(Qt::CustomDashLine)
                         ? static_cast<Qt::PenStyle>(strokeStyle)
                         : Qt::SolidLine;
-    m_baseSize = QSizeF(qMax(1.0, json.value(QStringLiteral("designWidth")).toDouble(1.0)),
-                        qMax(1.0, json.value(QStringLiteral("designHeight")).toDouble(1.0)));
-    SetContentSize(m_baseSize);
+    // 旧文件没有设计尺寸键：那时路径就按当时的显示尺寸存的，基准取路径自身外框，
+    // 再由 w/h 决定缩放，两类文件都能原样复原。
+    const bool hasDesignSize =
+        json.contains(QStringLiteral("designWidth")) && json.contains(QStringLiteral("designHeight"));
+    if (hasDesignSize) {
+        m_baseSize = QSizeF(qMax(1.0, json.value(QStringLiteral("designWidth")).toDouble(1.0)),
+                            qMax(1.0, json.value(QStringLiteral("designHeight")).toDouble(1.0)));
+    } else {
+        QRectF bounds;
+        for (const Layer& layer : std::as_const(m_layers)) {
+            const QRectF rect = layer.path.boundingRect();
+            if (!rect.isNull()) {
+                bounds = bounds.isNull() ? rect : bounds.united(rect);
+            }
+        }
+        if (!bounds.isNull() && bounds.width() > 0.0 && bounds.height() > 0.0) {
+            m_baseSize = bounds.size();
+        }
+    }
+    SetContentSize(restoredSize);
     if (json.contains(QStringLiteral("fillImage"))) {
         m_fillImage = ImageFill::PixmapFromJson(json.value(QStringLiteral("fillImage")).toObject(), &m_fillImageMode);
     } else {
