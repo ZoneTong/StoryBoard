@@ -13,8 +13,9 @@
 namespace {
 
 // 首尾间距：太小会把"回勾"也当闭合，太大会把明显有缺口的笔画闭合成长弦。
-constexpr qreal MIN_GAP = 6.0;
-constexpr qreal GAP_WIDTH_FACTOR = 1.5;
+// 取两倍笔宽起步，宁可多接住画小圈的笔迹；判错了只多一个多边形，撤销即可。
+constexpr qreal MIN_GAP = 10.0;
+constexpr qreal GAP_WIDTH_FACTOR = 2.0;
 // 小于一个笔宽见方的面积只是笔尖抖动，不生成多边形。
 constexpr qreal MIN_AREA_BASE = 9.0;
 // 外接框任一边小于图元最小尺寸（8px）时，缩放与顶点拖动都没有可操作空间。
@@ -35,6 +36,65 @@ bool EndPointGap(const QPainterPath& path, qreal* gap)
     const QPointF last = path.elementAt(count - 1);
     *gap = QLineF(first, last).length();
     return true;
+}
+
+// 线段相交判定：只认两段都落在彼此范围内的情况，端点接触也算。
+bool SegmentHit(const QPointF& firstFrom, const QPointF& firstTo, const QPointF& secondFrom, const QPointF& secondTo,
+                QPointF* hit)
+{
+    QLineF first(firstFrom, firstTo);
+    QLineF second(secondFrom, secondTo);
+    QPointF point;
+    if (first.intersects(second, &point) != QLineF::BoundedIntersection) {
+        return false;
+    }
+    *hit = point;
+    return true;
+}
+
+// 收笔回头穿过之前轨迹也算闭合：只看最后几段，交点为闭合点，之后的尾巴丢掉。
+// 放宽到“交叉”是为了接住手绘常见的画过头，而不是把中途自交的笔迹也当闭合。
+bool TailCrossing(const QPainterPath& path, QPolygonF* ring, int* tailIndex, QPointF* hit)
+{
+    const QList<QPolygonF> rings = path.toSubpathPolygons();
+    if (rings.isEmpty()) {
+        return false;
+    }
+    const QPolygonF* longest = &rings.constFirst();
+    for (const QPolygonF& candidate : rings) {
+        if (candidate.size() > longest->size()) {
+            longest = &candidate;
+        }
+    }
+    const int count = longest->size();
+    if (count < 4) {
+        return false;
+    }
+    const int firstTail = qMax(1, count - 4);
+    for (int i = count - 2; i >= firstTail; --i) {
+        for (int j = 0; j <= i - 2; ++j) {
+            if (SegmentHit(longest->at(i), longest->at(i + 1), longest->at(j), longest->at(j + 1), hit)) {
+                *ring = *longest;
+                *tailIndex = i;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// 用交点把笔迹截断成闭合环：起点走到交点，再闭合回起点。
+QPainterPath ClosedAtCrossing(const QPolygonF& ring, int tailIndex, const QPointF& hit)
+{
+    QPainterPath closed;
+    closed.setFillRule(Qt::OddEvenFill);
+    closed.moveTo(ring.at(0));
+    for (int i = 1; i <= tailIndex; ++i) {
+        closed.lineTo(ring.at(i));
+    }
+    closed.lineTo(hit);
+    closed.closeSubpath();
+    return closed;
 }
 
 // 重建纯折线填充路径：simplified() 的结果按子路径拍平成多边形，并显式闭合，
@@ -118,14 +178,25 @@ ClosedStroke::Result ClosedStroke::Convert(const CurveItem& stroke, const Style&
         return result;
     }
     result.length = centerline.length();
-    if (result.gap > result.gapLimit) {
-        result.reason = QStringLiteral("notClosed");
-        return result;
+
+    // 两种闭合口径：首尾靠拢，或收笔回头穿过之前的轨迹（画过头）。
+    QPainterPath closed;
+    if (result.gap <= result.gapLimit) {
+        closed = centerline;
+        closed.closeSubpath();
+    } else {
+        QPolygonF ring;
+        int tailIndex = -1;
+        QPointF hit;
+        if (!TailCrossing(centerline, &ring, &tailIndex, &hit)) {
+            result.reason = QStringLiteral("notClosed");
+            return result;
+        }
+        result.crossed = true;
+        closed = ClosedAtCrossing(ring, tailIndex, hit);
     }
 
     // 闭合后先合并自交、把曲线拍平，再按子路径重建纯折线：后面拆块与取面积都只认折线。
-    QPainterPath closed = centerline;
-    closed.closeSubpath();
     const QPainterPath simplified = closed.simplified();
     if (simplified.isEmpty() || simplified.elementCount() < 3) {
         result.reason = QStringLiteral("degeneratePath");
@@ -192,7 +263,7 @@ QString ClosedStroke::Describe(const Result& result)
 {
     const QRectF& bounds = result.bounds;
     return QStringLiteral("reason=%1 gap=%2/%3 elements=%4 len=%5 area=%6/%7 parts=%8 rings=%9 vertices=%10 "
-                          "bounds=%11,%12 %13x%14 converted=%15")
+                          "bounds=%11,%12 %13x%14 converted=%15 crossed=%16")
         .arg(result.reason)
         .arg(result.gap, 0, 'f', 1)
         .arg(result.gapLimit, 0, 'f', 1)
@@ -207,5 +278,6 @@ QString ClosedStroke::Describe(const Result& result)
         .arg(bounds.y(), 0, 'f', 1)
         .arg(bounds.width(), 0, 'f', 1)
         .arg(bounds.height(), 0, 'f', 1)
-        .arg(result.item ? QStringLiteral("true") : QStringLiteral("false"));
+        .arg(result.item ? QStringLiteral("true") : QStringLiteral("false"))
+        .arg(result.crossed ? QStringLiteral("true") : QStringLiteral("false"));
 }

@@ -101,6 +101,23 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         delete curve;
     }
 
+    // 画过头：首尾相距很远，但收笔那条线回头穿过了底边，也算闭合，多余尾巴丢掉。
+    {
+        QVector<QPointF> points{QPointF(0.0, 0.0), QPointF(100.0, 0.0), QPointF(100.0, 100.0), QPointF(0.0, 100.0),
+                                QPointF(50.0, -20.0)};
+        CurveItem* curve = MakeCurve(points);
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item != nullptr && result.reason == QStringLiteral("ok") && result.crossed,
+                  QStringLiteral("收笔穿过来路也算闭合"), ClosedStroke::Describe(result));
+        // 交点把右下角切掉一块三角形，面积比整块方框小但仍是同一量级。
+        ctx.Check(result.area > 6000.0 && result.area < 9500.0, QStringLiteral("回穿闭合按交点截断面积"),
+                  ClosedStroke::Describe(result));
+        if (result.item) {
+            delete result.item;
+        }
+        delete curve;
+    }
+
     // 极小方框：先被最小面积拦下，再被最小边长拦下。
     {
         CurveItem* curve = MakeCurve(SquarePoints(QPointF(0.0, 0.0), 2.0, true), 1.0);
