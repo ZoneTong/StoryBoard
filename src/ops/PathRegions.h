@@ -15,6 +15,10 @@ QList<QPainterPath> SplitDisjoint(const QPainterPath& path);
 // 填充面积：孔洞按偶奇规则扣除，供退化碎块（细条、纸屑）识别使用。
 qreal Area(const QPainterPath& path);
 
+// 把一个多边形里内联的孔洞 / 自交内圈还原成独立闭合环（QPolygonF 逐个返回）。
+// 需要"只取外轮廓"这类判定时，用它拿到各圈后按面积取大。
+QList<QPolygonF> SplitRingLoops(const QPolygonF& polygon);
+
 // 连续判定：共享边或实际重叠（面积 > 0）算连续；仅角点接触不算连续（§5.1-6）。
 bool RegionsContinuous(const QPainterPath& a, const QPainterPath& b);
 

@@ -73,8 +73,12 @@ int FindRingRoot(QList<int>& roots, int index)
     return index;
 }
 
-// toFillPolygons 会把孔洞以“同向闭合环 + 零宽桥”的形式内联进同一个多边形，
-// 走向不归一导致鞋带面积无法自减；在重复顶点处切开，还原出一个个独立闭合环。
+} // namespace
+
+namespace PathRegions {
+
+// 拆环：toFillPolygons 会把孔洞以"同向闭合环 + 零宽桥"内联进同一个多边形，
+// 在重复顶点处切开，还原出一个个独立闭合环，供面积与轮廓判定使用。
 QList<QPolygonF> SplitRingLoops(const QPolygonF& polygon)
 {
     QList<QPolygonF> loops;
@@ -93,10 +97,6 @@ QList<QPolygonF> SplitRingLoops(const QPolygonF& polygon)
     }
     return loops;
 }
-
-} // namespace
-
-namespace PathRegions {
 
 QList<QPainterPath> SplitDisjoint(const QPainterPath& path)
 {

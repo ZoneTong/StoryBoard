@@ -146,6 +146,23 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         delete curve;
     }
 
+    // 多边形只留轮廓：笔迹在圈内又画了个小圈，小圈是非轮廓部分，不扣洞也不留下来。
+    {
+        QVector<QPointF> points{QPointF(0.0, 0.0),   QPointF(100.0, 0.0), QPointF(100.0, 100.0), QPointF(0.0, 100.0),
+                                QPointF(30.0, 30.0), QPointF(70.0, 30.0), QPointF(70.0, 70.0),   QPointF(30.0, 70.0),
+                                QPointF(30.0, 30.0), QPointF(0.0, 0.0)};
+        CurveItem* curve = MakeCurve(points);
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item != nullptr && result.reason == QStringLiteral("ok"),
+                  QStringLiteral("圈内小圈仍能转换成多边形"), ClosedStroke::Describe(result));
+        ctx.Check(result.rings == 1 && result.area > 9500.0, QStringLiteral("多边形只留外轮廓，内圈不扣洞也不画出来"),
+                  ClosedStroke::Describe(result));
+        if (result.item) {
+            delete result.item;
+        }
+        delete curve;
+    }
+
     // 极小方框：先被最小面积拦下，再被最小边长拦下。
     {
         CurveItem* curve = MakeCurve(SquarePoints(QPointF(0.0, 0.0), 2.0, true), 1.0);

@@ -165,6 +165,41 @@ QPainterPath LargestPart(const QList<QPainterPath>& parts, qreal* area)
     return best;
 }
 
+// 只留轮廓：多边形只拿围出面积的那一圈外环，笔迹自交、回头或毛刺留下的内圈
+// 属于非轮廓部分，既不扣洞也不再多画一道描线。
+QPainterPath OuterRingOnly(const QPainterPath& part, qreal* area)
+{
+    QPolygonF best;
+    qreal bestArea = -1.0;
+    // 圈内再画一圈时孔洞会被内联进同一个多边形，先按填充多边形拆环再逐圈取面积最大的那一圈。
+    for (const QPolygonF& polygon : part.toFillPolygons()) {
+        for (const QPolygonF& ring : PathRegions::SplitRingLoops(polygon)) {
+            if (ring.size() < 3) {
+                continue;
+            }
+            QPainterPath candidate;
+            candidate.setFillRule(Qt::OddEvenFill);
+            candidate.addPolygon(ring);
+            candidate.closeSubpath();
+            const qreal ringArea = qAbs(PathRegions::Area(candidate));
+            if (ringArea > bestArea) {
+                bestArea = ringArea;
+                best = ring;
+            }
+        }
+    }
+    QPainterPath outline;
+    outline.setFillRule(Qt::OddEvenFill);
+    if (!best.isEmpty()) {
+        outline.addPolygon(best);
+        outline.closeSubpath();
+    }
+    if (area) {
+        *area = bestArea < 0.0 ? 0.0 : bestArea;
+    }
+    return outline;
+}
+
 } // namespace
 
 ClosedStroke::Result ClosedStroke::Convert(const CurveItem& stroke, const Style& style)
@@ -223,7 +258,8 @@ ClosedStroke::Result ClosedStroke::Convert(const CurveItem& stroke, const Style&
         return result;
     }
 
-    const QPainterPath largest = LargestPart(parts, &result.area);
+    const QPainterPath part = LargestPart(parts, nullptr);
+    const QPainterPath largest = OuterRingOnly(part, &result.area);
     if (largest.isEmpty() || result.area <= 0.0) {
         result.reason = QStringLiteral("emptyRegion");
         return result;
@@ -254,7 +290,7 @@ ClosedStroke::Result ClosedStroke::Convert(const CurveItem& stroke, const Style&
     layer.strokeWidth = qMax<qreal>(0.5, style.strokeWidth);
     layer.filled = true;
     layer.role = PolygonItem::LayerRole::FILLED_AREA;
-    // 一个多边形一层：外环与孔洞在同一条路径里，偶奇填充自动扣洞。
+    // 一个多边形一层：路径里只有外轮廓，偶奇填充与描线都只作用于这一圈。
     result.item = new PolygonItem({layer}, style.fillStyle, style.strokeStyle);
     result.reason = QStringLiteral("ok");
     return result;
