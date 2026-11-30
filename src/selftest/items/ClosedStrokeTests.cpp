@@ -118,6 +118,34 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         delete curve;
     }
 
+    // 只差一点：首尾相距 8px 已经不算靠拢，又没有交叉，不闭合。
+    // 口径是"靠拢或交叉"，不靠放宽间距门槛来接住缺口笔画。
+    {
+        QVector<QPointF> points{QPointF(0.0, 0.0), QPointF(100.0, 0.0), QPointF(100.0, 100.0), QPointF(0.0, 100.0),
+                                QPointF(8.0, 2.0)};
+        CurveItem* curve = MakeCurve(points);
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item == nullptr && result.reason == QStringLiteral("notClosed"),
+                  QStringLiteral("首尾留缺口又不交叉的笔画不闭合"), ClosedStroke::Describe(result));
+        delete curve;
+    }
+
+    // 尾巴很长：收笔穿回来之后还接着画了几段，交点不在末三段里，仍算闭合。
+    {
+        QVector<QPointF> points{QPointF(0.0, 0.0),   QPointF(100.0, 0.0),  QPointF(100.0, 100.0),
+                                QPointF(0.0, 100.0), QPointF(50.0, 140.0), QPointF(50.0, 60.0),
+                                QPointF(50.0, 30.0), QPointF(70.0, 10.0),  QPointF(80.0, 90.0)};
+        CurveItem* curve = MakeCurve(points);
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item != nullptr && result.reason == QStringLiteral("ok") && result.crossed,
+                  QStringLiteral("长尾巴回穿也在交点处闭合"), ClosedStroke::Describe(result));
+        ctx.Check(result.area > 5000.0, QStringLiteral("长尾巴闭合仍取围出的面积"), ClosedStroke::Describe(result));
+        if (result.item) {
+            delete result.item;
+        }
+        delete curve;
+    }
+
     // 极小方框：先被最小面积拦下，再被最小边长拦下。
     {
         CurveItem* curve = MakeCurve(SquarePoints(QPointF(0.0, 0.0), 2.0, true), 1.0);

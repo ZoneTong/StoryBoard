@@ -12,10 +12,10 @@
 
 namespace {
 
-// 首尾间距：太小会把"回勾"也当闭合，太大会把明显有缺口的笔画闭合成长弦。
-// 取两倍笔宽起步，宁可多接住画小圈的笔迹；判错了只多一个多边形，撤销即可。
-constexpr qreal MIN_GAP = 10.0;
-constexpr qreal GAP_WIDTH_FACTOR = 2.0;
+// 首尾间距：口径是"端点靠拢才算收上"。缺口肉眼可见的笔画不靠这个门槛兜底，
+// 而是靠下面的回穿判定接住，所以这里只留一个尽量小的容差。
+constexpr qreal MIN_GAP = 6.0;
+constexpr qreal GAP_WIDTH_FACTOR = 1.5;
 // 小于一个笔宽见方的面积只是笔尖抖动，不生成多边形。
 constexpr qreal MIN_AREA_BASE = 9.0;
 // 外接框任一边小于图元最小尺寸（8px）时，缩放与顶点拖动都没有可操作空间。
@@ -52,8 +52,9 @@ bool SegmentHit(const QPointF& firstFrom, const QPointF& firstTo, const QPointF&
     return true;
 }
 
-// 收笔回头穿过之前轨迹也算闭合：只看最后几段，交点为闭合点，之后的尾巴丢掉。
-// 放宽到“交叉”是为了接住手绘常见的画过头，而不是把中途自交的笔迹也当闭合。
+// 收笔回头穿过之前轨迹也算闭合：只看末段，交点为闭合点，之后的尾巴丢掉。
+// 窗口取后四分之一：画过去再绕回来时尾巴可能很长，只盯最后三段会漏掉交点。
+// 只查末段回头，是为了接住手绘常见的画过头，而不是把中途自交的笔迹也当闭合。
 bool TailCrossing(const QPainterPath& path, QPolygonF* ring, int* tailIndex, QPointF* hit)
 {
     const QList<QPolygonF> rings = path.toSubpathPolygons();
@@ -70,7 +71,7 @@ bool TailCrossing(const QPainterPath& path, QPolygonF* ring, int* tailIndex, QPo
     if (count < 4) {
         return false;
     }
-    const int firstTail = qMax(1, count - 4);
+    const int firstTail = qMax(1, count / 4);
     for (int i = count - 2; i >= firstTail; --i) {
         for (int j = 0; j <= i - 2; ++j) {
             if (SegmentHit(longest->at(i), longest->at(i + 1), longest->at(j), longest->at(j + 1), hit)) {
