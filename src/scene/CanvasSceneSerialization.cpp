@@ -4,6 +4,7 @@
 #include "items/geometry/ShapePathBuilder.h"
 #include "items/lines/CurveItem.h"
 #include "items/shapes/ShapeAbstractItem.h"
+#include "items/text/TextItem.h"
 #include "scene/CanvasScene.h"
 #include "scene/SceneConstants.h"
 
@@ -231,6 +232,12 @@ bool CanvasScene::FromJson(const QJsonObject& root, QString* errorMessage)
             return fail(tr("The canvas contains an unknown item type: %1").arg(kind));
         }
         item->FromJson(itemJson);
+        // 没有正文的文字图元不该存在：旧画布里遗留的空文字直接跳过（沿用 stroke 的做法），
+        // 不因单个无效图元阻断整份画布；再次保存时这条记录自然消失。
+        if (auto* text = dynamic_cast<TextItem*>(item); text && text->TextContent().trimmed().isEmpty()) {
+            delete item;
+            continue;
+        }
         item->SetItemOpacity(itemJson.value(QStringLiteral("opacity")).toDouble(1.0));
         // 需求 11：引用式背景图片；表里缺项（例如手工改过文件）时按无图处理，不阻断打开。
         if (auto* shape = dynamic_cast<ShapeAbstractItem*>(item); shape && !shape->FillImageId().isEmpty()) {

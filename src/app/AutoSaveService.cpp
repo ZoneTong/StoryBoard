@@ -4,6 +4,7 @@
 #include "app/CanvasTabsController.h"
 #include "app/Settings.h"
 #include "app/TestMode.h"
+#include "canvas/CanvasView.h"
 #include "scene/CanvasScene.h"
 #include "ui/mainwindow/MainWindow.h"
 
@@ -137,6 +138,11 @@ void AutoSaveService::SetIntervalForTest(int milliseconds)
 
 bool AutoSaveService::NeedsBackup(const State& state) const
 {
+    // 正在内联输入的新建文字还没进撤销栈：这时写盘会把它当正式图元存进恢复文件。
+    const CanvasView* view = state.session ? state.session->View() : nullptr;
+    if (view && view->IsTextEditing()) {
+        return false;
+    }
     return state.session && state.dirty && !state.writing && state.contentRevision != state.backedUpRevision;
 }
 

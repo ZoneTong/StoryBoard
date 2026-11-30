@@ -298,10 +298,9 @@ void TextItem::PaintContent(QPainter* painter)
     painter->setFont(font);
     painter->setPen(TextColor());
 
-    if (text.isEmpty()) {
-        painter->setPen(QColor(148, 163, 184));
-        painter->drawText(QPointF(0.0, metrics.ascent()), tr("Empty text"));
-    } else if (m_vertical && !containerText) {
+    // 空正文图元不该存在（新建时没输入即丢弃、清空即删除、载入时跳过），
+    // 因此这里不再画"空文字"占位，画布上不会出现只有提示语的文字框。
+    if (m_vertical && !containerText) {
         const QSizeF area(baseSize.width() - 2.0 * padding, baseSize.height() - 2.0 * padding);
         for (const VerticalGlyph& glyph : LayoutVerticalGlyphs(text, font, area, m_align, metrics)) {
             painter->save();

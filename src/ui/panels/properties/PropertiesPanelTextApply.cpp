@@ -62,14 +62,28 @@ void PropertiesPanel::ChangeSelectedTexts(const QString& text, const std::functi
 
 void PropertiesPanel::ApplyTextContent(const QString& text)
 {
-    ChangeSelectedTexts(tr("Change text content"), [&text](TextItemState& state) {
-        if (state.text == text) {
-            return;
-        }
-        state.text = text;
-        state.baseSize = TextItem::Measure(state.text, state.font);
-        state.size = state.baseSize;
-    });
+    if (!text.trimmed().isEmpty()) {
+        ChangeSelectedTexts(tr("Change text content"), [&text](TextItemState& state) {
+            if (state.text == text) {
+                return;
+            }
+            state.text = text;
+            state.baseSize = TextItem::Measure(state.text, state.font);
+            state.size = state.baseSize;
+        });
+        return;
+    }
+    // 没有正文的文字图元不该存在：把正文清空等同于删除图元，撤销一次全部带回。
+    // 正文行在 editingFinished 才提交，删除不会在逐字输入过程中触发。
+    QList<CanvasItem*> targets;
+    for (TextItem* item : SelectedTexts()) {
+        targets.append(item);
+    }
+    if (targets.isEmpty() || !m_scene) {
+        return;
+    }
+    m_scene->RemoveItemsWithUndo(targets);
+    Refresh();
 }
 
 void PropertiesPanel::ApplyTextFont(const QFont& font)
