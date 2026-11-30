@@ -49,6 +49,12 @@
     </message><message>
         <source>Rebind text</source>
         <translation>换绑文字</translation>
+    </message><message>
+        <source>Move endpoint</source>
+        <translation>移动端点</translation>
+    </message><message>
+        <source>Rebind arrow</source>
+        <translation>换绑箭头</translation>
     </message></context>
 <context>
     <name>CanvasScene</name><message>
@@ -209,6 +215,9 @@
         <location filename="../src/canvas/controllers/CanvasTextEditor.cpp" line="78"/>
         <source>Edit text</source>
         <translation>编辑文字</translation>
+    </message><message>
+        <source>Add text</source>
+        <translation>添加文字</translation>
     </message></context>
 <context>
     <name>CanvasView</name><message>
@@ -2177,12 +2186,15 @@ In edit mode, items on visible, unlocked layers can be edited</source>
         <translation>编辑模式：可见且未锁定图层的图元均可编辑 · 双击打开图元属性窗修改图元 · 空格/中键平移视图（V）</translation>
     </message><message>
         <location filename="../src/ui/builder/UiActionFactory.cpp" line="206"/>
-        <source>Text mode</source>
-        <translation>文字模式</translation>
+        <source>Insert text…</source>
+        <translation>插入文字…</translation>
     </message><message>
         <location filename="../src/ui/builder/UiActionFactory.cpp" line="207"/>
-        <source>Text mode: click the canvas to place a text item (T)</source>
-        <translation>文字模式：点击画布放置文字图元 (T)</translation>
+        <source>Insert text: type directly on the canvas at the pointer (T)</source>
+        <translation>插入文字：直接在画布上光标处输入 (T)</translation>
+    </message><message>
+        <source>The current layer is locked or hidden; text cannot be placed. Unlock or switch layers in the layer panel first.</source>
+        <translation>当前图层已锁定或已隐藏，无法在该图层放置文字。请先在右侧图层面板解锁或切换图层。</translation>
     </message><message>
         <location filename="../src/ui/builder/UiActionFactory.cpp" line="225"/>
         <source>Back to overview</source>
@@ -2518,10 +2530,6 @@ In edit mode, items on visible, unlocked layers can be edited</source>
     </message><message>
         <source>Edit mode: items on visible, unlocked layers can be edited · drag or box-select · resize with handles · hold Ctrl to drag / wheel zoom the whole view · drag canvas edges to resize the canvas · Delete to remove</source>
         <translation>编辑模式：可见且未锁定图层的图元均可编辑 · 双击打开图元属性窗修改图元 · 空格/中键平移视图</translation>
-    </message><message>
-        <location filename="../src/ui/widgets/ViewStatusController.cpp" line="65"/>
-        <source>Text mode: click the canvas to place text · set font, size, color and bold/italic</source>
-        <translation>文字模式：点击画布放置文字 · 设置字体、字号、颜色和粗体/斜体</translation>
     </message><message>
         <location filename="../src/ui/widgets/ViewStatusController.cpp" line="147"/>
         <source>%1 items · %2 layers</source>
@@ -3758,10 +3766,6 @@ Recover them now?</source>
         <location filename="../src/items/CanvasTypes.h" line="79"/>
         <source>Edit mode</source>
         <translation>编辑模式</translation>
-    </message><message>
-        <location filename="../src/items/CanvasTypes.h" line="81"/>
-        <source>Text mode</source>
-        <translation>文字模式</translation>
     </message><message>
         <location filename="../src/items/CanvasTypes.h" line="90"/>
         <source>Stretch to fill</source>
@@ -5036,6 +5040,9 @@ In edit mode, items on visible, unlocked layers can be edited</source>
         <source>Move item</source>
         <translation>移动图元</translation>
     </message><message>
+        <source>Move vertex</source>
+        <translation>移动顶点</translation>
+    </message><message>
         <source>Move item down</source>
         <translation>下移图元</translation>
     </message><message>
@@ -5438,11 +5445,11 @@ Second line caption</source>
         <source>Style</source>
         <translation>样式</translation>
     </message><message>
-        <source>T Text mode: click the board to add text, double-click text to edit it again</source>
-        <translation>T 文字模式：点击画板添加文字，双击文字可再次编辑</translation>
+        <source>T Insert text: click the canvas to add text, double-click text to edit it again</source>
+        <translation>T 插入文字：点击画布添加文字，双击文字可再次编辑</translation>
     </message><message>
-        <source>T Text mode: click the canvas to add text, double-click text to edit it again</source>
-        <translation>T 文字模式：点击画布添加文字，双击文字可再次编辑</translation>
+        <source>T Insert text: click the board to add text, double-click text to edit it again</source>
+        <translation>T 插入文字：点击画板添加文字，双击文字可再次编辑</translation>
     </message><message>
         <source>Text</source>
         <translation>文字</translation>
@@ -5456,14 +5463,11 @@ Second line caption</source>
         <source>Text item added</source>
         <translation>已添加文字图元</translation>
     </message><message>
-        <source>Text mode</source>
-        <translation>文字模式</translation>
+        <source>Insert text…</source>
+        <translation>插入文字…</translation>
     </message><message>
-        <source>Text mode: click the canvas to place a text item (T)</source>
-        <translation>文字模式：点击画布放置文字图元 (T)</translation>
-    </message><message>
-        <source>Text mode: click the canvas to place text · set font, size, color and bold/italic</source>
-        <translation>文字模式：点击画布放置文字 · 设置字体、字号、颜色和粗体/斜体</translation>
+        <source>Insert text: type directly on the canvas at the pointer (T)</source>
+        <translation>插入文字：直接在画布上光标处输入 (T)</translation>
     </message><message>
         <source>Text updated</source>
         <translation>文字已更新</translation>
