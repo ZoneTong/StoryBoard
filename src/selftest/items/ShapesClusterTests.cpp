@@ -135,10 +135,12 @@ void selftest::RunShapesClusterTests(Context& ctx)
         // 且组的外接框保持六边形比例（宽 : 高 = 1.732 : 2），顶点不溢出内容框。
         {
             // 取图形本体轮廓（不是内容框）：斜切平行四边形的轮廓顶点才是共享顶点。
+            // 只比几何轮廓、不比描边外包：描边按半线宽向外扩，相邻两面的外包顶点天然错开半线宽；
+            // 拿 PaintedShape 比缝合就变成比描边采样，弧线采样点跨平台不稳定，Windows 上会误报。
             QList<QPolygonF> faces;
             for (CanvasItem* item : items) {
                 QPolygonF quad;
-                const QPainterPath painted = item->mapToScene(item->PaintedShape());
+                const QPainterPath painted = item->mapToScene(item->OutlineShape());
                 for (const QPolygonF& polygon : painted.toSubpathPolygons()) {
                     for (const QPointF& point : polygon) {
                         if (!quad.contains(point)) {

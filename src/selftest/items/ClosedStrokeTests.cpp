@@ -1,0 +1,219 @@
+#include "canvas/controllers/ClosedStrokeConversion.h"
+#include "items/CanvasItem.h"
+#include "items/lines/CurveItem.h"
+#include "items/polygon/PolygonItem.h"
+#include "items/text/TextItem.h"
+#include "scene/CanvasScene.h"
+#include "scene/Commands.h"
+#include "selftest/core/SelfTestContext.h"
+#include "selftest/core/SelftestEntries.h"
+
+#include <QColor>
+#include <QJsonObject>
+#include <QLineF>
+#include <QList>
+#include <QPointF>
+#include <QPolygonF>
+#include <QSizeF>
+#include <QString>
+#include <QUndoStack>
+#include <QVector>
+
+namespace {
+
+ClosedStroke::Style SolidStyle()
+{
+    ClosedStroke::Style style;
+    style.fillColor = QColor(59, 130, 246);
+    style.fillStyle = FillStyle::SOLID;
+    style.strokeColor = QColor(30, 41, 59);
+    style.strokeWidth = 4.0;
+    style.strokeStyle = Qt::SolidLine;
+    return style;
+}
+
+QVector<QPointF> SquarePoints(const QPointF& origin, qreal side, bool closed)
+{
+    QVector<QPointF> points{origin, origin + QPointF(side, 0.0), origin + QPointF(side, side),
+                            origin + QPointF(0.0, side)};
+    if (closed) {
+        points.append(origin);
+    }
+    return points;
+}
+
+CurveItem* MakeCurve(const QVector<QPointF>& points, qreal width = 4.0)
+{
+    auto* curve = new CurveItem();
+    curve->SetStrokePoints(points, QColor(30, 41, 59), width, 0.0, true);
+    return curve;
+}
+
+QPainterPath SquarePath(qreal side)
+{
+    QPainterPath path;
+    path.setFillRule(Qt::OddEvenFill);
+    path.addPolygon(QPolygonF({QPointF(0.0, 0.0), QPointF(side, 0.0), QPointF(side, side), QPointF(0.0, side)}));
+    path.closeSubpath();
+    return path;
+}
+
+// 句柄位置换回场景坐标：与交互层同一份口径（先图层缩放，再镜像，最后图元变换）。
+QList<QPointF> HandleScenePoints(const PolygonItem& polygon)
+{
+    QList<QPointF> points;
+    for (const HandleSpec& spec : polygon.CustomHandles()) {
+        points.append(polygon.mapToScene(spec.position));
+    }
+    return points;
+}
+
+} // namespace
+
+void selftest::RunClosedStrokeTests(Context& ctx)
+{
+    // 闭合方框：一个多边形，面积等于方框面积，单层有面积层，样式来自工具栏。
+    {
+        CurveItem* curve = MakeCurve(SquarePoints(QPointF(100.0, 100.0), 100.0, true));
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item != nullptr && result.reason == QStringLiteral("ok"),
+                  QStringLiteral("闭合笔画转换成多边形"), ClosedStroke::Describe(result));
+        ctx.Check(result.parts == 1 && result.rings == 1, QStringLiteral("闭合方框只拆出一块、一个环"),
+                  ClosedStroke::Describe(result));
+        ctx.Check(qAbs(result.area - 10000.0) < 500.0, QStringLiteral("闭合方框面积接近一笔宽内域"),
+                  QString::number(result.area, 'f', 1));
+        if (result.item) {
+            ctx.Check(result.item->LayerCount() == 1 && result.item->HasFillAreaLayer(),
+                      QStringLiteral("转换结果是单层有面积多边形"));
+            ctx.Check(result.item->fillStyle() == FillStyle::SOLID && result.item->StrokeWidth() > 0.0,
+                      QStringLiteral("转换结果套用工具栏填充与描线"));
+            delete result.item;
+        }
+        delete curve;
+    }
+
+    // 首尾明显分开的折线不闭合：回退到原有笔画逻辑。
+    {
+        CurveItem* curve = MakeCurve(SquarePoints(QPointF(0.0, 0.0), 100.0, false));
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item == nullptr && result.reason == QStringLiteral("notClosed"),
+                  QStringLiteral("未闭合笔画不转换"), ClosedStroke::Describe(result));
+        delete curve;
+    }
+
+    // 极小方框：先被最小面积拦下，再被最小边长拦下。
+    {
+        CurveItem* curve = MakeCurve(SquarePoints(QPointF(0.0, 0.0), 2.0, true), 1.0);
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item == nullptr && result.reason == QStringLiteral("tinyArea"),
+                  QStringLiteral("面积过小的闭合笔画不转换"), ClosedStroke::Describe(result));
+        delete curve;
+    }
+    {
+        CurveItem* curve = MakeCurve(SquarePoints(QPointF(0.0, 0.0), 3.0, true), 1.0);
+        ClosedStroke::Style style = SolidStyle();
+        style.strokeWidth = 1.0;
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, style);
+        ctx.Check(result.item == nullptr && result.reason == QStringLiteral("boundsTooSmall"),
+                  QStringLiteral("外接框小于图元最小尺寸时不转换"), ClosedStroke::Describe(result));
+        delete curve;
+    }
+
+    // 单点 / 退化路径：没有可闭合的中心线。
+    {
+        auto* curve = new CurveItem();
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item == nullptr && result.reason == QStringLiteral("degeneratePath"),
+                  QStringLiteral("空笔迹不转换"), ClosedStroke::Describe(result));
+        delete curve;
+    }
+
+    // 顶点编辑：四个拐点各一个旋钮，拖一个顶点时其余顶点场景坐标不变。
+    {
+        PolygonItem::Layer layer;
+        layer.path = SquarePath(100.0);
+        layer.fill = QColor(59, 130, 246);
+        layer.stroke = QColor(30, 41, 59);
+        layer.strokeWidth = 4.0;
+        layer.filled = true;
+        layer.role = PolygonItem::LayerRole::FILLED_AREA;
+        auto* polygon = new PolygonItem({layer}, FillStyle::SOLID, Qt::SolidLine);
+        ctx.Check(polygon->IsVertexEditable(), QStringLiteral("单层纯折线多边形开放顶点编辑"));
+        const QList<QPointF> handles = HandleScenePoints(*polygon);
+        ctx.Check(handles.size() == 4, QStringLiteral("方框多边形有四个顶点旋钮"), QString::number(handles.size()));
+
+        CanvasScene scene;
+        scene.SetMode(ToolMode::EDIT);
+        QUndoStack undo;
+        scene.SetUndoStack(&undo);
+        scene.AddItemsWithUndo({polygon}, QStringLiteral("Add polygon"));
+
+        const PolygonPathState before = polygon->PathState();
+        const int target = CanvasItem::CUSTOM_0 + 2;
+        const bool began = polygon->BeginCustomHandleDrag(target, QPointF());
+        const QPointF targetScene = handles.at(2) + QPointF(30.0, 25.0);
+        const bool moved = polygon->ApplyCustomHandleDrag(target, targetScene);
+        const PolygonPathState after = polygon->PathState();
+        ctx.Check(began && moved && after != before, QStringLiteral("拖动顶点改写多边形路径"));
+
+        const QList<QPointF> movedHandles = HandleScenePoints(*polygon);
+        bool othersFixed = movedHandles.size() == 4;
+        for (int i = 0; i < movedHandles.size() && othersFixed; ++i) {
+            if (i == 2) {
+                continue;
+            }
+            othersFixed = QLineF(movedHandles.at(i), handles.at(i)).length() < 0.5;
+        }
+        ctx.Check(othersFixed, QStringLiteral("拖动一个顶点时其余顶点不动"));
+        ctx.Check(QLineF(movedHandles.at(2), targetScene).length() < 0.5, QStringLiteral("拖动后顶点落在指针位置"),
+                  QStringLiteral("moved=%1,%2 target=%3,%4")
+                      .arg(movedHandles.at(2).x())
+                      .arg(movedHandles.at(2).y())
+                      .arg(targetScene.x())
+                      .arg(targetScene.y()));
+
+        undo.push(new PolygonPathCommand(&scene, polygon, before, after, QStringLiteral("Move vertex")));
+        undo.undo();
+        const QList<QPointF> undoHandles = HandleScenePoints(*polygon);
+        ctx.Check(undoHandles.size() == 4 && QLineF(undoHandles.at(2), handles.at(2)).length() < 0.5,
+                  QStringLiteral("撤销顶点拖动回到原几何"));
+        undo.redo();
+        const QList<QPointF> redoHandles = HandleScenePoints(*polygon);
+        ctx.Check(redoHandles.size() == 4 && QLineF(redoHandles.at(2), targetScene).length() < 0.5,
+                  QStringLiteral("重做顶点拖动恢复移动结果"));
+        undo.endMacro();
+    }
+
+    // 空正文文字图元：载入时跳过，不留占位图元。
+    {
+        CanvasScene source;
+        auto* emptyText = new TextItem();
+        emptyText->SetTextFormat(QString(), emptyText->TextFont(), QColor(30, 41, 59));
+        source.AttachItem(emptyText);
+        const QJsonObject json = source.ToJson();
+
+        CanvasScene loaded;
+        QString error;
+        const bool restored = loaded.FromJson(json, &error);
+        ctx.Check(restored, QStringLiteral("含空正文文字的画布仍能打开"), error);
+        ctx.Check(loaded.CanvasItemCount() == 0, QStringLiteral("载入时跳过空正文文字图元"),
+                  QString::number(loaded.CanvasItemCount()));
+    }
+
+    // 清空正文后的删除：走同一条删除命令，撤销能把正文原样带回。
+    {
+        CanvasScene scene;
+        scene.SetMode(ToolMode::EDIT);
+        QUndoStack undo;
+        scene.SetUndoStack(&undo);
+        auto* text = new TextItem();
+        text->SetTextFormat(QStringLiteral("保留正文"), text->TextFont(), QColor(30, 41, 59));
+        scene.AddItemsWithUndo({text}, QStringLiteral("Add text"));
+        const int countBefore = scene.CanvasItemCount();
+        scene.RemoveItemsWithUndo({text});
+        ctx.Check(scene.CanvasItemCount() == countBefore - 1, QStringLiteral("清空正文按删除图元处理"));
+        undo.undo();
+        ctx.Check(scene.CanvasItemCount() == countBefore && text->TextContent() == QStringLiteral("保留正文"),
+                  QStringLiteral("撤销删除恢复正文原样"), text->TextContent());
+    }
+}

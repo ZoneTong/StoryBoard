@@ -58,6 +58,10 @@ void RunExportMenuTests(Context& ctx);
 void RunCanvasDirectoryTests(Context& ctx);
 void RunShapesClusterTests(Context& ctx);
 void RunImageFillTests(Context& ctx);
+// 闭合笔画的面积转换、多边形顶点编辑与空正文文字图元不变量。
+void RunClosedStrokeTests(Context& ctx);
+// 多边形 JSON 存读与设计/显示尺寸的对齐。
+void RunPolygonJsonTests(Context& ctx);
 void RunCropImageTests(Context& ctx);
 void RunImageCompressionTests(Context& ctx);
 

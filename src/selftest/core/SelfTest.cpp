@@ -114,6 +114,8 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunLineSplitTests(ctx);
     selftest::RunShapesClusterTests(ctx);
     selftest::RunImageFillTests(ctx);
+    selftest::RunClosedStrokeTests(ctx);
+    selftest::RunPolygonJsonTests(ctx);
     selftest::RunCropImageTests(ctx);
     selftest::RunImageCompressionTests(ctx);
     selftest::RunMultiCanvasTests(ctx);
