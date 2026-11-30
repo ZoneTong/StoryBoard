@@ -8,6 +8,49 @@
 #include <QPainterPathStroker>
 #include <QTransform>
 
+namespace {
+
+// 顶点旋钮的显示上限：轮廓点很多（手绘闭合转换来的多边形可能有上百个拐点）时，
+// 按等间距抽稀只画这么多旋钮，句柄 id 仍按全量顶点下标编号，抽稀不影响命中语义。
+constexpr int MAX_VERTEX_KNOBS = 32;
+// 每个环（外轮廓 / 孔洞）至少留三个旋钮，否则这个环就调不动形状了。
+constexpr int MIN_KNOBS_PER_RING = 3;
+
+// 环几何：去掉子路径末尾与首点重合的闭合点，避免"拖了闭合点只动了一条边"。
+QList<QPolygonF> RingPolygons(const QPainterPath& path)
+{
+    QList<QPolygonF> rings;
+    for (const QPolygonF& polygon : path.toSubpathPolygons()) {
+        QPolygonF ring;
+        for (const QPointF& point : polygon) {
+            if (!ring.isEmpty() && ring.constLast() == point) {
+                continue;
+            }
+            ring.append(point);
+        }
+        if (ring.size() >= 2 && ring.constFirst() == ring.constLast()) {
+            ring.removeLast();
+        }
+        if (ring.size() >= 3) {
+            rings.append(ring);
+        }
+    }
+    return rings;
+}
+
+QPainterPath PathFromRings(const QList<QPolygonF>& rings)
+{
+    QPainterPath path;
+    path.setFillRule(Qt::OddEvenFill);
+    for (const QPolygonF& ring : rings) {
+        path.addPolygon(ring);
+        path.closeSubpath();
+    }
+    return path;
+}
+
+} // namespace
+
 void PolygonItem::Accept(CanvasItemVisitor& visitor)
 {
     visitor.VisitPolygon(*this);
@@ -227,6 +270,187 @@ QTransform PolygonItem::LayerTransform() const
     }
     transform.scale(rect.width() / m_baseSize.width(), rect.height() / m_baseSize.height());
     return transform;
+}
+
+bool PolygonItem::IsVertexEditable() const
+{
+    // 多层多边形（合并结果）各层共边，挪一个顶点会撕开交界；含圆弧的层（圆柱体）
+    // 也没有"拐点"概念，两类都不开放顶点编辑。
+    if (m_layers.size() != 1) {
+        return false;
+    }
+    const Layer& layer = m_layers.constFirst();
+    if (layer.role != LayerRole::FILLED_AREA) {
+        return false;
+    }
+    const QPainterPath& path = layer.path;
+    if (path.elementCount() < 3) {
+        return false;
+    }
+    for (int i = 0; i < path.elementCount(); ++i) {
+        const QPainterPath::Element element = path.elementAt(i);
+        if (element.type != QPainterPath::MoveToElement && element.type != QPainterPath::LineToElement) {
+            return false;
+        }
+    }
+    return true;
+}
+
+HandleSpecList PolygonItem::CustomHandles() const
+{
+    HandleSpecList specs;
+    if (!IsVertexEditable()) {
+        return specs;
+    }
+    const QList<QPolygonF> rings = RingPolygons(m_layers.constFirst().path);
+    if (rings.isEmpty()) {
+        return specs;
+    }
+
+    int total = 0;
+    for (const QPolygonF& ring : rings) {
+        total += ring.size();
+    }
+    const QTransform toItem = LayerTransform();
+    int offset = 0;
+    for (const QPolygonF& ring : rings) {
+        const int count = ring.size();
+        const int allowed =
+            qBound(MIN_KNOBS_PER_RING, qMax(MIN_KNOBS_PER_RING, MAX_VERTEX_KNOBS * count / total), count);
+        const int stride = qMax(1, (count + allowed - 1) / allowed);
+        for (int i = 0; i < count; i += stride) {
+            HandleSpec spec;
+            // 句柄 id 按全量顶点下标编号：抽稀只影响显示，不会让同一个顶点换 id。
+            spec.id = CanvasItem::CUSTOM_0 + offset + i;
+            spec.position = toItem.map(ring.at(i));
+            spec.behavior = HandleBehavior::STATIC;
+            spec.cursor = Qt::SizeAllCursor;
+            spec.sizeScale = 0.8;
+            // 顶点与角上的缩放手柄只隔几像素：旋钮给一点额外命中留白，压在方块上优先归顶点。
+            spec.hitPadding = 4.0;
+            specs.append(spec);
+        }
+        offset += count;
+    }
+    return specs;
+}
+
+bool PolygonItem::BeginCustomHandleDrag(int handle, const QPointF& scenePos)
+{
+    Q_UNUSED(scenePos);
+    m_vertexDragActive = false;
+    if (!IsVertexEditable() || handle < CanvasItem::CUSTOM_0) {
+        return false;
+    }
+    const QList<QPolygonF> rings = RingPolygons(m_layers.constFirst().path);
+    int offset = handle - CanvasItem::CUSTOM_0;
+    for (int ring = 0; ring < rings.size(); ++ring) {
+        const int count = rings.at(ring).size();
+        if (offset < count) {
+            m_vertexDragBefore = PathState();
+            m_vertexRing = ring;
+            m_vertexIndex = offset;
+            m_vertexDragActive = true;
+            return true;
+        }
+        offset -= count;
+    }
+    return false;
+}
+
+bool PolygonItem::ApplyCustomHandleDrag(int handle, const QPointF& scenePos)
+{
+    Q_UNUSED(handle);
+    if (!m_vertexDragActive || !IsVertexEditable()) {
+        return false;
+    }
+    const QList<QPolygonF> beforeRings = RingPolygons(m_layers.constFirst().path);
+    if (m_vertexRing < 0 || m_vertexRing >= beforeRings.size()) {
+        return false;
+    }
+    const QPolygonF& beforeRing = beforeRings.at(m_vertexRing);
+    if (m_vertexIndex < 0 || m_vertexIndex >= beforeRing.size()) {
+        return false;
+    }
+
+    // 场景坐标 → 内容区局部：先剥掉镜像（自反变换），再走图层缩放。
+    QPointF local = mapFromScene(scenePos);
+    if (FlipX() || FlipY()) {
+        local = MirrorTransform().map(local);
+    }
+    bool invertible = false;
+    const QTransform inverse = LayerTransform().inverted(&invertible);
+    if (invertible) {
+        local = inverse.map(local);
+    }
+
+    QList<QPolygonF> rings = beforeRings;
+    rings[m_vertexRing][m_vertexIndex] = local;
+    const QPainterPath rebuilt = PathFromRings(rings);
+    const QRectF bounds = rebuilt.boundingRect();
+    // 缩到最小尺寸以下就拒绝这一次移动：保留上一次合法的几何，不把图元拖没。
+    const QSizeF minimum = CanvasItem::MinimumSize();
+    if (bounds.width() < minimum.width() || bounds.height() < minimum.height()) {
+        return false;
+    }
+
+    // 归一化：路径挪回 (0,0)，内容尺寸按同一比例放大，这样图层缩放矩阵不变，
+    // 除被拖顶点外的其余顶点场景坐标原样保持。
+    const int anchorIndex = (m_vertexIndex + 1) % beforeRing.size();
+    const QPointF anchorSceneBefore = mapToScene(LayerTransform().map(beforeRing.at(anchorIndex)));
+    const QPointF shift = bounds.topLeft();
+    const QPointF anchorLocalAfter = rings.at(m_vertexRing).at(anchorIndex) - shift;
+    const QPointF anchorSceneAfter = mapToScene(LayerTransform().map(anchorLocalAfter));
+
+    const QSizeF oldBase = m_baseSize;
+    const QSizeF oldContent = ContentSize();
+    const QSizeF newBase(qMax<qreal>(1.0, bounds.width()), qMax<qreal>(1.0, bounds.height()));
+    const QSizeF newContent(oldContent.width() * newBase.width() / qMax<qreal>(1.0, oldBase.width()),
+                            oldContent.height() * newBase.height() / qMax<qreal>(1.0, oldBase.height()));
+
+    QPainterPath normalized = rebuilt;
+    normalized.translate(-shift.x(), -shift.y());
+    m_layers[0].path = normalized;
+    m_baseSize = newBase;
+    SetContentSize(newContent);
+    setPos(pos() + (anchorSceneBefore - anchorSceneAfter));
+    update();
+    return true;
+}
+
+QString PolygonItem::CustomHandleActionText(int handle) const
+{
+    Q_UNUSED(handle);
+    // 撤销记录文案与图元显示名同走 uiText 清单，不为单个类新开翻译上下文。
+    return UiText(QStringLiteral("Move vertex"));
+}
+
+PolygonPathState PolygonItem::PathState() const
+{
+    PolygonPathState state;
+    state.paths.reserve(m_layers.size());
+    for (const Layer& layer : m_layers) {
+        state.paths.append(layer.path);
+    }
+    state.pos = pos();
+    state.contentSize = ContentSize();
+    state.baseSize = m_baseSize;
+    return state;
+}
+
+void PolygonItem::ApplyPathState(const PolygonPathState& state)
+{
+    if (state.paths.size() != m_layers.size() || state.baseSize.isEmpty()) {
+        return;
+    }
+    prepareGeometryChange();
+    for (int i = 0; i < m_layers.size(); ++i) {
+        m_layers[i].path = state.paths.at(i);
+    }
+    m_baseSize = state.baseSize;
+    SetContentSize(state.contentSize);
+    setPos(state.pos);
+    update();
 }
 
 QPainterPath PolygonItem::MapLayerPath(const QPainterPath& localPath) const

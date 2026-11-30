@@ -615,6 +615,35 @@ void GeometryCommand::Apply(const ItemPlacementList& geometry)
     }
 }
 
+PolygonPathCommand::PolygonPathCommand(CanvasScene* scene, PolygonItem* item, const PolygonPathState& before,
+                                       const PolygonPathState& after, const QString& text)
+    : m_scene(scene), m_item(item), m_before(before), m_after(after)
+{
+    setText(text);
+}
+
+void PolygonPathCommand::undo()
+{
+    Apply(m_before);
+}
+
+void PolygonPathCommand::redo()
+{
+    Apply(m_after);
+}
+
+void PolygonPathCommand::Apply(const PolygonPathState& state)
+{
+    if (!m_item) {
+        return;
+    }
+    m_item->ApplyPathState(state);
+    if (m_scene) {
+        m_scene->UpdateSceneExtent();
+        m_scene->update();
+    }
+}
+
 GroupCommand::GroupCommand(CanvasScene* scene, const QList<CanvasItem*>& items, const QList<int>& before,
                            const QList<int>& after, const QString& text, const GroupState& groupsBefore,
                            const GroupState& groupsAfter)

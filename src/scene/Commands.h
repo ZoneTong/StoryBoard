@@ -4,6 +4,7 @@
 #include "items/ItemSnapshot.h"
 #include "items/ItemStack.h"
 #include "items/lines/LineAbstractItem.h"
+#include "items/polygon/PolygonPathState.h"
 #include "items/properties/ItemProperties.h"
 #include "items/shapes/ShapeAbstractItem.h"
 #include "items/text/TextItem.h"
@@ -75,6 +76,24 @@ class GeometryCommand : public QUndoCommand {
     ItemPlacementList m_before;
     ItemPlacementList m_after;
     QString m_mergeId;
+};
+
+// 多边形顶点拖动：改的是路径本身（位置与尺寸随之变化），GeometryCommand 只覆盖
+// 位置与尺寸，因此把整份几何快照存下来回放。
+class PolygonPathCommand : public QUndoCommand {
+  public:
+    PolygonPathCommand(CanvasScene* scene, PolygonItem* item, const PolygonPathState& before,
+                       const PolygonPathState& after, const QString& text);
+    void undo() override;
+    void redo() override;
+
+  private:
+    void Apply(const PolygonPathState& state);
+
+    CanvasScene* m_scene = nullptr;
+    QPointer<PolygonItem> m_item;
+    PolygonPathState m_before;
+    PolygonPathState m_after;
 };
 
 class GroupCommand : public QUndoCommand {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "items/lines/LineAbstractItem.h"
+#include "items/polygon/PolygonPathState.h"
 #include "items/properties/ItemProperties.h"
 #include "items/properties/TextAttributes.h"
 
@@ -13,6 +14,7 @@
 #include <Qt>
 
 class CanvasItem;
+class PolygonItem;
 class QGraphicsSceneHoverEvent;
 class QGraphicsSceneMouseEvent;
 
@@ -55,6 +57,9 @@ class CanvasItemInteraction {
     bool m_hasBindingSnapshot = false;
     QJsonObject m_startBindingBefore;
     QJsonObject m_endBindingBefore;
+    // 多边形顶点拖动改的是路径与尺寸，属性快照与几何命令都回放不了，单独存一份路径快照。
+    PolygonItem* m_polygonCustomDrag = nullptr;
+    PolygonPathState m_polygonPathBefore;
     // 文字拖动：松手时按落点决定绑定哪个图形，撤销要回到拖动前的完整文字状态。
     bool m_hasTextSnapshot = false;
     TextItemState m_textBefore;

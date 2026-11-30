@@ -1,6 +1,7 @@
 #include "canvas/controllers/CanvasItemInteraction.h"
 
 #include "items/CanvasItem.h"
+#include "items/polygon/PolygonItem.h"
 #include "items/text/TextItem.h"
 #include "scene/CanvasScene.h"
 #include "scene/Commands.h"
@@ -135,6 +136,7 @@ void CanvasItemInteraction::BeginResize(int handle, const QPointF& scenePos)
     m_customDrag = false;
     m_customDragBefore.clear();
     m_lineCustomDrag = nullptr;
+    m_polygonCustomDrag = nullptr;
     m_hasLineKnots = false;
 
     if (handle < CanvasItem::CUSTOM_0) {
@@ -159,6 +161,10 @@ void CanvasItemInteraction::BeginResize(int handle, const QPointF& scenePos)
         m_hasBindingSnapshot = true;
         m_startBindingBefore = line->StartBinding();
         m_endBindingBefore = line->EndBinding();
+    } else if (auto* polygon = dynamic_cast<PolygonItem*>(m_item); polygon && polygon->IsVertexEditable()) {
+        // 顶点拖动改的是路径本身，GeometryCommand 与本类已有的属性快照都覆盖不到。
+        m_polygonCustomDrag = polygon;
+        m_polygonPathBefore = polygon->PathState();
     }
     // 角度 / 端点这类属性不在 GeometryCommand 的回放范围里，改为逐属性快照，
     // 拖拽结束时只把真正变过的项推成一条 ItemPropertyCommand。
@@ -287,6 +293,8 @@ void CanvasItemInteraction::FinishInteraction()
     const int customHandle = m_item->m_resizeHandle;
     const QMap<PropertyKey, QVariant> customBefore = m_customDragBefore;
     LineAbstractItem* lineCustomDrag = m_lineCustomDrag;
+    PolygonItem* polygonCustomDrag = m_polygonCustomDrag;
+    const PolygonPathState polygonPathBefore = m_polygonPathBefore;
     const LineAbstractItem::GeometryState lineGeometryBefore = m_lineGeometryBefore;
     const QList<QPointF> lineKnotsSceneBefore = m_lineKnotsSceneBefore;
     const bool hasLineKnots = m_hasLineKnots;
@@ -301,13 +309,15 @@ void CanvasItemInteraction::FinishInteraction()
     m_customDrag = false;
     m_customDragBefore.clear();
     m_lineCustomDrag = nullptr;
+    m_polygonCustomDrag = nullptr;
     m_hasLineKnots = false;
     m_hasBindingSnapshot = false;
     m_hasTextSnapshot = false;
 
     if (wasRotate) {
         if (CanvasScene* canvas = m_item->canvasScene()) {
-            canvas->PushRotation(m_item, m_item->m_dragStartRotation, m_item->m_rotation, m_item->tr("Rotate item"));
+            canvas->PushRotation(m_item, m_item->m_dragStartRotation, m_item->m_rotation,
+                                 CanvasItem::tr("Rotate item"));
         }
     } else if (wasCustomDrag) {
         if (lineCustomDrag) {
@@ -341,7 +351,7 @@ void CanvasItemInteraction::FinishInteraction()
             }
             if (CanvasScene* canvas = m_item->canvasScene();
                 canvas && canvas->UndoStack() && (geometryChanged || bindingChanged || propertiesChanged)) {
-                const QString text = m_item->tr("Move endpoint");
+                const QString text = CanvasItem::tr("Move endpoint");
                 const int commandCount =
                     (geometryChanged ? 1 : 0) + (bindingChanged ? 1 : 0) + (propertiesChanged ? 1 : 0);
                 if (commandCount > 1) {
@@ -360,11 +370,18 @@ void CanvasItemInteraction::FinishInteraction()
                     canvas->UndoStack()->push(new ArrowBindingCommand(
                         canvas, {lineCustomDrag}, {ArrowBindingState{startBindingBefore, endBindingBefore}},
                         {ArrowBindingState{lineCustomDrag->StartBinding(), lineCustomDrag->EndBinding()}},
-                        m_item->tr("Rebind arrow")));
+                        CanvasItem::tr("Rebind arrow")));
                 }
                 if (commandCount > 1) {
                     canvas->UndoStack()->endMacro();
                 }
+            }
+        } else if (polygonCustomDrag) {
+            const PolygonPathState after = polygonCustomDrag->PathState();
+            if (CanvasScene* canvas = m_item->canvasScene();
+                canvas && canvas->UndoStack() && after != polygonPathBefore) {
+                canvas->UndoStack()->push(new PolygonPathCommand(canvas, polygonCustomDrag, polygonPathBefore, after,
+                                                                 m_item->CustomHandleActionText(customHandle)));
             }
         } else {
             PushCustomHandleChange(customBefore, customHandle);
@@ -379,11 +396,11 @@ void CanvasItemInteraction::FinishInteraction()
             const QString targetUid = target ? target->Uid() : QString();
             if (!currentUid.isEmpty() || !targetUid.isEmpty()) {
                 if (targetUid != currentUid) {
-                    QString label = m_item->tr("Bind text");
+                    QString label = CanvasItem::tr("Bind text");
                     if (!currentUid.isEmpty() && targetUid.isEmpty()) {
-                        label = m_item->tr("Detach text");
+                        label = CanvasItem::tr("Detach text");
                     } else if (!currentUid.isEmpty()) {
-                        label = m_item->tr("Rebind text");
+                        label = CanvasItem::tr("Rebind text");
                     }
                     canvas->SetTextContainer(text, targetUid, textContainerBefore, textBefore, label);
                 } else {
@@ -403,7 +420,7 @@ void CanvasItemInteraction::FinishInteraction()
         }
         if (CanvasScene* canvas = m_item->canvasScene()) {
             canvas->PushGeometry(m_item->m_before, after,
-                                 wasResize ? m_item->tr("Resize item") : m_item->tr("Move item"));
+                                 wasResize ? CanvasItem::tr("Resize item") : CanvasItem::tr("Move item"));
         }
     }
     m_item->m_before.clear();

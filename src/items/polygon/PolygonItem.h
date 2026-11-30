@@ -1,5 +1,6 @@
 #pragma once
 
+#include "items/polygon/PolygonPathState.h"
 #include "items/properties/ImageFill.h"
 #include "items/shapes/ShapeAbstractItem.h"
 
@@ -87,6 +88,17 @@ class PolygonItem : public ShapeAbstractItem {
     // 把某层的局部路径映射到图元坐标；布尔运算需要按层角色分别取几何。
     QPainterPath MapLayerPath(const QPainterPath& localPath) const;
 
+    // 顶点编辑：只有"单层、有面积、路径全为折线"的多边形才开放轮廓拐点。
+    bool IsVertexEditable() const;
+    HandleSpecList CustomHandles() const override;
+    bool BeginCustomHandleDrag(int handle, const QPointF& scenePos) override;
+    bool ApplyCustomHandleDrag(int handle, const QPointF& scenePos) override;
+    QString CustomHandleActionText(int handle) const override;
+
+    // 几何快照：顶点拖动后整份回放（路径 + 原点 + 尺寸），撤销 / 重做共用。
+    PolygonPathState PathState() const;
+    void ApplyPathState(const PolygonPathState& state);
+
     // 路径 → JSON 元素数组（布尔运算结果随画布文件保存与撤销一起走）。
     static QJsonArray PathToJson(const QPainterPath& path);
     static QPainterPath PathFromJson(const QJsonArray& elements);
@@ -110,4 +122,10 @@ class PolygonItem : public ShapeAbstractItem {
     QSizeF m_baseSize{1.0, 1.0};
     // 内容尺寸变化时不改路径，绘制阶段按比例缩放，避免反复量化误差累积。
     QTransform LayerTransform() const;
+
+    // 顶点拖动的中间状态：按下时记住快照与目标顶点，拖动过程中反复改写同一条路径。
+    bool m_vertexDragActive = false;
+    PolygonPathState m_vertexDragBefore;
+    int m_vertexRing = -1;
+    int m_vertexIndex = -1;
 };
