@@ -144,7 +144,7 @@ class MainWindow : public QMainWindow {
     void ExportCustomShape();
     void ImportImagesDialog();
     void ImportOutlineImageDialog();
-    void InsertTextAt(const QPointF& scenePos);
+    void InsertTextAtCursor();
     void ChooseBrushColor();
     void ReplaceCanvasBackgroundImage();
     void SetBackgroundColor();
@@ -280,7 +280,8 @@ class MainWindow : public QMainWindow {
     QAction* m_viewModeAct = nullptr;
     QAction* m_brushModeAct = nullptr;
     QAction* m_editModeAct = nullptr;
-    QAction* m_textModeAct = nullptr;
+    // 插入菜单里的“插入文字…”：不占模式位，触发即在光标处开内联输入。
+    QAction* m_insertTextAct = nullptr;
     QAction* m_fitAct = nullptr;
     QAction* m_zoomInAct = nullptr;
     QAction* m_zoomOutAct = nullptr;

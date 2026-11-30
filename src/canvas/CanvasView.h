@@ -63,6 +63,8 @@ class CanvasView : public QGraphicsView {
 
     // 文字图元的内联编辑：新建文字后直接在图元上输入，焦点落在正文末尾。
     bool BeginTextEdit(TextItem* item);
+    // 新建文字：图元已挂进场景但未入撤销栈，提交非空才成为图元，空正文直接丢弃。
+    bool BeginNewTextEdit(TextItem* item);
     void EndTextEdit();
     bool IsTextEditing() const;
 
@@ -78,7 +80,6 @@ class CanvasView : public QGraphicsView {
     void zoomChanged(qreal zoom);
     void modeChanged(ToolMode mode);
     void statusMessage(const QString& message);
-    void textPlacementRequested(const QPointF& scenePos);
 
   protected:
     void paintEvent(QPaintEvent* event) override;

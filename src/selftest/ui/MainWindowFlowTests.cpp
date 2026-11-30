@@ -34,6 +34,7 @@
 #include <QDir>
 #include <QDockWidget>
 #include <QDoubleSpinBox>
+#include <QEvent>
 #include <QFile>
 #include <QFileInfo>
 #include <QFont>
@@ -69,6 +70,7 @@
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <QStringConverter>
+#include <QTextEdit>
 #include <QTextStream>
 #include <QTimer>
 #include <QToolBar>
@@ -111,8 +113,8 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
             ctx.Check(englishOrder.contains(QStringLiteral("View mode")) &&
                           englishOrder.contains(QStringLiteral("Edit mode")) &&
                           englishOrder.contains(QStringLiteral("Brush mode")) &&
-                          englishOrder.contains(QStringLiteral("Text mode")),
-                      QStringLiteral("已存在的界面可以原地切换到英文"), englishOrder.join(QStringLiteral(" / ")));
+                          !englishOrder.contains(QStringLiteral("Text mode")),
+                      QStringLiteral("模式栏只剩查看/编辑/画笔三个模式"), englishOrder.join(QStringLiteral(" / ")));
             QMenu* boolMenu = window.findChild<QMenu*>(QStringLiteral("BoolMenu"));
             QStringList boolTexts;
             if (boolMenu) {
@@ -423,26 +425,54 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                       entries.join(QStringLiteral(" / ")));
         }
 
-        window.View()->SetMode(ToolMode::TEXT);
-        const QPoint clickPosition = window.View()->mapFromScene(window.Scene()->CanvasRect().center());
-        SendMouseEvent(window.View()->viewport(), QEvent::MouseButtonPress, clickPosition, Qt::LeftButton,
-                       Qt::LeftButton);
-        SendMouseEvent(window.View()->viewport(), QEvent::MouseButtonRelease, clickPosition, Qt::LeftButton,
-                       Qt::NoButton);
+        // 文字不占模式位：插入动作直接开内联输入，输入非空才成为图元。
+        QAction* insertTextAction = nullptr;
+        for (QAction* action : window.findChildren<QAction*>()) {
+            if (action->objectName() == QStringLiteral("InsertTextAction")) {
+                insertTextAction = action;
+            }
+        }
+        ctx.Check(insertTextAction && insertTextAction->shortcut() == QKeySequence(QStringLiteral("T")),
+                  QStringLiteral("插入文字动作绑定 T 且不在模式组里"));
+        QUndoStack* undoStack = window.Scene()->UndoStack();
+        const int undoBefore = undoStack ? undoStack->count() : 0;
+        if (insertTextAction) {
+            // 不输入正文就收笔：不得留下图元，也不得往撤销栈里塞命令。
+            insertTextAction->trigger();
+            QApplication::processEvents();
+            window.View()->EndTextEdit();
+            QApplication::processEvents();
+            ctx.Check(window.Scene()->CanvasItemCount() == 0 && (!undoStack || undoStack->count() == undoBefore),
+                      QStringLiteral("空正文内联输入不留下图元也不进撤销栈"),
+                      QStringLiteral("count=%1 undo=%2")
+                          .arg(window.Scene()->CanvasItemCount())
+                          .arg(undoStack ? undoStack->count() : -1));
+            // 收回的输入框是 deleteLater，先把它清掉，后面 findChild 才不会拿到旧框。
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            insertTextAction->trigger();
+        }
+        QApplication::processEvents();
+        auto* inlineEditor = window.View()->findChild<QTextEdit*>(QStringLiteral("CanvasTextEditor"));
+        ctx.Check(inlineEditor != nullptr, QStringLiteral("插入文字直接在画布上开内联输入框"));
+        if (inlineEditor) {
+            inlineEditor->setPlainText(QStringLiteral("内联正文"));
+            QApplication::processEvents();
+        }
+        window.View()->EndTextEdit();
         QApplication::processEvents();
 
-        ctx.Check(window.Scene()->CanvasItemCount() == 1, QStringLiteral("主窗口文字模式端到端创建图元"));
+        ctx.Check(window.Scene()->CanvasItemCount() == 1, QStringLiteral("主窗口插入文字端到端创建图元"));
         TextItem* createdText = nullptr;
         if (window.Scene()->CanvasItemCount() == 1) {
             createdText = dynamic_cast<TextItem*>(window.Scene()->CanvasItems().constFirst());
         }
-        ctx.Check(createdText && !createdText->Text().isEmpty(),
-                  QStringLiteral("主窗口创建的文字带默认正文，正文在编辑面板里改"));
+        ctx.Check(createdText && createdText->TextContent() == QStringLiteral("内联正文"),
+                  QStringLiteral("内联输入的正文成为图元正文"));
         ctx.Check(createdText && createdText->TextColor() == window.View()->BrushColor() &&
                       createdText->LayerId() == window.Scene()->ActiveLayerId() &&
                       window.Scene()->LayerHeightsUnique(createdText->LayerId()),
                   QStringLiteral("主窗口文字使用所选颜色且高度唯一"));
-        ctx.Check(window.View()->mode() == ToolMode::EDIT, QStringLiteral("主窗口添加文字后切回编辑模式"));
+        ctx.Check(window.View()->mode() == ToolMode::EDIT, QStringLiteral("主窗口插入文字后切到编辑模式"));
 
         QAction* heightUpAction = nullptr;
         QAction* heightDownAction = nullptr;
@@ -484,8 +514,7 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                                         Qt::LeftButton, Qt::NoModifier);
             QApplication::sendEvent(window.View()->viewport(), &textDoubleClick);
             QApplication::processEvents();
-            ctx.Check(QApplication::activeModalWidget() == nullptr,
-                      QStringLiteral("查看模式双击不再打开属性窗"));
+            ctx.Check(QApplication::activeModalWidget() == nullptr, QStringLiteral("查看模式双击不再打开属性窗"));
 
             window.View()->SetMode(ToolMode::EDIT);
             QApplication::processEvents();

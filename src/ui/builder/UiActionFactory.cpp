@@ -229,13 +229,9 @@ void UiActionFactory::Build()
                                   "double-click to select only that item · "
                                   "all item properties live in the edit panel · "
                                   "Space / middle button to pan the view (V)"));
-    m_window->m_textModeAct =
-        MakeAction(m_window, IconId::TEXT, MainWindow::tr("Text mode"), QKeySequence(QStringLiteral("T")),
-                   MainWindow::tr("Text mode: click the canvas to place a text item (T)"));
     m_window->m_viewModeAct->setCheckable(true);
     m_window->m_brushModeAct->setCheckable(true);
     m_window->m_editModeAct->setCheckable(true);
-    m_window->m_textModeAct->setCheckable(true);
     m_window->m_viewModeAct->setChecked(true);
 
     m_window->m_modeGroup = new QActionGroup(m_window);
@@ -243,11 +239,17 @@ void UiActionFactory::Build()
     m_window->m_modeGroup->addAction(m_window->m_viewModeAct);
     m_window->m_modeGroup->addAction(m_window->m_editModeAct);
     m_window->m_modeGroup->addAction(m_window->m_brushModeAct);
-    m_window->m_modeGroup->addAction(m_window->m_textModeAct);
     m_window->m_viewModeAct->setData(static_cast<int>(ToolMode::VIEW));
     m_window->m_brushModeAct->setData(static_cast<int>(ToolMode::BRUSH));
     m_window->m_editModeAct->setData(static_cast<int>(ToolMode::EDIT));
-    m_window->m_textModeAct->setData(static_cast<int>(ToolMode::TEXT));
+
+    // T 不再是模式：直接在当前光标处开一个内联输入框，输入即建文字图元。
+    m_window->m_insertTextAct =
+        MakeAction(m_window, IconId::TEXT, MainWindow::tr("Insert text…"), QKeySequence(QStringLiteral("T")),
+                   MainWindow::tr("Insert text: type directly on the canvas at the pointer (T)"));
+    m_window->m_insertTextAct->setObjectName(QStringLiteral("InsertTextAction"));
+    QObject::connect(m_window->m_insertTextAct, &QAction::triggered, m_window,
+                     [this]() { m_window->InsertTextAtCursor(); });
 
     // 画布标签：Ctrl+Tab / Ctrl+Shift+Tab 前后切换，Ctrl+PageDown / Up 同义，Ctrl+F4 关闭当前画布。
     // Ctrl+1 已被“实际尺寸”占用，直跳改用 Ctrl+Shift+1..9。

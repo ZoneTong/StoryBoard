@@ -9,7 +9,8 @@
 #include <QPixmap>
 #include <QString>
 
-enum class ToolMode { VIEW = 0, BRUSH = 1, EDIT = 2, TEXT = 3 };
+// 工具模式：文字不占模式位——按 T 直接在画布上开一个内联输入框建文字图元。
+enum class ToolMode { VIEW = 0, BRUSH = 1, EDIT = 2 };
 
 enum class BackgroundType { NONE = 0, COLOR = 1, IMAGE = 2 };
 
@@ -88,8 +89,6 @@ inline QString ToolModeName(ToolMode mode)
         return QCoreApplication::tr("Brush mode");
     case ToolMode::EDIT:
         return QCoreApplication::tr("Edit mode");
-    case ToolMode::TEXT:
-        return QCoreApplication::tr("Text mode");
     }
     return QString();
 }

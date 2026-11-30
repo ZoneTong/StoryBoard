@@ -20,8 +20,5 @@ void CanvasViewCursor::Refresh(ToolMode mode, bool panning)
     case ToolMode::EDIT:
         m_view->viewport()->setCursor(Qt::ArrowCursor);
         break;
-    case ToolMode::TEXT:
-        m_view->viewport()->setCursor(Qt::IBeamCursor);
-        break;
     }
 }

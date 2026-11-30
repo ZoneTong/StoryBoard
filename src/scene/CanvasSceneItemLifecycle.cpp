@@ -107,6 +107,28 @@ void CanvasScene::AttachItem(CanvasItem* item)
     emit contentChanged();
 }
 
+void CanvasScene::RemoveItemsWithUndo(const QList<CanvasItem*>& items)
+{
+    // 锁定图元可以选中查看但不能删：与 DeleteSelected 同一口径。
+    QList<CanvasItem*> targets;
+    targets.reserve(items.size());
+    for (CanvasItem* item : items) {
+        if (item && item->scene() == this && IsItemEditable(item)) {
+            targets.append(item);
+        }
+    }
+    if (targets.isEmpty()) {
+        return;
+    }
+    if (!m_undoStack) {
+        for (CanvasItem* item : std::as_const(targets)) {
+            DetachItem(item);
+        }
+        return;
+    }
+    m_undoStack->push(new RemoveItemsCommand(this, targets, tr("Delete item")));
+}
+
 void CanvasScene::DetachItem(CanvasItem* item)
 {
     if (!item) {

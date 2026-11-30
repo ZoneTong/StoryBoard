@@ -90,28 +90,62 @@ QPointF MainWindowInsertController::PlacementCenter(const QSizeF& itemSize) cons
     return center;
 }
 
-void MainWindowInsertController::InsertTextAt(const QPointF& scenePos)
+QPointF MainWindowInsertController::TextTopLeft(const QSizeF& size) const
 {
-    auto* item = new TextItem();
-    item->SetTextFormat(MainWindow::tr("Text"), item->TextFont(), m_window->m_brushColor);
-
     const QRectF canvas = m_window->m_scene->CanvasRect();
-    const QSizeF size = item->ContentSize();
-    qreal x = scenePos.x() - size.width() / 2.0;
-    qreal y = scenePos.y() - size.height() / 2.0;
-    x = qBound(canvas.left(), x, qMax(canvas.left(), canvas.right() - size.width()));
-    y = qBound(canvas.top(), y, qMax(canvas.top(), canvas.bottom() - size.height()));
-    item->setPos(QPointF(x, y));
+    const QWidget* viewport = m_window->m_view->viewport();
+    const QRect viewportRect = viewport->rect();
+    QPointF topLeft;
+    bool atCursor = false;
+    // 光标在视口内且落在画布上：从光标处起笔，落点即正文左上角。
+    const QPoint local = viewport->mapFromGlobal(QCursor::pos());
+    if (viewportRect.contains(local)) {
+        const QPointF scenePos = m_window->m_view->mapToScene(local);
+        if (canvas.contains(scenePos)) {
+            topLeft = scenePos;
+            atCursor = true;
+        }
+    }
+    if (!atCursor) {
+        // 光标不在画布上（停在菜单 / 窗口外）：落视口中心，取不到就落画布中心，
+        // 再按图元数量做 18px 级联，连按几次也不会叠在同一处。
+        QPointF center = m_window->m_view->mapToScene(viewportRect.center());
+        if (!canvas.contains(center)) {
+            center = canvas.center();
+        }
+        const qreal cascade = (m_window->m_scene->CanvasItemCount() % 5) * 18.0;
+        center += QPointF(cascade, cascade);
+        topLeft = center - QPointF(size.width() / 2.0, size.height() / 2.0);
+    }
+    topLeft.setX(qBound(canvas.left(), topLeft.x(), qMax(canvas.left(), canvas.right() - size.width())));
+    topLeft.setY(qBound(canvas.top(), topLeft.y(), qMax(canvas.top(), canvas.bottom() - size.height())));
+    return topLeft;
+}
+
+void MainWindowInsertController::InsertTextAtCursor()
+{
+    if (!m_window->m_scene->IsActiveLayerWritable()) {
+        m_window->statusBar()->showMessage(
+            MainWindow::tr("The current layer is locked or hidden; text cannot be placed. Unlock or switch layers in "
+                           "the layer panel first."),
+            4000);
+        return;
+    }
+
+    auto* item = new TextItem();
+    // 空正文起步：输入框直接盖在图元上，输入非空才成为画布上的一条文字。
+    item->SetTextFormat(QString(), item->TextFont(), m_window->m_brushColor);
+    item->setPos(TextTopLeft(item->ContentSize()));
 
     m_window->SetToolMode(ToolMode::EDIT);
-    m_window->m_scene->AddItemsWithUndo({item}, MainWindow::tr("Add text"));
+    // 先挂进场景（不进撤销栈）让预览可见；提交时非空才补 "Add text" 记录，空正文直接丢弃。
+    m_window->m_scene->AttachItem(item);
     item->setSelected(true);
-    // 新建文字直接在图元上编辑，光标落在正文末尾，不用再去编辑面板里点输入框。
-    const bool editing = m_window->m_view->BeginTextEdit(item);
-    if (!editing) {
+    if (!m_window->m_view->BeginNewTextEdit(item)) {
+        m_window->m_scene->removeItem(item);
+        delete item;
         m_window->m_view->setFocus();
     }
-    m_window->statusBar()->showMessage(MainWindow::tr("Text item added"), 4000);
 }
 
 void MainWindowInsertController::InsertShape(ShapeType type, qreal triangleAngle1, qreal triangleAngle2,

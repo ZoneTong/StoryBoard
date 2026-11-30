@@ -112,6 +112,11 @@ bool CanvasView::BeginTextEdit(TextItem* item)
     return m_textEditor && m_textEditor->BeginEdit(item);
 }
 
+bool CanvasView::BeginNewTextEdit(TextItem* item)
+{
+    return m_textEditor && m_textEditor->BeginNewItemEdit(item);
+}
+
 void CanvasView::EndTextEdit()
 {
     if (m_textEditor) {
@@ -147,10 +152,6 @@ void CanvasView::SetMode(ToolMode mode)
         break;
     case ToolMode::EDIT:
         setDragMode(QGraphicsView::RubberBandDrag);
-        break;
-    case ToolMode::TEXT:
-        setDragMode(QGraphicsView::NoDrag);
-        m_scene->clearSelection();
         break;
     }
 
@@ -379,18 +380,6 @@ void CanvasView::mousePressEvent(QMouseEvent* event)
             event->accept();
             return;
         }
-        event->accept();
-        return;
-    }
-
-    if (event->button() == Qt::LeftButton && m_mode == ToolMode::TEXT) {
-        if (!m_scene->IsActiveLayerWritable()) {
-            emit statusMessage(tr("The current layer is locked or hidden; text cannot be placed. Unlock or switch "
-                                  "layers in the layer panel first."));
-            event->accept();
-            return;
-        }
-        emit textPlacementRequested(mapToScene(position));
         event->accept();
         return;
     }

@@ -286,29 +286,6 @@ void selftest::RunViewInteractionTests(Context& ctx)
         ctx.Check(manualStroke->StrokePoints() == afterSmooth, QStringLiteral("重做手动平滑恢复平滑结果"));
     }
 
-    int textPlacementRequests = 0;
-    QPointF requestedTextPosition;
-    QObject::connect(&view, &CanvasView::textPlacementRequested, &view,
-                     [&textPlacementRequests, &requestedTextPosition](const QPointF& scenePos) {
-                         ++textPlacementRequests;
-                         requestedTextPosition = scenePos;
-                     });
-    view.SetMode(ToolMode::TEXT);
-    const QPointF textClickScene(620.0, 330.0);
-    const QPoint textClick = view.mapFromScene(textClickScene);
-    SendMouseEvent(view.viewport(), QEvent::MouseButtonPress, textClick, Qt::LeftButton, Qt::LeftButton);
-    SendMouseEvent(view.viewport(), QEvent::MouseButtonRelease, textClick, Qt::LeftButton, Qt::NoButton);
-    QApplication::processEvents();
-    ctx.Check(textPlacementRequests == 1, QStringLiteral("文字模式点击画板请求放置文字"));
-    if (textPlacementRequests == 1) {
-        ctx.Check(QLineF(requestedTextPosition, textClickScene).length() < 2.0,
-                  QStringLiteral("文字放置位置对应画板坐标"),
-                  QStringLiteral("requested=%1,%2").arg(requestedTextPosition.x()).arg(requestedTextPosition.y()));
-    }
-    ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("文字模式点击不会直接创建图元"));
-    view.SetMode(ToolMode::VIEW);
-    QApplication::processEvents();
-
     const QPointF viewPosBefore = drawnStroke ? drawnStroke->pos() : QPointF();
     const QSizeF viewSizeBefore = drawnStroke ? drawnStroke->ContentSize() : QSizeF();
 
@@ -443,14 +420,12 @@ void selftest::RunViewInteractionTests(Context& ctx)
         const QPointF knotBefore = drawnStroke->mapToScene(drawnStroke->StrokePoints().at(1));
         const QPoint handleScreen = view.mapFromScene(knotBefore);
         SendMouseEvent(view.viewport(), QEvent::MouseButtonPress, handleScreen, Qt::LeftButton, Qt::LeftButton);
-        SendMouseEvent(view.viewport(), QEvent::MouseMove, handleScreen + QPoint(45, 35), Qt::NoButton,
-                       Qt::LeftButton);
+        SendMouseEvent(view.viewport(), QEvent::MouseMove, handleScreen + QPoint(45, 35), Qt::NoButton, Qt::LeftButton);
         SendMouseEvent(view.viewport(), QEvent::MouseButtonRelease, handleScreen + QPoint(45, 35), Qt::LeftButton,
                        Qt::NoButton);
         QApplication::processEvents();
         const QPointF knotAfter = drawnStroke->mapToScene(drawnStroke->StrokePoints().at(1));
-        ctx.Check(QLineF(knotBefore, knotAfter).length() > 1.0 &&
-                      drawnStroke->StrokePoints().size() == curveKnotCount,
+        ctx.Check(QLineF(knotBefore, knotAfter).length() > 1.0 && drawnStroke->StrokePoints().size() == curveKnotCount,
                   QStringLiteral("编辑模式拖动曲线拐点调整形状"),
                   QStringLiteral("before=(%1,%2) after=(%3,%4)")
                       .arg(knotBefore.x())
@@ -510,8 +485,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
                                  Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(view.viewport(), &doubleClickEvent);
     QApplication::processEvents();
-    ctx.Check(QApplication::activeModalWidget() == nullptr,
-              QStringLiteral("双击文字不弹窗"));
+    ctx.Check(QApplication::activeModalWidget() == nullptr, QStringLiteral("双击文字不弹窗"));
     ctx.Check(doubleClickText->isSelected() && viewScene.selectedItems().size() == 1,
               QStringLiteral("双击文字只单选该图元"));
 
@@ -539,8 +513,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
         QApplication::processEvents();
         const QPoint shapePoint = view.mapFromScene(containerShape->SceneContentRect().center());
         QMouseEvent shapeDoubleClick(QEvent::MouseButtonDblClick, QPointF(shapePoint),
-                                    QPointF(view.viewport()->mapToGlobal(shapePoint)), Qt::LeftButton,
-                                    Qt::LeftButton, Qt::NoModifier);
+                                     QPointF(view.viewport()->mapToGlobal(shapePoint)), Qt::LeftButton, Qt::LeftButton,
+                                     Qt::NoModifier);
         QApplication::sendEvent(view.viewport(), &shapeDoubleClick);
         QApplication::processEvents();
         TextItem* boundText = nullptr;
@@ -551,8 +525,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
                 break;
             }
         }
-        ctx.Check(boundText != nullptr && view.IsTextEditing(),
-                  QStringLiteral("双击图形新建并编辑容器文字"),
+        ctx.Check(boundText != nullptr && view.IsTextEditing(), QStringLiteral("双击图形新建并编辑容器文字"),
                   QStringLiteral("bound=%1 editing=%2")
                       .arg(boundText ? QStringLiteral("yes") : QStringLiteral("no"))
                       .arg(view.IsTextEditing() ? QStringLiteral("yes") : QStringLiteral("no")));

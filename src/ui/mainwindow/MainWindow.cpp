@@ -307,11 +307,6 @@ void MainWindow::AttachSession(CanvasSession* session)
                 statusBar()->showMessage(message, 4000);
             }
         });
-        connect(view, &CanvasView::textPlacementRequested, this, [this, isCurrent](const QPointF& scenePos) {
-            if (isCurrent()) {
-                InsertTextAt(scenePos);
-            }
-        });
     }
 
     if (scene) {
@@ -650,9 +645,9 @@ void MainWindow::UpdateFillActions()
     m_style->UpdateFillActions();
 }
 
-void MainWindow::InsertTextAt(const QPointF& scenePos)
+void MainWindow::InsertTextAtCursor()
 {
-    m_insert->InsertTextAt(scenePos);
+    m_insert->InsertTextAtCursor();
 }
 
 void MainWindow::RotateSelected(qreal degrees)

@@ -37,7 +37,6 @@ CanvasSession::~CanvasSession()
         QObject::disconnect(m_view, &CanvasView::zoomChanged, nullptr, nullptr);
         QObject::disconnect(m_view, &CanvasView::modeChanged, nullptr, nullptr);
         QObject::disconnect(m_view, &CanvasView::statusMessage, nullptr, nullptr);
-        QObject::disconnect(m_view, &CanvasView::textPlacementRequested, nullptr, nullptr);
         m_view->setScene(nullptr);
     }
     if (m_undo) {

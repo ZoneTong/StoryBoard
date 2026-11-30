@@ -424,10 +424,10 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
                       FindActionByText(&shortcutWindow, QStringLiteral("画笔模式"))->shortcut() ==
                           QKeySequence(QStringLiteral("B")),
                   QStringLiteral("画笔模式绑定 B"));
-        ctx.Check(FindActionByText(&shortcutWindow, QStringLiteral("文字模式")) &&
-                      FindActionByText(&shortcutWindow, QStringLiteral("文字模式"))->shortcut() ==
+        ctx.Check(FindActionByText(&shortcutWindow, QStringLiteral("插入文字…")) &&
+                      FindActionByText(&shortcutWindow, QStringLiteral("插入文字…"))->shortcut() ==
                           QKeySequence(QStringLiteral("T")),
-                  QStringLiteral("文字模式绑定 T"));
+                  QStringLiteral("插入文字绑定 T"));
 
         QAction* insertAction = FindActionByText(&shortcutWindow, QStringLiteral("插入图片…"));
         ctx.Check(insertAction && insertAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+I")),

@@ -16,7 +16,8 @@ class MainWindowInsertController {
   public:
     explicit MainWindowInsertController(MainWindow* window);
 
-    void InsertTextAt(const QPointF& scenePos);
+    // 插入文字：光标在画布上就从光标处起笔，否则落视口中心并按图元数量级联。
+    void InsertTextAtCursor();
     // 需求 13：花括号按曲线插入（右括号 = 左括号旋转 180°）。
     void InsertBrace(bool left);
     void InsertShape(ShapeType type, qreal triangleAngle1 = -1.0, qreal triangleAngle2 = -1.0, qreal cornerRatio = 0.0);
@@ -26,6 +27,8 @@ class MainWindowInsertController {
     // 新图元落点：置为 true 时（全屏数字键等键盘入口）取鼠标处，否则取视口中心并按图元数量
     // 做 18px 级联；两种落点都夹回画布可用范围。鼠标点在菜单上时不会误落到菜单下方。
     QPointF PlacementCenter(const QSizeF& itemSize) const;
+    // 文字按左上角落位（光标处即正文起点），不按中心对齐。
+    QPointF TextTopLeft(const QSizeF& size) const;
     void SetCursorPlacement(bool enabled) { m_cursorPlacement = enabled; }
 
   private:

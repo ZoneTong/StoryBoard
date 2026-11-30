@@ -357,6 +357,10 @@ void UiMenuBuilder::BuildMenus()
     insertMenu->setObjectName(QStringLiteral("InsertMenu"));
 
     insertMenu->addMenu(m_window->m_shapeMenu);
+    // 文字不占模式位：插入菜单里给一条“插入文字…”，按 T 也是同一个动作。
+    if (m_window->m_insertTextAct) {
+        insertMenu->addAction(m_window->m_insertTextAct);
+    }
     insertMenu->addSeparator();
 
     QMenu* fillStyleMenu = insertMenu->addMenu(MainWindow::tr("Fill style"));

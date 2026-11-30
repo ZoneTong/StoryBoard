@@ -30,6 +30,22 @@ CanvasTextEditor::CanvasTextEditor(CanvasView* view, CanvasScene* scene) : QObje
 
 bool CanvasTextEditor::BeginEdit(TextItem* item)
 {
+    m_newItem = false;
+    return BeginEditInternal(item);
+}
+
+bool CanvasTextEditor::BeginNewItemEdit(TextItem* item)
+{
+    m_newItem = false;
+    if (!BeginEditInternal(item)) {
+        return false;
+    }
+    m_newItem = true;
+    return true;
+}
+
+bool CanvasTextEditor::BeginEditInternal(TextItem* item)
+{
     Commit();
     if (!item || !m_view || !m_scene) {
         return false;
@@ -46,7 +62,9 @@ bool CanvasTextEditor::BeginEdit(TextItem* item)
     m_edit->setFrameStyle(QFrame::NoFrame);
     m_edit->setStyleSheet(QStringLiteral("QTextEdit { background: #FFFFFF; border: 1px solid #2563EB;"
                                          " border-radius: 2px; padding: 0 2px; }"));
-    m_edit->setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    // 自由文字不软换行：图元本身按单行排，输入框里再折行就会出现"编辑时两行、提交后一行"。
+    m_edit->setWordWrapMode(item->ContainerUid().isEmpty() ? QTextOption::NoWrap
+                                                           : QTextOption::WrapAtWordBoundaryOrAnywhere);
     m_edit->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_edit->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
@@ -58,11 +76,7 @@ bool CanvasTextEditor::BeginEdit(TextItem* item)
     m_edit->setFont(font);
     m_edit->setPlainText(item->TextContent());
 
-    QRect box = m_view->mapFromScene(item->mapRectToScene(item->ContentRect())).boundingRect();
-    box = box.adjusted(-EDITOR_MARGIN, -EDITOR_MARGIN, EDITOR_MARGIN, EDITOR_MARGIN);
-    box.setWidth(qMax(box.width(), 160));
-    box.setHeight(qMax(box.height(), pixel + 2 * EDITOR_MARGIN + 4));
-    m_edit->setGeometry(box);
+    SyncEditorGeometry();
     m_edit->show();
     m_edit->raise();
     m_edit->installEventFilter(this);
@@ -83,10 +97,29 @@ void CanvasTextEditor::Commit()
     m_closing = true;
     const QString text = m_edit->toPlainText();
     TextItem* item = m_item.data();
+    const bool isNewItem = m_newItem;
     const TextItemState before = m_hasOriginalState ? m_originalState : (item ? item->State() : TextItemState());
     CloseEditor();
     m_hasOriginalState = false;
-    if (!item) {
+    m_newItem = false;
+    if (!item || !m_scene) {
+        m_closing = false;
+        return;
+    }
+    if (isNewItem) {
+        CommitNewItem(item, text);
+        if (m_view) {
+            m_view->setFocus();
+        }
+        m_closing = false;
+        return;
+    }
+    // 没有正文的文字图元不该存在：清空提交等同于删除，撤销回到清空前的正文。
+    if (text.trimmed().isEmpty()) {
+        DeleteEmptiedItem(item, before);
+        if (m_view) {
+            m_view->setFocus();
+        }
         m_closing = false;
         return;
     }
@@ -121,6 +154,24 @@ void CanvasTextEditor::Cancel()
         return;
     }
     m_closing = true;
+    // 新建态按 Esc 等于没插入：这份空图元直接摘掉，撤销栈里不留记录。
+    if (m_newItem) {
+        TextItem* item = m_item.data();
+        m_newItem = false;
+        m_hasOriginalState = false;
+        CloseEditor();
+        if (item) {
+            if (m_scene && item->scene() == m_scene) {
+                m_scene->removeItem(item);
+            }
+            delete item;
+        }
+        if (m_view) {
+            m_view->setFocus();
+        }
+        m_closing = false;
+        return;
+    }
     // 预览已写回图元，Esc 要退回打开编辑前的正文与尺寸。
     if (m_item && m_hasOriginalState) {
         m_item->ApplyState(m_originalState);
@@ -149,6 +200,53 @@ void CanvasTextEditor::ApplyPreview()
             item->setPos(QPointF(rect.left(), rect.center().y() - size.height() / 2.0));
         }
     }
+    SyncEditorGeometry();
+}
+
+void CanvasTextEditor::SyncEditorGeometry()
+{
+    if (!m_edit || !m_item || !m_view) {
+        return;
+    }
+    const int minHeight = qMax(8, m_edit->font().pixelSize()) + 2 * EDITOR_MARGIN + 4;
+    QRect box = m_view->mapFromScene(m_item->mapRectToScene(m_item->ContentRect())).boundingRect();
+    box = box.adjusted(-EDITOR_MARGIN, -EDITOR_MARGIN, EDITOR_MARGIN, EDITOR_MARGIN);
+    box.setWidth(qMax(box.width(), 160));
+    box.setHeight(qMax(box.height(), minHeight));
+    if (box != m_edit->geometry()) {
+        m_edit->setGeometry(box);
+    }
+    m_edit->ensureCursorVisible();
+}
+
+void CanvasTextEditor::CommitNewItem(TextItem* item, const QString& text)
+{
+    if (!m_scene || !item) {
+        return;
+    }
+    if (text.trimmed().isEmpty()) {
+        // 没输入就等于没插入：不进撤销栈，直接摘掉这份空图元。
+        if (item->scene() == m_scene) {
+            m_scene->removeItem(item);
+        }
+        delete item;
+        return;
+    }
+    if (!m_scene->UndoStack()) {
+        return;
+    }
+    // 正文已经随预览写进图元，这里只补一条"添加文字"的撤销记录。
+    m_scene->UndoStack()->push(new AddItemCommand(m_scene, item, tr("Add text")));
+}
+
+void CanvasTextEditor::DeleteEmptiedItem(TextItem* item, const TextItemState& before)
+{
+    if (!m_scene) {
+        return;
+    }
+    // 先把正文还原成编辑前的样子再删：撤销回来的是一个有正文的图元，不是空壳。
+    item->ApplyState(before);
+    m_scene->RemoveItemsWithUndo({item});
 }
 
 void CanvasTextEditor::CloseEditor()

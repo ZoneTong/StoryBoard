@@ -253,6 +253,8 @@ class CanvasScene : public QGraphicsScene {
 
     void AddItemsWithUndo(const QList<CanvasItem*>& items, const QString& text);
     void CommitNewItem(CanvasItem* item, const QString& text);
+    // 删除一批图元并记成一条撤销记录（默认文案 "Delete item"）；没有撤销栈时直接摘除。
+    void RemoveItemsWithUndo(const QList<CanvasItem*>& items);
     void AttachItem(CanvasItem* item);
     void DetachItem(CanvasItem* item);
     void DeleteSelected();

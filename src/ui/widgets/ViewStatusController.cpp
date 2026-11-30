@@ -41,7 +41,6 @@ void ViewStatusController::UpdateModeUi()
     m_window->m_viewModeAct->setChecked(mode == ToolMode::VIEW);
     m_window->m_brushModeAct->setChecked(mode == ToolMode::BRUSH);
     m_window->m_editModeAct->setChecked(mode == ToolMode::EDIT);
-    m_window->m_textModeAct->setChecked(mode == ToolMode::TEXT);
 
     if (m_window->m_modeBadge) {
         m_window->m_modeBadge->setText(ToolModeName(mode));
@@ -64,10 +63,6 @@ void ViewStatusController::UpdateModeUi()
                                                           "double-click to select only that item · "
                                                           "all item properties live in the edit panel · "
                                                           "Space / middle button to pan the view"));
-            break;
-        case ToolMode::TEXT:
-            m_window->m_hintLabel->setText(
-                MainWindow::tr("Text mode: click the canvas to place text · set font, size, color and bold/italic"));
             break;
         }
     }
