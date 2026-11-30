@@ -41,6 +41,9 @@ class CurveItem : public LineAbstractItem {
     HandleSpecList CustomHandles() const override;
     bool BeginCustomHandleDrag(int handle, const QPointF& scenePos) override;
     bool ApplyCustomHandleDrag(int handle, const QPointF& scenePos) override;
+    // 笔迹中心线在场景里的实际形状：m_path 存的是基坐标，绘制时才按内容尺寸缩放并叠加
+    // 镜像，所以这里按同一条链路换算，闭合笔画取内域时不会漏掉缩放与翻转。
+    QPainterPath SceneCenterline() const;
     // 简化曲线：把当前路径拍平后按容差抽点并重新拟合；返回是否改变了几何。
     // 这是曲线独有的操作，不放在描线基类上，场景通过 Visitor 调用。
     bool SimplifyCurve(qreal tolerance);

@@ -161,6 +161,9 @@ CanvasSession* CanvasTabsController::CreateSession(bool activate)
     CanvasView* view = new CanvasView(scene);
     view->SetBrushColor(m_window->BrushColor());
     view->SetBrushWidth(m_window->BrushWidth());
+    view->SetFillStyle(m_window->m_fillStyle);
+    view->SetFillColor(m_window->m_fillColor);
+    view->SetStrokeStyle(m_window->m_strokeStyle);
     view->SetStrokeSmoothing(m_window->Settings().strokeSmoothing);
     view->SetCanvasColor(m_window->Settings().canvasColor);
     view->SetMode(ToolMode::VIEW);

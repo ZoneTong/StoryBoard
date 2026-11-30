@@ -1,13 +1,19 @@
 #include "canvas/controllers/CanvasStrokeController.h"
 
+#include "app/LifecycleLog.h"
+#include "app/LogLevel.h"
+#include "app/LogService.h"
 #include "canvas/CanvasView.h"
+#include "canvas/controllers/ClosedStrokeConversion.h"
 #include "items/CanvasItem.h"
 #include "items/lines/CurveItem.h"
 #include "items/lines/StraightLineItem.h"
+#include "items/polygon/PolygonItem.h"
 #include "items/shapes/ShapeAbstractItem.h"
 #include "scene/CanvasScene.h"
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QJsonObject>
 #include <QLineF>
 #include <QVector>
@@ -129,6 +135,11 @@ void CanvasStrokeController::FinishStroke()
         return;
     }
 
+    // 闭合笔画的面积转换：落成多边形后原笔画与其余连通块都不保留。
+    if (TryConvertClosedStroke(stroke)) {
+        return;
+    }
+
     // 起笔 / 收笔各自落在图形内或贴边 12px 内时建立绑定；起止落在同一个图形里不当连接。
     CanvasItem* startTarget = m_scene->ItemByUid(m_startTargetUid);
     CanvasItem* endTarget = m_scene->BindableShapeAt(m_view->mapToScene(m_lastViewportPos), 12.0);
@@ -184,6 +195,54 @@ void CanvasStrokeController::FinishStroke()
     }
     m_scene->CommitNewItem(stroke, TrView("Add stroke"));
     m_view->RefreshCursor();
+}
+
+bool CanvasStrokeController::TryConvertClosedStroke(CurveItem* stroke)
+{
+    // 只有手绘笔画参与转换：图片线稿化的曲线是程序生成的几何，不该被"闭合"改写。
+    if (!stroke || stroke->StrokeSource() != CurveSource::HAND_DRAWN) {
+        return false;
+    }
+    // 填充为"无"时不产出图元；此时只有 EVENT 日志开着才值得算一遍区域供校准。
+    const bool fillEnabled = m_fillStyle != FillStyle::NONE;
+    if (!fillEnabled && !LogService::ShouldLog(LogLevel::LOG_EVENT)) {
+        return false;
+    }
+
+    QElapsedTimer timer;
+    timer.start();
+    ClosedStroke::Style style;
+    style.fillColor = m_fillColor;
+    style.fillStyle = m_fillStyle;
+    style.strokeColor = stroke->StrokeColor();
+    style.strokeWidth = stroke->StrokeWidth();
+    style.strokeStyle = m_strokeStyle;
+    ClosedStroke::Result result = ClosedStroke::Convert(*stroke, style);
+
+    if (!fillEnabled) {
+        // 能转但不转：日志里记 fillNone，和"未闭合"区分开。
+        delete result.item;
+        result.item = nullptr;
+        if (QStringLiteral("ok") == result.reason) {
+            result.reason = QStringLiteral("fillNone");
+        }
+    }
+
+    if (LogService::ShouldLog(LogLevel::LOG_EVENT)) {
+        LifecycleLog::LogEdit(
+            m_scene->LogUid(), m_scene->LogLabel(), QStringLiteral("Closed stroke conversion"),
+            ClosedStroke::Describe(result) +
+                QStringLiteral(" ms=%1 fill=%2").arg(timer.elapsed()).arg(static_cast<int>(m_fillStyle)));
+    }
+    if (!result.item) {
+        return false;
+    }
+
+    m_scene->removeItem(stroke);
+    delete stroke;
+    m_scene->CommitNewItem(result.item, TrView("Add polygon"));
+    m_view->RefreshCursor();
+    return true;
 }
 
 void CanvasStrokeController::CancelStroke()

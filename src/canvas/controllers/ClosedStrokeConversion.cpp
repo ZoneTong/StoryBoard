@@ -1,0 +1,211 @@
+#include "canvas/controllers/ClosedStrokeConversion.h"
+
+#include "items/lines/CurveItem.h"
+#include "items/polygon/PolygonItem.h"
+#include "ops/PathRegions.h"
+
+#include <QLineF>
+#include <QList>
+#include <QPolygonF>
+#include <QTransform>
+#include <QtMath>
+
+namespace {
+
+// 首尾间距：太小会把"回勾"也当闭合，太大会把明显有缺口的笔画闭合成长弦。
+constexpr qreal MIN_GAP = 6.0;
+constexpr qreal GAP_WIDTH_FACTOR = 1.5;
+// 小于一个笔宽见方的面积只是笔尖抖动，不生成多边形。
+constexpr qreal MIN_AREA_BASE = 9.0;
+// 外接框任一边小于图元最小尺寸（8px）时，缩放与顶点拖动都没有可操作空间。
+constexpr qreal MIN_SIDE = 8.0;
+// 轮廓元素上限：超过这个量级说明笔迹本身已经异常，直接回退，避免拆块卡住界面。
+constexpr int MAX_ELEMENTS = 4000;
+// 单块轮廓的顶点上限：超出后按等间隔抽稀，保证命中判定与布尔运算不会被上万个点拖慢。
+constexpr int MAX_RING_VERTICES = 512;
+
+// 首尾点距：路径元素的首点与末点就是笔迹的起止点。
+bool EndPointGap(const QPainterPath& path, qreal* gap)
+{
+    const int count = path.elementCount();
+    if (count < 2) {
+        return false;
+    }
+    const QPointF first = path.elementAt(0);
+    const QPointF last = path.elementAt(count - 1);
+    *gap = QLineF(first, last).length();
+    return true;
+}
+
+// 重建纯折线填充路径：simplified() 的结果按子路径拍平成多边形，并显式闭合，
+// 保证 PolygonItem 的偶奇填充与描边都能用同一条路径。
+QPainterPath PolylineFill(const QPainterPath& path, int* elements)
+{
+    QPainterPath poly;
+    poly.setFillRule(Qt::OddEvenFill);
+    int count = 0;
+    for (const QPolygonF& ring : path.toSubpathPolygons()) {
+        if (ring.size() < 3) {
+            continue;
+        }
+        poly.addPolygon(ring);
+        poly.closeSubpath();
+        count += ring.size();
+    }
+    if (elements) {
+        *elements = count;
+    }
+    return poly;
+}
+
+// 顶点过多时按等间隔抽稀：每环保留不超过 maxVertices 个点，孔洞与外环各自独立。
+QPainterPath DecimateRings(const QPainterPath& path, int maxVertices, int* vertices)
+{
+    QPainterPath result;
+    result.setFillRule(Qt::OddEvenFill);
+    int total = 0;
+    for (const QPolygonF& ring : path.toSubpathPolygons()) {
+        if (ring.size() < 3) {
+            continue;
+        }
+        const int stride = qMax(1, (ring.size() + maxVertices - 1) / maxVertices);
+        QPolygonF decimated;
+        for (int i = 0; i < ring.size(); i += stride) {
+            decimated.append(ring.at(i));
+        }
+        if (decimated.size() < 3) {
+            decimated = ring;
+        }
+        result.addPolygon(decimated);
+        result.closeSubpath();
+        total += decimated.size();
+    }
+    if (vertices) {
+        *vertices = total;
+    }
+    return result;
+}
+
+// 取面积最大的一块连通区域；角点接触不算连通（由 PathRegions 保证）。
+QPainterPath LargestPart(const QList<QPainterPath>& parts, qreal* area)
+{
+    QPainterPath best;
+    qreal bestArea = -1.0;
+    for (const QPainterPath& part : parts) {
+        const qreal partArea = PathRegions::Area(part);
+        if (partArea > bestArea) {
+            bestArea = partArea;
+            best = part;
+        }
+    }
+    if (area) {
+        *area = bestArea;
+    }
+    return best;
+}
+
+} // namespace
+
+ClosedStroke::Result ClosedStroke::Convert(const CurveItem& stroke, const Style& style)
+{
+    Result result;
+    result.gapLimit = qMax(MIN_GAP, GAP_WIDTH_FACTOR * stroke.StrokeWidth());
+    result.minArea = qMax(MIN_AREA_BASE, style.strokeWidth * style.strokeWidth);
+
+    const QPainterPath centerline = stroke.SceneCenterline();
+    if (centerline.isEmpty() || !EndPointGap(centerline, &result.gap)) {
+        result.reason = QStringLiteral("degeneratePath");
+        return result;
+    }
+    result.length = centerline.length();
+    if (result.gap > result.gapLimit) {
+        result.reason = QStringLiteral("notClosed");
+        return result;
+    }
+
+    // 闭合后先合并自交、把曲线拍平，再按子路径重建纯折线：后面拆块与取面积都只认折线。
+    QPainterPath closed = centerline;
+    closed.closeSubpath();
+    const QPainterPath simplified = closed.simplified();
+    if (simplified.isEmpty() || simplified.elementCount() < 3) {
+        result.reason = QStringLiteral("degeneratePath");
+        return result;
+    }
+    if (simplified.elementCount() > MAX_ELEMENTS) {
+        result.reason = QStringLiteral("tooManyElements");
+        return result;
+    }
+
+    int elements = 0;
+    const QPainterPath fill = PolylineFill(simplified, &elements);
+    result.elements = elements;
+    if (fill.isEmpty()) {
+        result.reason = QStringLiteral("degeneratePath");
+        return result;
+    }
+
+    const QList<QPainterPath> parts = PathRegions::SplitDisjoint(fill);
+    result.parts = parts.size();
+    if (parts.isEmpty()) {
+        result.reason = QStringLiteral("emptyRegion");
+        return result;
+    }
+
+    const QPainterPath largest = LargestPart(parts, &result.area);
+    if (largest.isEmpty() || result.area <= 0.0) {
+        result.reason = QStringLiteral("emptyRegion");
+        return result;
+    }
+    if (result.area < result.minArea) {
+        result.reason = QStringLiteral("tinyArea");
+        return result;
+    }
+
+    int vertices = 0;
+    const QPainterPath outline = DecimateRings(largest, MAX_RING_VERTICES, &vertices);
+    if (outline.isEmpty() || vertices < 3) {
+        result.reason = QStringLiteral("degeneratePath");
+        return result;
+    }
+    result.vertices = vertices;
+    result.rings = outline.toSubpathPolygons().size();
+    result.bounds = outline.boundingRect();
+    if (result.bounds.width() < MIN_SIDE || result.bounds.height() < MIN_SIDE) {
+        result.reason = QStringLiteral("boundsTooSmall");
+        return result;
+    }
+
+    PolygonItem::Layer layer;
+    layer.path = outline;
+    layer.fill = style.fillColor.isValid() ? style.fillColor : style.strokeColor;
+    layer.stroke = style.strokeColor;
+    layer.strokeWidth = qMax<qreal>(0.5, style.strokeWidth);
+    layer.filled = true;
+    layer.role = PolygonItem::LayerRole::FILLED_AREA;
+    // 一个多边形一层：外环与孔洞在同一条路径里，偶奇填充自动扣洞。
+    result.item = new PolygonItem({layer}, style.fillStyle, style.strokeStyle);
+    result.reason = QStringLiteral("ok");
+    return result;
+}
+
+QString ClosedStroke::Describe(const Result& result)
+{
+    const QRectF& bounds = result.bounds;
+    return QStringLiteral("reason=%1 gap=%2/%3 elements=%4 len=%5 area=%6/%7 parts=%8 rings=%9 vertices=%10 "
+                          "bounds=%11,%12 %13x%14 converted=%15")
+        .arg(result.reason)
+        .arg(result.gap, 0, 'f', 1)
+        .arg(result.gapLimit, 0, 'f', 1)
+        .arg(result.elements)
+        .arg(result.length, 0, 'f', 1)
+        .arg(result.area, 0, 'f', 1)
+        .arg(result.minArea, 0, 'f', 1)
+        .arg(result.parts)
+        .arg(result.rings)
+        .arg(result.vertices)
+        .arg(bounds.x(), 0, 'f', 1)
+        .arg(bounds.y(), 0, 'f', 1)
+        .arg(bounds.width(), 0, 'f', 1)
+        .arg(bounds.height(), 0, 'f', 1)
+        .arg(result.item ? QStringLiteral("true") : QStringLiteral("false"));
+}

@@ -47,6 +47,12 @@ QIcon StyleController::FillStyleIcon(FillStyle style, const QColor& color, int l
 void StyleController::SetFillStyle(FillStyle style)
 {
     m_window->m_fillStyle = style;
+    // 画笔靠这份样式判断闭合笔画要不要落成多边形：所有画布标签一起更新。
+    m_window->ForEachView([style](CanvasView* view) {
+        if (view) {
+            view->SetFillStyle(style);
+        }
+    });
     RememberToolStyle();
     UpdateFillActions();
     ApplyFillToSelection();
@@ -73,6 +79,11 @@ void StyleController::SetFillColor(const QColor& color)
     if (m_window->m_fillStyle == FillStyle::NONE) {
         m_window->m_fillStyle = FillStyle::SOLID;
     }
+    m_window->ForEachView([color](CanvasView* view) {
+        if (view) {
+            view->SetFillColor(color);
+        }
+    });
     RememberToolStyle();
     UpdateFillActions();
     ApplyFillToSelection();
@@ -130,6 +141,11 @@ void StyleController::ApplyStrokeWidthToSelection(qreal width)
 void StyleController::SetStrokeStyle(Qt::PenStyle style)
 {
     m_window->m_strokeStyle = style;
+    m_window->ForEachView([style](CanvasView* view) {
+        if (view) {
+            view->SetStrokeStyle(style);
+        }
+    });
     RememberToolStyle();
     UpdateStrokeStyleActions();
     ApplyPenStyleToSelection(style, MainWindow::tr("Change border style"));

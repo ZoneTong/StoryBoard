@@ -188,6 +188,21 @@ void CanvasView::SetBrushWidth(qreal width)
     m_stroke->SetBrushWidth(width);
 }
 
+void CanvasView::SetFillStyle(FillStyle style)
+{
+    m_stroke->SetFillStyle(style);
+}
+
+void CanvasView::SetFillColor(const QColor& color)
+{
+    m_stroke->SetFillColor(color);
+}
+
+void CanvasView::SetStrokeStyle(Qt::PenStyle style)
+{
+    m_stroke->SetStrokeStyle(style);
+}
+
 void CanvasView::SetStrokeSmoothing(qreal tolerance)
 {
     m_stroke->SetStrokeSmoothing(tolerance);

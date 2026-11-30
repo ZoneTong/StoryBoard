@@ -47,6 +47,10 @@ class CanvasView : public QGraphicsView {
 
     void SetBrushColor(const QColor& color);
     void SetBrushWidth(qreal width);
+    // 工具栏的填充 / 描线样式下发到画笔：闭合的笔画按它们落成多边形图元。
+    void SetFillStyle(FillStyle style);
+    void SetFillColor(const QColor& color);
+    void SetStrokeStyle(Qt::PenStyle style);
     QColor BrushColor() const { return m_stroke->BrushColor(); }
     qreal BrushWidth() const { return m_stroke->BrushWidth(); }
     // 画笔收尾自动平滑容差，单位为画布像素；0 表示关闭自动平滑。

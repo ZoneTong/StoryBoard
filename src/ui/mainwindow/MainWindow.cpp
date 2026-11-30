@@ -65,6 +65,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
     m_view = new CanvasView(m_scene);
     m_view->SetBrushColor(m_brushColor);
     m_view->SetBrushWidth(m_brushWidth);
+    m_view->SetFillStyle(m_fillStyle);
+    m_view->SetFillColor(m_fillColor);
+    m_view->SetStrokeStyle(m_strokeStyle);
     m_view->SetStrokeSmoothing(m_settings.strokeSmoothing);
     m_view->SetCanvasColor(m_settings.canvasColor);
 
