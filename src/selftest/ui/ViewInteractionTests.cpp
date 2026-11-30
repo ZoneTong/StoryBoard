@@ -193,6 +193,49 @@ void selftest::RunViewInteractionTests(Context& ctx)
     }
 
     {
+        // 画笔图元只由自己画过的轨迹决定：收笔压在图形边上也不吸附、不写绑定。
+        auto* rect = ShapeFactory::Create(ShapeType::RECTANGLE);
+        rect->SetContentSize(QSizeF(160.0, 120.0));
+        rect->setPos(QPointF(300.0, 150.0));
+        viewScene.AddItemsWithUndo({rect}, QStringLiteral("Add rect"));
+
+        view.SetBrushWidth(3.0);
+        const QPoint touchStart = view.mapFromScene(QPointF(120.0, 620.0));
+        const QPoint touchEnd = view.mapFromScene(QPointF(455.0, 210.0));
+        SendMouseEvent(view.viewport(), QEvent::MouseButtonPress, touchStart, Qt::LeftButton, Qt::LeftButton);
+        QPoint lastPoint = touchStart;
+        for (int i = 1; i <= 10; ++i) {
+            const int jitter = (i % 2 == 0) ? 4 : -4;
+            lastPoint = QPoint(touchStart.x() + (touchEnd.x() - touchStart.x()) * i / 10,
+                               touchStart.y() + (touchEnd.y() - touchStart.y()) * i / 10 + jitter);
+            SendMouseEvent(view.viewport(), QEvent::MouseMove, lastPoint, Qt::NoButton, Qt::LeftButton);
+        }
+        SendMouseEvent(view.viewport(), QEvent::MouseButtonRelease, touchEnd, Qt::LeftButton, Qt::NoButton);
+        QApplication::processEvents();
+
+        auto* touching = dynamic_cast<CurveItem*>(viewScene.CanvasItems().constLast());
+        ctx.Check(touching != nullptr, QStringLiteral("压着图形收笔仍落成曲线"),
+                  QString::number(viewScene.CanvasItemCount()));
+        if (touching) {
+            const QVector<QPointF> knots = touching->StrokePoints();
+            const QPointF endScene = knots.isEmpty() ? QPointF() : touching->mapToScene(knots.constLast());
+            const QPointF drawnEnd = view.mapToScene(lastPoint);
+            ctx.Check(touching->StartBinding().isEmpty() && touching->EndBinding().isEmpty(),
+                      QStringLiteral("画笔图元不绑定旁边的图形"));
+            ctx.Check(QLineF(endScene, drawnEnd).length() < 2.0, QStringLiteral("收笔停在画到的位置，不被吸到轮廓"),
+                      QStringLiteral("end=(%1,%2) drawn=(%3,%4)")
+                          .arg(endScene.x())
+                          .arg(endScene.y())
+                          .arg(drawnEnd.x())
+                          .arg(drawnEnd.y()));
+        }
+        viewUndo.undo();
+        viewUndo.undo();
+        ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("画笔与图形测试清理干净"),
+                  QString::number(viewScene.CanvasItemCount()));
+    }
+
+    {
         // 需求 7：画笔模式按 Esc 退出回编辑模式，正在画的笔画被取消不落库。
         view.SetMode(ToolMode::BRUSH);
         const QPoint escStrokeStart = view.mapFromScene(QPointF(200, 200));

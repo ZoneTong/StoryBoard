@@ -9,12 +9,10 @@
 #include "items/lines/CurveItem.h"
 #include "items/lines/StraightLineItem.h"
 #include "items/polygon/PolygonItem.h"
-#include "items/shapes/ShapeAbstractItem.h"
 #include "scene/CanvasScene.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
-#include <QJsonObject>
 #include <QLineF>
 #include <QVector>
 #include <QtMath>
@@ -93,15 +91,6 @@ bool CanvasStrokeController::BeginStroke(const QPoint& viewportPos)
     stroke->BeginStroke(m_view->mapToScene(viewportPos), m_brushColor, m_brushWidth);
     m_scene->addItem(stroke);
     m_activeStroke = stroke;
-    m_startTargetUid.clear();
-    m_lastViewportPos = viewportPos;
-    // 起笔落在图形上或紧贴图形边缘：记下目标 uid，收笔成直线时把这一端绑上去。
-    if (CanvasItem* target = m_scene->BindableShapeAt(m_view->mapToScene(viewportPos), 12.0)) {
-        m_startTargetUid = target->Uid();
-        m_scene->SetBindingHighlight(target);
-    } else {
-        m_scene->SetBindingHighlight(nullptr);
-    }
     m_scene->clearSelection();
     return true;
 }
@@ -112,8 +101,6 @@ void CanvasStrokeController::AppendPoint(const QPoint& viewportPos)
         return;
     }
     m_activeStroke->AppendScenePoint(m_view->mapToScene(viewportPos));
-    m_lastViewportPos = viewportPos;
-    m_scene->SetBindingHighlight(m_scene->BindableShapeAt(m_view->mapToScene(viewportPos), 12.0));
     m_view->viewport()->update();
 }
 
@@ -135,39 +122,11 @@ void CanvasStrokeController::FinishStroke()
         return;
     }
 
-    // 闭合笔画的面积转换：落成多边形后原笔画与其余连通块都不保留。
+    // 画笔落下的图元只由自己画过的轨迹决定：不吸附、不绑定旁边任何图元，
+    // 端点不会被拉到别人的轮廓上，邻近图元移动时笔迹也不会跟着变形。
     if (TryConvertClosedStroke(stroke)) {
         return;
     }
-
-    // 起笔 / 收笔各自落在图形内或贴边 12px 内时建立绑定；起止落在同一个图形里不当连接。
-    CanvasItem* startTarget = m_scene->ItemByUid(m_startTargetUid);
-    CanvasItem* endTarget = m_scene->BindableShapeAt(m_view->mapToScene(m_lastViewportPos), 12.0);
-    if (startTarget == endTarget) {
-        endTarget = nullptr;
-    }
-    m_startTargetUid.clear();
-    auto bindingFor = [](const CanvasItem* target, const QPointF& attached) {
-        QJsonObject binding;
-        binding.insert(QStringLiteral("elementId"), target->Uid());
-        binding.insert(QStringLiteral("focus"), CanvasScene::OutlineFocusForPoint(target, attached));
-        binding.insert(QStringLiteral("gap"), 4.0);
-        return binding;
-    };
-    // 把两端吸附到目标真实轮廓并写入绑定；每端按自己的落点找最近的轮廓点，
-    // 矩形四角、椭圆弧和多边形边都能吸，两端都不靠图形时不动。
-    auto attachEnds = [&](LineAbstractItem* line, QPointF start, QPointF end) {
-        if (startTarget) {
-            start = CanvasScene::AttachmentPoint(startTarget, start, 4.0);
-            line->MoveEndpoint(true, start);
-            line->SetStartBinding(bindingFor(startTarget, start));
-        }
-        if (endTarget) {
-            end = CanvasScene::AttachmentPoint(endTarget, end, 4.0);
-            line->MoveEndpoint(false, end);
-            line->SetEndBinding(bindingFor(endTarget, end));
-        }
-    };
 
     // 需求 8：画笔模式画出的近似直线的笔画直接落成直线类型图元。
     // 需求 20：笔画收尾后节点已被平移到图元局部坐标，必须经 mapToScene
@@ -180,7 +139,6 @@ void CanvasStrokeController::FinishStroke()
         auto* line = new StraightLineItem();
         line->SetEndpoints(a, b, stroke->StrokeColor(), stroke->StrokeWidth());
         line->SetStrokePattern(stroke->strokePattern());
-        attachEnds(line, a, b);
         m_scene->removeItem(stroke);
         delete stroke;
         m_scene->CommitNewItem(line, TrView("Add stroke"));
@@ -188,11 +146,6 @@ void CanvasStrokeController::FinishStroke()
         return;
     }
 
-    // 曲线同样只绑两端：起笔与收笔靠图形时贴到边缘，中间节点不受影响。
-    const QVector<QPointF> knots = stroke->StrokePoints();
-    if (knots.size() >= 2) {
-        attachEnds(stroke, stroke->mapToScene(knots.constFirst()), stroke->mapToScene(knots.constLast()));
-    }
     m_scene->CommitNewItem(stroke, TrView("Add stroke"));
     m_view->RefreshCursor();
 }
