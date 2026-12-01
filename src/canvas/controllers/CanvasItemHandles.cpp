@@ -158,13 +158,29 @@ int CanvasItemHandles::HitAt(const QPointF& pos) const
         return IsAngleKnob(spec) ? HitAngleKnob(spec, pos) : HitRect(spec.id).contains(pos);
     };
 
-    // 角度旋钮（三角形 / 平行四边形 / 菱形的内角）按到中心的距离取最近的一个；
-    // onRect 单独记“指针正压在旋钮方块上”，用来和角上的缩放手柄分胜负。
+    // 指针正压在看得到的旋钮方块上，旋钮优先：顶点旋钮常与缩放手柄只隔几像素，
+    // 按“点在哪块方块上”定归属，才不会出现“点了小方块却拖成缩放”的死方块。
+    int rectKnob = CanvasItem::NO_HANDLE;
+    qreal rectDistance = 0.0;
+    for (const HandleSpec& spec : specs) {
+        if (!Rect(spec.id).contains(pos)) {
+            continue;
+        }
+        const qreal distance = QLineF(spec.position, pos).length();
+        if (rectKnob == CanvasItem::NO_HANDLE || distance < rectDistance) {
+            rectKnob = spec.id;
+            rectDistance = distance;
+        }
+    }
+    if (rectKnob != CanvasItem::NO_HANDLE) {
+        return rectKnob;
+    }
+
+    // 方块外扩的命中区里，旋钮与缩放手柄按到中心的距离比远近。
     int knobHit = CanvasItem::NO_HANDLE;
     qreal knobDistance = 0.0;
-    bool knobOnRect = false;
     for (const HandleSpec& spec : specs) {
-        if (!IsAngleKnob(spec) || !hitSpec(spec)) {
+        if (!hitSpec(spec)) {
             continue;
         }
         const qreal distance = QLineF(spec.position, pos).length();
@@ -172,31 +188,23 @@ int CanvasItemHandles::HitAt(const QPointF& pos) const
             knobHit = spec.id;
             knobDistance = distance;
         }
-        knobOnRect = knobOnRect || Rect(spec.id).contains(pos);
     }
 
-    // 选择框上的手柄同样取最近的一个（重合时中心距离才是可比较的判据）。
     int handleHit = CanvasItem::NO_HANDLE;
     qreal handleDistance = 0.0;
-    bool handleOnRect = false;
-    auto considerHandle = [this, &pos, &handleHit, &handleDistance, &handleOnRect](int handle) {
+    auto considerHandle = [this, &pos, &handleHit, &handleDistance](int handle) {
         const qreal distance = QLineF(Center(handle), pos).length();
         if (handleHit == CanvasItem::NO_HANDLE || distance < handleDistance) {
             handleHit = handle;
             handleDistance = distance;
         }
-        handleOnRect = handleOnRect || Rect(handle).contains(pos);
     };
-    bool hidesTop = false;
-    for (const HandleSpec& spec : specs) {
-        if (spec.replacesTopHandle) {
-            hidesTop = true;
-        } else if (!IsAngleKnob(spec) && hitSpec(spec)) {
-            considerHandle(spec.id);
-        }
-    }
-    // 直线这类没有外接框的图元不参与八个缩放手柄与旋转手柄的命中，只留两端点。
+    // 直线这类没有外接框的图元不参与八个缩放手柄与旋转手柄的命中，只留自定义句柄。
     if (m_item->HasSelectionFrame()) {
+        bool hidesTop = false;
+        for (const HandleSpec& spec : specs) {
+            hidesTop = hidesTop || spec.replacesTopHandle;
+        }
         for (int handle = CanvasItem::TOP_LEFT; handle <= CanvasItem::ROTATION; ++handle) {
             if (handle == CanvasItem::TOP && hidesTop) {
                 continue;
@@ -207,16 +215,8 @@ int CanvasItemHandles::HitAt(const QPointF& pos) const
         }
     }
 
-    // 内角旋钮就贴在角的顶点内侧，和角上的缩放手柄只隔几像素：指针压在哪一个的方块上，
-    // 就归哪一方；只有都落在对方外扩的命中区里时，才回到“到各自中心的距离”比远近。
-    // 这样既不丢缩放手柄，也不会让用户“明明点在旋钮上却拖成了缩放”。
-    if (knobHit != CanvasItem::NO_HANDLE) {
-        if (knobOnRect != handleOnRect) {
-            return knobOnRect ? knobHit : handleHit;
-        }
-        if (handleHit == CanvasItem::NO_HANDLE || knobDistance <= handleDistance) {
-            return knobHit;
-        }
+    if (knobHit != CanvasItem::NO_HANDLE && (handleHit == CanvasItem::NO_HANDLE || knobDistance <= handleDistance)) {
+        return knobHit;
     }
     return handleHit;
 }

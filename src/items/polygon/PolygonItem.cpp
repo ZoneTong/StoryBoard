@@ -8,13 +8,76 @@
 #include <QPainterPathStroker>
 #include <QTransform>
 
+#include <algorithm>
+#include <cmath>
+
 namespace {
 
 // 顶点旋钮的显示上限：轮廓点很多（手绘闭合转换来的多边形可能有上百个拐点）时，
-// 按等间距抽稀只画这么多旋钮，句柄 id 仍按全量顶点下标编号，抽稀不影响命中语义。
+// 只挑这么多旋钮，句柄 id 仍按全量顶点下标编号，挑选不影响命中语义。
 constexpr int MAX_VERTEX_KNOBS = 32;
 // 每个环（外轮廓 / 孔洞）至少留三个旋钮，否则这个环就调不动形状了。
 constexpr int MIN_KNOBS_PER_RING = 3;
+// 两个旋钮的最小间距（按旋钮尺寸的倍数）：命中按"点在哪块方块上"定归属，
+// 挤在一起的方块必然有一个抓不到，所以宁可少画几个，也要保证画出来的都能拖。
+constexpr qreal KNOB_SPACING_FACTOR = 1.7;
+
+// 顶点转角（0 表示与前后共线）：越尖的拐点越值得给旋钮。
+qreal TurnAngle(const QPointF& previous, const QPointF& current, const QPointF& next)
+{
+    const QPointF before = current - previous;
+    const QPointF after = next - current;
+    const qreal beforeLength = std::hypot(before.x(), before.y());
+    const qreal afterLength = std::hypot(after.x(), after.y());
+    if (beforeLength < 1e-6 || afterLength < 1e-6) {
+        return 0.0;
+    }
+    const qreal cross = (before.x() * after.y() - before.y() * after.x()) / (beforeLength * afterLength);
+    const qreal dot = (before.x() * after.x() + before.y() * after.y()) / (beforeLength * afterLength);
+    return std::abs(std::atan2(cross, dot));
+}
+
+// 挑旋钮：先挑最尖的拐点，再按最小间距过滤，最后补足每环下限。
+// 返回按顶点下标升序排列，保证同一个顶点在拖动前后拿到同一个句柄 id。
+QVector<int> PickKnobs(const QPolygonF& ring, int allowed, qreal minSpacing)
+{
+    const int count = ring.size();
+    QVector<qreal> angles(count, 0.0);
+    QVector<int> order;
+    order.reserve(count);
+    for (int i = 0; i < count; ++i) {
+        angles[i] = TurnAngle(ring.at((i + count - 1) % count), ring.at(i), ring.at((i + 1) % count));
+        order.append(i);
+    }
+    std::stable_sort(order.begin(), order.end(),
+                     [&angles](int first, int second) { return angles.at(first) > angles.at(second); });
+
+    QVector<int> picked;
+    for (int index : std::as_const(order)) {
+        if (picked.size() >= allowed) {
+            break;
+        }
+        bool tooClose = false;
+        for (int existing : std::as_const(picked)) {
+            if (QLineF(ring.at(index), ring.at(existing)).length() < minSpacing) {
+                tooClose = true;
+                break;
+            }
+        }
+        if (!tooClose) {
+            picked.append(index);
+        }
+    }
+    // 间距筛完还不够下限（环很密 / 很小）时按顺序补，宁可挨一点也不让这个环调不动。
+    const int floor = qMin(MIN_KNOBS_PER_RING, count);
+    for (int i = 0; i < count && picked.size() < floor; ++i) {
+        if (!picked.contains(i)) {
+            picked.append(i);
+        }
+    }
+    std::sort(picked.begin(), picked.end());
+    return picked;
+}
 
 // 环几何：去掉子路径末尾与首点重合的闭合点，避免"拖了闭合点只动了一条边"。
 QList<QPolygonF> RingPolygons(const QPainterPath& path)
@@ -312,21 +375,22 @@ HandleSpecList PolygonItem::CustomHandles() const
         total += ring.size();
     }
     const QTransform toItem = LayerTransform();
+    // 间距按当前缩放下的旋钮尺寸算：命中的方块一重叠，就必然有一个抓不到。
+    const qreal minSpacing = KNOB_SPACING_FACTOR * HandleSize() * 0.8;
     int offset = 0;
     for (const QPolygonF& ring : rings) {
         const int count = ring.size();
         const int allowed =
             qBound(MIN_KNOBS_PER_RING, qMax(MIN_KNOBS_PER_RING, MAX_VERTEX_KNOBS * count / total), count);
-        const int stride = qMax(1, (count + allowed - 1) / allowed);
-        for (int i = 0; i < count; i += stride) {
+        for (int i : PickKnobs(ring, allowed, minSpacing)) {
             HandleSpec spec;
-            // 句柄 id 按全量顶点下标编号：抽稀只影响显示，不会让同一个顶点换 id。
+            // 句柄 id 按全量顶点下标编号：挑选只影响显示，不会让同一个顶点换 id。
             spec.id = CanvasItem::CUSTOM_0 + offset + i;
             spec.position = toItem.map(ring.at(i));
             spec.behavior = HandleBehavior::STATIC;
             spec.cursor = Qt::SizeAllCursor;
             spec.sizeScale = 0.8;
-            // 顶点与角上的缩放手柄只隔几像素：旋钮给一点额外命中留白，压在方块上优先归顶点。
+            // 顶点与角上的缩放手柄只隔几像素：旋钮给一点额外命中留白。
             spec.hitPadding = 4.0;
             specs.append(spec);
         }

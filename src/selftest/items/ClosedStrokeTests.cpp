@@ -1,3 +1,4 @@
+#include "canvas/controllers/CanvasItemHandles.h"
 #include "canvas/controllers/ClosedStrokeConversion.h"
 #include "items/CanvasItem.h"
 #include "items/lines/CurveItem.h"
@@ -18,6 +19,8 @@
 #include <QString>
 #include <QUndoStack>
 #include <QVector>
+#include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -114,6 +117,84 @@ void selftest::RunClosedStrokeTests(Context& ctx)
                   ClosedStroke::Describe(result));
         if (result.item) {
             delete result.item;
+        }
+        delete curve;
+    }
+
+    // 顶点旋钮按拐点挑选、互不挤压：密点轮廓上只挑真正的拐点，且画出来的方块都能抓得住。
+    {
+        QVector<QPointF> points;
+        const qreal tau = 6.283185307179586;
+        for (int i = 0; i < 160; ++i) {
+            const qreal angle = tau * i / 160.0;
+            const qreal radius = 40.0 + 3.0 * std::sin(9.0 * angle);
+            points.append(QPointF(120.0 + radius * std::cos(angle), 120.0 + radius * std::sin(angle)));
+        }
+        points.append(points.constFirst());
+        CurveItem* curve = MakeCurve(points, 3.0);
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item != nullptr, QStringLiteral("密点闭合笔画转成多边形"), ClosedStroke::Describe(result));
+        if (result.item) {
+            CanvasScene scene;
+            scene.SetMode(ToolMode::EDIT);
+            QUndoStack undo;
+            scene.SetUndoStack(&undo);
+            PolygonItem* polygon = result.item;
+            scene.AddItemsWithUndo({polygon}, QStringLiteral("Add polygon"));
+            polygon->setSelected(true);
+            const CanvasItemHandles handles(polygon);
+            const HandleSpecList specs = polygon->CustomHandles();
+            ctx.Check(specs.size() >= 3 && specs.size() <= 32, QStringLiteral("密点多边形的旋钮数量受控"),
+                      QStringLiteral("knobs=%1").arg(specs.size()));
+
+            qreal minDistance = 1e9;
+            for (int i = 0; i < specs.size(); ++i) {
+                for (int j = i + 1; j < specs.size(); ++j) {
+                    minDistance = qMin(minDistance, QLineF(specs.at(i).position, specs.at(j).position).length());
+                }
+            }
+            ctx.Check(minDistance >= 12.0, QStringLiteral("顶点旋钮之间留出可抓的间距"),
+                      QStringLiteral("minDist=%1 knobs=%2").arg(minDistance, 0, 'f', 1).arg(specs.size()));
+
+            int unreachable = 0;
+            int stuck = 0;
+            for (const HandleSpec& spec : specs) {
+                if (static_cast<CanvasItem::Handle>(handles.HitAt(spec.position)) !=
+                    static_cast<CanvasItem::Handle>(spec.id)) {
+                    ++unreachable;
+                }
+                const PolygonPathState before = polygon->PathState();
+                const bool began = polygon->BeginCustomHandleDrag(spec.id, spec.position);
+                const bool applied = polygon->ApplyCustomHandleDrag(spec.id, spec.position + QPointF(9.0, 9.0));
+                const PolygonPathState after = polygon->PathState();
+                polygon->ApplyPathState(before);
+                if (!began || !applied || after.paths == before.paths) {
+                    ++stuck;
+                }
+            }
+            ctx.Check(unreachable == 0, QStringLiteral("每个顶点旋钮都点得到"),
+                      QStringLiteral("unreachable=%1/%2").arg(unreachable).arg(specs.size()));
+            ctx.Check(stuck == 0, QStringLiteral("每个顶点旋钮拖动都生效"),
+                      QStringLiteral("stuck=%1/%2").arg(stuck).arg(specs.size()));
+
+            // 顶点常落在外接框的边上，正压在外框缩放手柄中心时也必须先认顶点方块。
+            int overlapped = 0;
+            int wrongPicked = 0;
+            for (const HandleSpec& spec : specs) {
+                for (int handle = CanvasItem::TOP_LEFT; handle <= CanvasItem::LEFT; ++handle) {
+                    if (QLineF(handles.Center(handle), spec.position).length() > 1.0) {
+                        continue;
+                    }
+                    ++overlapped;
+                    if (static_cast<CanvasItem::Handle>(handles.HitAt(spec.position)) !=
+                        static_cast<CanvasItem::Handle>(spec.id)) {
+                        ++wrongPicked;
+                    }
+                }
+            }
+            ctx.Check(wrongPicked == 0, QStringLiteral("与缩放手柄重叠的顶点旋钮仍优先"),
+                      QStringLiteral("overlapped=%1 wrong=%2").arg(overlapped).arg(wrongPicked));
+            delete polygon;
         }
         delete curve;
     }
