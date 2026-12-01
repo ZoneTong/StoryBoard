@@ -233,11 +233,19 @@ void CanvasScene::RefreshSelectionOrder()
             known.insert(m_selectionOrder.at(i).data());
         }
     }
-    // selectedItems 自带顺序沿用原实现，避免在这一步改变选中次序口径。
+    // 同一批新选中（框选 / 全选）按叠放自下而上追加，满足剪除与合并
+    // “以最底层为底”的口径；selectedItems() 自带顺序不保证叠放次序，
+    // 所以这里显式按 zValue 排序。逐个 Shift 点选每批只有一件，点击先后不变。
+    QList<CanvasItem*> batch;
     for (CanvasItem* item : selected) {
         if (!known.contains(item)) {
-            m_selectionOrder.append(item);
+            batch.append(item);
         }
+    }
+    std::stable_sort(batch.begin(), batch.end(),
+                     [](const CanvasItem* a, const CanvasItem* b) { return a->zValue() < b->zValue(); });
+    for (CanvasItem* item : std::as_const(batch)) {
+        m_selectionOrder.append(item);
     }
 }
 

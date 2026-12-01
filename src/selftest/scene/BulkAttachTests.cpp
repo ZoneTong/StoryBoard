@@ -116,7 +116,13 @@ void selftest::RunBulkAttachTests(Context& ctx)
             }
         }
     }
-    ctx.Check(order.size() == selected.size(), QStringLiteral("The selection order covers the selection"),
+    bool orderAscending = order.size() == selected.size();
+    for (int i = 1; i < order.size() && orderAscending; ++i) {
+        if (order.at(i - 1)->zValue() > order.at(i)->zValue()) {
+            orderAscending = false;
+        }
+    }
+    ctx.Check(orderAscending, QStringLiteral("The selection order follows the stacking order"),
               QStringLiteral("order=%1 selected=%2").arg(order.size()).arg(selected.size()));
 
     scene.clearSelection();
