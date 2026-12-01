@@ -123,6 +123,26 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         delete curve;
     }
 
+    // 引线穿进环再穿出去：环外的起笔引线只是轨迹，不许被闭进填充区，
+    // 也不许在交点处留下一截多余的曲线。
+    {
+        QVector<QPointF> points{QPointF(-80.0, 50.0),  QPointF(30.0, 50.0), QPointF(30.0, 0.0), QPointF(120.0, 0.0),
+                                QPointF(120.0, 100.0), QPointF(0.0, 100.0), QPointF(30.0, 40.0)};
+        CurveItem* curve = MakeCurve(points);
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item != nullptr && result.crossed,
+                  QStringLiteral("A lead-in tail still closes at the crossing"), ClosedStroke::Describe(result));
+        ctx.Check(result.bounds.left() > -1.0 && result.bounds.width() <= 130.0,
+                  QStringLiteral("The lead-in tail stays out of the filled loop"), ClosedStroke::Describe(result));
+        // 收笔斜切掉左下角一小块（约 2100），环本体仍然整块留着。
+        ctx.Check(result.area > 9000.0, QStringLiteral("The filled loop keeps the whole ring"),
+                  ClosedStroke::Describe(result));
+        if (result.item) {
+            delete result.item;
+        }
+        delete curve;
+    }
+
     // 顶点旋钮按拐点挑选、互不挤压：密点轮廓上只挑真正的拐点，且画出来的方块都能抓得住。
     {
         QVector<QPointF> points;
@@ -267,8 +287,9 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         ctx.Check(result.item != nullptr && result.reason == QStringLiteral("ok") && result.crossed,
                   QStringLiteral("A long tail crossing back closes at the intersection"),
                   ClosedStroke::Describe(result));
-        ctx.Check(result.area > 5000.0, QStringLiteral("That closure still takes the enclosed area"),
-                  ClosedStroke::Describe(result));
+        // 环外那几段只是轨迹：环是小三角形（50x40），尾巴不再被闭进来。
+        ctx.Check(result.area > 900.0 && result.bounds.height() <= 45.0,
+                  QStringLiteral("The crossing loop keeps exactly the enclosed area"), ClosedStroke::Describe(result));
         if (result.item) {
             delete result.item;
         }

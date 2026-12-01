@@ -27,6 +27,8 @@ constexpr int MAX_RING_VERTICES = 512;
 // 自交判定的逐对比较预算：一圈 1600 点大约 130 万对，正常笔迹远用不完，
 // 超长笔画到这里就放弃自交判定，收笔不至于因为 O(n²) 停顿。
 constexpr int MAX_PAIR_CHECKS = 400000;
+// 自交会成串出现（同一处被相邻几段各算一次），最多比对这么多个交点环就收手。
+constexpr int MAX_CROSSINGS = 32;
 
 // 首尾点距：路径元素的首点与末点就是笔迹的起止点。
 bool EndPointGap(const QPainterPath& path, qreal* gap)
@@ -66,9 +68,32 @@ bool BoxesOverlap(const QPointF& firstFrom, const QPointF& firstTo, const QPoint
     return first.intersects(second);
 }
 
-// 收笔与自身之前轨迹相交就必须落成多边形：从末段往回找最后一个交点，
-// 以交点截断，交点之后的尾巴丢掉。首尾靠拢只是兜底，不压过相交。
-bool SelfCrossing(const QPainterPath& path, QPolygonF* ring, int* tailIndex, QPointF* hit)
+// 交点在轨迹上的位置：head 段先经过、tail 段后经过，循环体就是 head+1 … tail 这一段。
+struct Crossing {
+    int head = -1;
+    int tail = -1;
+    QPointF hit;
+};
+
+// 交点切出的闭环：从交点沿轨迹一路走回交点。交点落在 head 段与 tail 段上，
+// 所以首尾两条边正好沿轨迹方向，环外那段轨迹（起笔的引线、收笔的尾巴）
+// 一点都不进环——笔迹只是轨迹，轨迹没围起来的地方不生成填充区。
+QPainterPath LoopBetween(const QPolygonF& ring, const Crossing& crossing)
+{
+    QPainterPath loop;
+    loop.setFillRule(Qt::OddEvenFill);
+    loop.moveTo(crossing.hit);
+    for (int i = crossing.head + 1; i <= crossing.tail; ++i) {
+        loop.lineTo(ring.at(i));
+    }
+    loop.lineTo(crossing.hit);
+    loop.closeSubpath();
+    return loop;
+}
+
+// 收笔与自身之前轨迹相交就必须落成多边形：取围出面积最大的那个交点环，
+// 环外的尾巴全部丢掉。首尾靠拢只是兜底，不压过相交。
+bool SelfCrossing(const QPainterPath& path, QPainterPath* loop, qreal* loopArea)
 {
     const QList<QPolygonF> rings = path.toSubpathPolygons();
     if (rings.isEmpty()) {
@@ -89,41 +114,46 @@ bool SelfCrossing(const QPainterPath& path, QPolygonF* ring, int* tailIndex, QPo
     // 判定是 O(n²)：超长笔画（几千个拍平点）会在这里卡住界面，给不了结论就按"没自交"处理，
     // 让调用方走首尾靠拢那条口径，宁可少转一次多边形，也不能收笔时顿一下。
     int budget = MAX_PAIR_CHECKS;
-    for (int i = count - 2; i >= 1; --i) {
+    int candidates = 0;
+    qreal bestArea = 0.0;
+    QPainterPath best;
+    QPointF hit;
+    for (int i = count - 2; i >= 2; --i) {
         for (int j = 0; j <= i - 2; ++j) {
             if (--budget < 0) {
-                return false;
+                break;
             }
             if (!BoxesOverlap(longest->at(i), longest->at(i + 1), longest->at(j), longest->at(j + 1))) {
                 continue;
             }
-            if (!SegmentHit(longest->at(i), longest->at(i + 1), longest->at(j), longest->at(j + 1), hit)) {
+            if (!SegmentHit(longest->at(i), longest->at(i + 1), longest->at(j), longest->at(j + 1), &hit)) {
                 continue;
             }
             // 交点落在起笔点且是首段：这只是收笔回到起点的自身接触，交给首尾靠拢口径。
-            if (j == 0 && QLineF(*hit, longest->at(0)).length() < 0.5) {
+            if (j == 0 && QLineF(hit, longest->at(0)).length() < 0.5) {
                 continue;
             }
-            *ring = *longest;
-            *tailIndex = i;
-            return true;
+            const QPainterPath candidate = LoopBetween(*longest, Crossing{j, i, hit});
+            const qreal candidateArea = qAbs(PathRegions::Area(candidate));
+            if (candidateArea > bestArea) {
+                bestArea = candidateArea;
+                best = candidate;
+            }
+            // 交点会成串出现（同一处自交被相邻几段各算一次），比对到一定数量就收手。
+            if (++candidates >= MAX_CROSSINGS) {
+                break;
+            }
+        }
+        if (budget < 0 || candidates >= MAX_CROSSINGS) {
+            break;
         }
     }
-    return false;
-}
-
-// 用交点把笔迹截断成闭合环：起点走到交点，再闭合回起点。
-QPainterPath ClosedAtCrossing(const QPolygonF& ring, int tailIndex, const QPointF& hit)
-{
-    QPainterPath closed;
-    closed.setFillRule(Qt::OddEvenFill);
-    closed.moveTo(ring.at(0));
-    for (int i = 1; i <= tailIndex; ++i) {
-        closed.lineTo(ring.at(i));
+    if (best.isEmpty() || bestArea <= 0.0) {
+        return false;
     }
-    closed.lineTo(hit);
-    closed.closeSubpath();
-    return closed;
+    *loop = best;
+    *loopArea = bestArea;
+    return true;
 }
 
 // 重建纯折线填充路径：simplified() 的结果按子路径拍平成多边形，并显式闭合，
@@ -243,18 +273,25 @@ ClosedStroke::Result ClosedStroke::Convert(const CurveItem& stroke, const Style&
     }
     result.length = centerline.length();
 
-    // 闭合口径：收笔与自身之前轨迹相交优先——相交就必须落成多边形，按交点截断；
-    // 没有相交时再看首尾是否靠拢（缺口小直接连线闭合成环）。
+    // 闭合口径：两条路都从真实笔迹上取环——自交按交点切环，首尾靠拢用一小段直线缝合。
+    // 两条都成立时取围出面积大的那个：圈内再画小圈、收笔回到起点的笔画，外圈才是有意画的区域。
+    QPainterPath crossingLoop;
+    qreal crossingArea = 0.0;
+    const bool hasCrossing = SelfCrossing(centerline, &crossingLoop, &crossingArea);
+    QPainterPath gapLoop;
+    qreal gapArea = 0.0;
+    const bool hasGap = result.gap <= result.gapLimit;
+    if (hasGap) {
+        gapLoop = centerline;
+        gapLoop.closeSubpath();
+        gapArea = qAbs(PathRegions::Area(gapLoop));
+    }
     QPainterPath closed;
-    QPolygonF ring;
-    int tailIndex = -1;
-    QPointF hit;
-    if (SelfCrossing(centerline, &ring, &tailIndex, &hit)) {
+    if (hasCrossing && (!hasGap || crossingArea > gapArea)) {
         result.crossed = true;
-        closed = ClosedAtCrossing(ring, tailIndex, hit);
-    } else if (result.gap <= result.gapLimit) {
-        closed = centerline;
-        closed.closeSubpath();
+        closed = crossingLoop;
+    } else if (hasGap) {
+        closed = gapLoop;
     } else {
         result.reason = QStringLiteral("notClosed");
         return result;
