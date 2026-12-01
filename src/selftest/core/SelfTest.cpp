@@ -104,6 +104,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunAlignmentTests(ctx);
     selftest::RunBulkAttachTests(ctx);
     selftest::RunOrphanReleaseTests(ctx);
+    selftest::RunSelectionOrderTests(ctx);
     selftest::RunAlignmentMenuTests(ctx);
     selftest::RunGroupBoolOpsTests(ctx);
     selftest::RunBoolOpsSemanticTests(ctx);
