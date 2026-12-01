@@ -43,6 +43,7 @@ void RunAlignmentTests(Context& ctx);
 void RunBulkAttachTests(Context& ctx);
 void RunOrphanReleaseTests(Context& ctx);
 void RunSelectionOrderTests(Context& ctx);
+void RunTextEditShortcutTests(Context& ctx);
 void RunAlignmentMenuTests(Context& ctx);
 void RunGroupBoolOpsTests(Context& ctx);
 void RunBoolOpsSemanticTests(Context& ctx);

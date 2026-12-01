@@ -264,6 +264,13 @@ void CanvasTextEditor::CloseEditor()
 
 bool CanvasTextEditor::eventFilter(QObject* watched, QEvent* event)
 {
+    if (watched == m_edit && event->type() == QEvent::ShortcutOverride) {
+        // 就地编辑期间画布的窗口级快捷键要让位给输入框：否则打字时按 Ctrl+A 会变成
+        // “全选画布图元”、Delete 会删掉图元、Ctrl+Z 撤销的是上一条画布命令。
+        // 接受这次 ShortcutOverride 就等于告诉快捷键系统“这个键我来处理”。
+        event->accept();
+        return true;
+    }
     if (watched == m_edit && event->type() == QEvent::KeyPress) {
         QKeyEvent* keyEvent = static_cast<QKeyEvent*>(event);
         if (keyEvent->key() == Qt::Key_Escape) {
