@@ -26,6 +26,9 @@ constexpr int EDITOR_MARGIN = 4;
 
 CanvasTextEditor::CanvasTextEditor(CanvasView* view, CanvasScene* scene) : QObject(view), m_view(view), m_scene(scene)
 {
+    if (view) {
+        QObject::connect(view, &CanvasView::zoomChanged, this, [this](qreal) { SyncToView(); });
+    }
 }
 
 bool CanvasTextEditor::BeginEdit(TextItem* item)
@@ -68,12 +71,7 @@ bool CanvasTextEditor::BeginEditInternal(TextItem* item)
     m_edit->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_edit->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
-    // 字体按图元字号 × 当前缩放换算成屏幕像素，看到的字与画布上的字一样大。
-    QFont font = item->TextFont();
-    const qreal zoom = m_view->Zoom();
-    const int pixel = qMax(8, qRound(qMax<qreal>(1.0, font.pointSizeF()) * zoom));
-    font.setPixelSize(pixel);
-    m_edit->setFont(font);
+    ApplyEditorFont();
     m_edit->setPlainText(item->TextContent());
 
     SyncEditorGeometry();
@@ -200,6 +198,31 @@ void CanvasTextEditor::ApplyPreview()
             item->setPos(QPointF(rect.left(), rect.center().y() - size.height() / 2.0));
         }
     }
+    SyncEditorGeometry();
+}
+
+void CanvasTextEditor::ApplyEditorFont()
+{
+    if (!m_edit || !m_item || !m_view) {
+        return;
+    }
+    // 字体按图元字号 × 当前缩放换算成屏幕像素，看到的字与画布上的字一样大。
+    QFont font = m_item->TextFont();
+    const qreal zoom = m_view->Zoom();
+    const int pixel = qMax(8, qRound(qMax<qreal>(1.0, font.pointSizeF()) * zoom));
+    if (m_edit->font().pixelSize() == pixel) {
+        return;
+    }
+    font.setPixelSize(pixel);
+    m_edit->setFont(font);
+}
+
+void CanvasTextEditor::SyncToView()
+{
+    if (!m_edit || !m_item || !m_view) {
+        return;
+    }
+    ApplyEditorFont();
     SyncEditorGeometry();
 }
 

@@ -529,6 +529,14 @@ void CanvasView::mouseReleaseEvent(QMouseEvent* event)
     m_scene->SyncContainerTexts();
 }
 
+void CanvasView::scrollContentsBy(int dx, int dy)
+{
+    QGraphicsView::scrollContentsBy(dx, dy);
+    if (m_textEditor) {
+        m_textEditor->SyncToView();
+    }
+}
+
 void CanvasView::SelectItemsInsideBand(const QPoint& from, const QPoint& to)
 {
     const QRect viewRect = QRect(from, to).normalized();

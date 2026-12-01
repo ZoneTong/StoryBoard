@@ -96,6 +96,8 @@ class CanvasView : public QGraphicsView {
     void keyReleaseEvent(QKeyEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
     void contextMenuEvent(QContextMenuEvent* event) override;
+    // 滚动（滚轮平移、抓手拖动）后内联编辑框要跟着图元走，否则会浮在原屏幕位置。
+    void scrollContentsBy(int dx, int dy) override;
 
   private:
     void UpdateCursor();

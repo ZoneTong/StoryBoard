@@ -24,6 +24,8 @@ class CanvasTextEditor : public QObject {
     void Commit();
     void Cancel();
     bool IsEditing() const { return m_edit != nullptr && m_item != nullptr; }
+    // 画布缩放 / 平移后重新贴合图元：不跟的话输入框会浮在原位置，看着像两处文字。
+    void SyncToView();
 
   protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -35,6 +37,8 @@ class CanvasTextEditor : public QObject {
     void ApplyPreview();
     // 编辑框跟着图元内容框走：换行或长行变高变宽时输入框同步放大，第二行不会看不见。
     void SyncEditorGeometry();
+    // 输入框字号按当前缩放换算成屏幕像素，缩放变化时重算。
+    void ApplyEditorFont();
     // 新建态提交：空正文丢弃，非空补一条添加记录。
     void CommitNewItem(TextItem* item, const QString& text);
     // 编辑后正文变空：图元不该继续存在，还原成编辑前的正文后整条删除（可撤销）。
