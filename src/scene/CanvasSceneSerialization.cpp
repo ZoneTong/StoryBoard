@@ -370,8 +370,22 @@ bool CanvasScene::FromJson(const QJsonObject& root, QString* errorMessage)
         loadedGroupIds.insert(it.key());
         loadedGroupIds.insert(it.value());
     }
-    for (int groupId : std::as_const(loadedGroupIds)) {
-        const QList<CanvasItem*> leaves = ItemsInGroupTree(groupId);
+    // 组号按升序处理，组图元一次分桶：此前每个组都全场景扫一遍并要求一次
+    // OutermostGroup，组多时是 O(组数 × 图元数)。拆散一个跨层组会把整棵子树的
+    // 图元组号清 0，摘掉的是它自己的父子边，所以按“外层组号”预分桶与逐组重算等价。
+    QList<int> orderedGroupIds = loadedGroupIds.values();
+    std::sort(orderedGroupIds.begin(), orderedGroupIds.end());
+    QHash<int, QList<CanvasItem*>> leavesByGroup;
+    for (CanvasItem* item : CanvasItems()) {
+        if (item->GroupId() > 0) {
+            const int outermost = OutermostGroup(item->GroupId());
+            if (outermost > 0) {
+                leavesByGroup[outermost].append(item);
+            }
+        }
+    }
+    for (int groupId : std::as_const(orderedGroupIds)) {
+        const QList<CanvasItem*> leaves = leavesByGroup.value(groupId);
         if (leaves.isEmpty()) {
             continue;
         }
