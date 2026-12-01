@@ -516,6 +516,8 @@ void RemoveItemsCommand::undo()
         return;
     }
 
+    // 批量恢复只刷新一次场景包围框，逐个 AttachItem 各自刷新会让撤销变成平方级。
+    CanvasScene::DeferredUpdateScope scope(m_scene);
     for (const QPointer<CanvasItem>& item : std::as_const(m_items)) {
         if (!item) {
             continue;
@@ -535,6 +537,7 @@ void RemoveItemsCommand::redo()
         return;
     }
 
+    CanvasScene::DeferredUpdateScope scope(m_scene);
     for (const QPointer<CanvasItem>& item : std::as_const(m_items)) {
         if (item) {
             m_scene->DetachItem(item);

@@ -5,6 +5,7 @@
 #include "items/ItemStack.h"
 #include "scene/GroupDomain.h"
 #include "scene/GroupState.h"
+#include "scene/ItemNameService.h"
 #include "scene/LayerDomain.h"
 
 #include <QGraphicsScene>
@@ -253,10 +254,29 @@ class CanvasScene : public QGraphicsScene {
 
     void AddItemsWithUndo(const QList<CanvasItem*>& items, const QString& text);
     void CommitNewItem(CanvasItem* item, const QString& text);
+    // 批量挂载 / 摘除期间推迟场景包围框重算与重绘通知，整批结束后统一补一次，
+    // 避免成千上万图元逐件触发一次全场景 ContentRect。
+    void BeginDeferredUpdates();
+    void EndDeferredUpdates();
+    // RAII 版本，异常安全；嵌套调用只在最外层生效。
+    class DeferredUpdateScope {
+      public:
+        explicit DeferredUpdateScope(CanvasScene* scene);
+        ~DeferredUpdateScope();
+        DeferredUpdateScope(const DeferredUpdateScope&) = delete;
+        DeferredUpdateScope& operator=(const DeferredUpdateScope&) = delete;
+
+      private:
+        CanvasScene* m_scene = nullptr;
+    };
     // 删除一批图元并记成一条撤销记录（默认文案 "Delete item"）；没有撤销栈时直接摘除。
     void RemoveItemsWithUndo(const QList<CanvasItem*>& items);
     void AttachItem(CanvasItem* item);
     void DetachItem(CanvasItem* item);
+    // 推迟期间按当前图元一次性建名称 / 高度索引（不含 except 自己）。
+    void EnsureDeferredIndexes(const CanvasItem* except);
+    // 与 ItemHeightPlanner::NextHeight 同口径：先取最大高度 +1，层满时回填第一个空位。
+    int NextDeferredHeight(int layerId, const QSet<int>& used) const;
     void DeleteSelected();
     void SelectAllItems();
     // mergeId 非空时命令标记为可合并（目前用于 nudge：连续方向键微调并成一条撤销记录）。
@@ -381,4 +401,14 @@ class CanvasScene : public QGraphicsScene {
     QList<QPointer<CanvasItem>> m_selectionOrder;
     QList<int> m_preferredLayerIds;
     QList<CanvasItem*> m_orphans;
+    // 批量更新推迟计数：>0 时 AttachItem / DetachItem 不重算包围框、不重绘、
+    // 不发 contentChanged，由最外层 EndDeferredUpdates 统一补一次。
+    int m_deferDepth = 0;
+    // 推迟期间的名称 / 高度索引，首次用到时按当前图元建表，之后随挂载摘除增量维护，
+    // 批量导入不再逐件全场景线性比对。
+    ItemNameService::NameIndex m_deferredNameIndex;
+    QHash<int, QSet<int>> m_deferredUsedHeights;
+    QHash<int, int> m_deferredMaxHeights;
+    bool m_deferredIndexReady = false;
+    bool m_deferredContentChanged = false;
 };

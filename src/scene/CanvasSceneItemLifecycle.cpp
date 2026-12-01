@@ -70,6 +70,82 @@ class ClearArrowBindingsCommand : public QUndoCommand {
 
 } // namespace
 
+void CanvasScene::BeginDeferredUpdates()
+{
+    ++m_deferDepth;
+}
+
+void CanvasScene::EndDeferredUpdates()
+{
+    if (m_deferDepth <= 0) {
+        return;
+    }
+    if (--m_deferDepth > 0) {
+        return;
+    }
+    if (!m_deferredContentChanged) {
+        return;
+    }
+    m_deferredContentChanged = false;
+    // 批量结束即丢弃索引，下一次批量按当时的图元集合重新建表，避免增量维护出错。
+    m_deferredIndexReady = false;
+    m_deferredUsedHeights.clear();
+    m_deferredMaxHeights.clear();
+    m_deferredNameIndex = ItemNameService::NameIndex();
+    UpdateSceneExtent();
+    update();
+    emit contentChanged();
+}
+
+CanvasScene::DeferredUpdateScope::DeferredUpdateScope(CanvasScene* scene) : m_scene(scene)
+{
+    if (m_scene) {
+        m_scene->BeginDeferredUpdates();
+    }
+}
+
+CanvasScene::DeferredUpdateScope::~DeferredUpdateScope()
+{
+    if (m_scene) {
+        m_scene->EndDeferredUpdates();
+    }
+}
+
+void CanvasScene::EnsureDeferredIndexes(const CanvasItem* except)
+{
+    if (m_deferredIndexReady) {
+        return;
+    }
+    m_deferredIndexReady = true;
+    const QList<CanvasItem*> items = CanvasItems();
+    m_deferredNameIndex.Rebuild(items, except);
+    m_deferredUsedHeights.clear();
+    m_deferredMaxHeights.clear();
+    for (CanvasItem* other : items) {
+        if (!other || other == except) {
+            continue;
+        }
+        m_deferredUsedHeights[other->LayerId()].insert(other->ZOrder());
+        int& maximum = m_deferredMaxHeights[other->LayerId()];
+        maximum = qMax(maximum, other->ZOrder());
+    }
+}
+
+int CanvasScene::NextDeferredHeight(int layerId, const QSet<int>& used) const
+{
+    const int maxHeight = scene_constants::MAX_ITEM_HEIGHT;
+    const int aboveTop = m_deferredMaxHeights.value(layerId, 0) + 1;
+    if (aboveTop <= maxHeight && !used.contains(aboveTop)) {
+        return aboveTop;
+    }
+    for (int height = 0; height <= maxHeight; ++height) {
+        if (!used.contains(height)) {
+            return height;
+        }
+    }
+    return -1;
+}
+
 void CanvasScene::AttachItem(CanvasItem* item)
 {
     if (!item) {
@@ -88,13 +164,32 @@ void CanvasScene::AttachItem(CanvasItem* item)
     if (!HasLayer(item->LayerId()) || item->LayerId() == BackgroundLayerId) {
         item->SetLayerId(m_layerDomain.ActiveLayerId());
     }
-    if (item->ZOrder() < 0 || item->ZOrder() > scene_constants::MAX_ITEM_HEIGHT ||
-        HeightUsedByOther(item->LayerId(), item->ZOrder(), item)) {
+    const bool deferred = m_deferDepth > 0;
+    if (deferred) {
+        EnsureDeferredIndexes(item);
+        QSet<int>& used = m_deferredUsedHeights[item->LayerId()];
+        if (item->ZOrder() < 0 || item->ZOrder() > scene_constants::MAX_ITEM_HEIGHT || used.contains(item->ZOrder())) {
+            const int height = NextDeferredHeight(item->LayerId(), used);
+            item->SetZOrder(height >= 0 ? height : 0);
+        }
+        used.insert(item->ZOrder());
+        int& maximum = m_deferredMaxHeights[item->LayerId()];
+        maximum = qMax(maximum, item->ZOrder());
+    } else if (item->ZOrder() < 0 || item->ZOrder() > scene_constants::MAX_ITEM_HEIGHT ||
+               HeightUsedByOther(item->LayerId(), item->ZOrder(), item)) {
         const int height = NextHeight(item->LayerId());
         item->SetZOrder(height >= 0 ? height : 0);
     }
     const QString existingName = item->CustomName().trimmed();
-    if (existingName.isEmpty()) {
+    if (deferred) {
+        // 批量挂载用索引查重，逐件线性扫描会把导入变回平方级。
+        if (existingName.isEmpty()) {
+            item->SetName(m_deferredNameIndex.Unique(item->TypeDisplayName()));
+        } else if (!m_deferredNameIndex.IsAvailable(existingName)) {
+            item->SetName(m_deferredNameIndex.UniqueFor(existingName));
+        }
+        m_deferredNameIndex.Insert(item->Name());
+    } else if (existingName.isEmpty()) {
         item->SetName(UniqueItemName(item->TypeDisplayName(), item));
     } else if (!IsItemNameAvailable(existingName, item)) {
         item->SetName(UniqueItemNameFor(existingName, item));
@@ -105,9 +200,13 @@ void CanvasScene::AttachItem(CanvasItem* item)
         LifecycleLog::LogItem(LogUid(), m_logLabel, QStringLiteral("Create"), *item);
     }
 
-    UpdateSceneExtent();
-    update();
-    emit contentChanged();
+    if (m_deferDepth > 0) {
+        m_deferredContentChanged = true;
+    } else {
+        UpdateSceneExtent();
+        update();
+        emit contentChanged();
+    }
 }
 
 void CanvasScene::RemoveItemsWithUndo(const QList<CanvasItem*>& items)
@@ -150,9 +249,17 @@ void CanvasScene::DetachItem(CanvasItem* item)
     }
     item->setSelected(false);
 
-    UpdateSceneExtent();
-    update();
-    emit contentChanged();
+    if (m_deferDepth > 0) {
+        if (m_deferredIndexReady) {
+            m_deferredNameIndex.Remove(item->Name());
+            m_deferredUsedHeights[item->LayerId()].remove(item->ZOrder());
+        }
+        m_deferredContentChanged = true;
+    } else {
+        UpdateSceneExtent();
+        update();
+        emit contentChanged();
+    }
 }
 
 void CanvasScene::DeleteSelected()
@@ -312,6 +419,10 @@ void CanvasScene::AddItemsWithUndo(const QList<CanvasItem*>& items, const QStrin
         EnsureLayerState();
     }
 
+    // 整批挂载共用一次包围框重算与重绘通知；撤销栈里的逐件 AddItemCommand
+    // 也落在同一个作用域内，批量导入不再按件数平方级刷新。
+    DeferredUpdateScope scope(this);
+
     // Repair any externally supplied duplicate heights before reserving new
     // slots. Every layer must expose exactly one item per height value.
     NormalizeAllHeights();
@@ -378,7 +489,6 @@ void CanvasScene::AddItemsWithUndo(const QList<CanvasItem*>& items, const QStrin
             AttachItem(item);
         }
     }
-    UpdateSceneExtent();
 }
 
 void CanvasScene::CommitNewItem(CanvasItem* item, const QString& text)

@@ -110,17 +110,122 @@ QString ItemNameService::UniqueFor(const QList<CanvasItem*>& items, const QStrin
     return prefix + QString::number(next);
 }
 
+void ItemNameService::NameIndex::Rebuild(const QList<CanvasItem*>& items, const CanvasItem* except)
+{
+    m_counts.clear();
+    m_maxSuffix.clear();
+    for (CanvasItem* item : items) {
+        if (item && item != except) {
+            Insert(item->Name());
+        }
+    }
+}
+
+void ItemNameService::NameIndex::Insert(const QString& name)
+{
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty()) {
+        return;
+    }
+    const QString key = trimmed.toCaseFolded();
+    m_counts[key] = m_counts.value(key) + 1;
+    const ParsedName parsed = ParseSuffix(trimmed);
+    const int maxSuffix = m_maxSuffix.value(parsed.baseKey, 0);
+    if (parsed.suffix > maxSuffix) {
+        m_maxSuffix.insert(parsed.baseKey, parsed.suffix);
+    }
+}
+
+void ItemNameService::NameIndex::Remove(const QString& name)
+{
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty()) {
+        return;
+    }
+    auto it = m_counts.find(trimmed.toCaseFolded());
+    if (it == m_counts.end()) {
+        return;
+    }
+    if (it.value() > 1) {
+        it.value() -= 1;
+    } else {
+        m_counts.erase(it);
+    }
+}
+
+bool ItemNameService::NameIndex::IsAvailable(const QString& name) const
+{
+    const QString trimmed = name.trimmed();
+    return trimmed.isEmpty() || !m_counts.contains(trimmed.toCaseFolded());
+}
+
+QString ItemNameService::NameIndex::Unique(const QString& base) const
+{
+    const QString typeName = base.trimmed();
+    return QStringLiteral("%1 %2").arg(typeName).arg(m_maxSuffix.value(typeName.toCaseFolded(), 0) + 1);
+}
+
+QString ItemNameService::NameIndex::UniqueFor(const QString& requested) const
+{
+    const QString trimmed = requested.trimmed();
+    if (trimmed.isEmpty()) {
+        return QString();
+    }
+    const ParsedName parsed = ParseSuffix(trimmed);
+    const int maxSuffix = qMax(parsed.suffix, m_maxSuffix.value(parsed.baseKey, 0));
+    const bool exactBase = m_counts.contains(parsed.baseKey);
+    int next = qMax(maxSuffix + 1, exactBase ? 2 : 1);
+    if (parsed.suffix > 0) {
+        next = qMax(next, parsed.suffix + 1);
+    }
+    return parsed.prefix + QString::number(next);
+}
+
+ItemNameService::NameIndex::ParsedName ItemNameService::NameIndex::ParseSuffix(const QString& name)
+{
+    ParsedName parsed;
+    QString base = name;
+    const int split = base.lastIndexOf(QLatin1Char(' '));
+    if (split > 0) {
+        bool ok = false;
+        const int value = base.mid(split + 1).toInt(&ok);
+        if (ok && value > 0) {
+            base = base.left(split).trimmed();
+            parsed.suffix = value;
+        }
+    }
+    if (base.isEmpty()) {
+        base = name;
+    }
+    parsed.prefix = base + QLatin1Char(' ');
+    parsed.baseKey = base.toCaseFolded();
+    return parsed;
+}
+
 void ItemNameService::AssignAutoNames(const QList<CanvasItem*>& items)
 {
+    NameIndex index;
+    index.Rebuild(items);
     for (CanvasItem* item : items) {
         if (!item) {
             continue;
         }
+        const QString currentName = item->Name();
         const QString existing = item->CustomName().trimmed();
+        // 先把自己的旧名字从索引里摘掉，等价于旧实现的“比对时排除自己”。
+        index.Remove(currentName);
         if (existing.isEmpty()) {
-            item->SetName(Unique(items, item->TypeDisplayName(), item));
-        } else if (!IsAvailable(items, existing, item)) {
-            item->SetName(UniqueFor(items, existing, item));
+            const QString assigned = index.Unique(item->TypeDisplayName());
+            item->SetName(assigned);
+            index.Insert(assigned);
+            continue;
+        }
+        if (!index.IsAvailable(existing)) {
+            const QString assigned = index.UniqueFor(existing);
+            item->SetName(assigned);
+            index.Insert(assigned);
+        } else {
+            index.Insert(currentName);
         }
     }
 }
