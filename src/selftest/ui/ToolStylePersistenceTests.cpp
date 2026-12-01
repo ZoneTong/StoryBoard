@@ -51,7 +51,7 @@ void selftest::RunToolStylePersistenceTests(Context& ctx)
     ctx.Check(saved && reloaded.toolbarFillStyle == static_cast<int>(FillStyle::HACHURE) &&
                   reloaded.toolbarFillColor == QColor(QStringLiteral("#123456")) &&
                   reloaded.toolbarStrokeStyle == static_cast<int>(Qt::DashLine),
-              QStringLiteral("工具栏填充样式、填充色、描线样式写入设置文件并可读回"),
+              QStringLiteral("Toolbar fill style, fill color and stroke pattern persist and read back"),
               QStringLiteral("style=%1/%2/%3")
                   .arg(reloaded.toolbarFillStyle)
                   .arg(reloaded.toolbarFillColor.name())
@@ -66,13 +66,13 @@ void selftest::RunToolStylePersistenceTests(Context& ctx)
         // 2) 新窗口按设置恢复工具栏状态，新插入的图元直接沿用。
         ctx.Check(window.m_fillStyle == FillStyle::HACHURE && window.m_fillColor == QColor(QStringLiteral("#123456")) &&
                       window.m_strokeStyle == Qt::DashLine,
-                  QStringLiteral("启动时按设置文件恢复工具栏填充与描线样式"));
+                  QStringLiteral("Start-up restores them from the settings file"));
         window.InsertShape(ShapeType::RECTANGLE);
         QApplication::processEvents();
         ShapeAbstractItem* shape = LastShape(window.Scene());
         ctx.Check(shape && shape->fillStyle() == FillStyle::HACHURE &&
                       shape->FillColor() == QColor(QStringLiteral("#123456")) && shape->StrokeStyle() == Qt::DashLine,
-                  QStringLiteral("新插入图形沿用设置文件里的填充与描线样式"),
+                  QStringLiteral("New shapes take those styles"),
                   shape ? QStringLiteral("fill=%1 %2 stroke=%3")
                               .arg(static_cast<int>(shape->fillStyle()))
                               .arg(shape->FillColor().name())
@@ -86,9 +86,9 @@ void selftest::RunToolStylePersistenceTests(Context& ctx)
         window.m_style->SetFillColor(QColor(QStringLiteral("#AB12CD")));
         ctx.Check(window.m_fillStyle == FillStyle::SOLID && shape && shape->fillStyle() == FillStyle::SOLID &&
                       shape->FillColor() == QColor(QStringLiteral("#AB12CD")),
-                  QStringLiteral("填充样式为无时选填充色自动切为纯色填充"));
+                  QStringLiteral("Picking a fill color with fill none switches to solid"));
         ctx.Check(window.Scene()->UndoStack()->index() == fillUndoBefore + 1,
-                  QStringLiteral("切换纯色与填色合并成一条撤销"),
+                  QStringLiteral("The switch and the color land one undo record"),
                   QString::number(window.Scene()->UndoStack()->index() - fillUndoBefore));
 
         window.SetStrokeStyle(Qt::NoPen);
@@ -97,9 +97,9 @@ void selftest::RunToolStylePersistenceTests(Context& ctx)
         window.m_style->SetStrokeColor(QColor(QStringLiteral("#0F766E")));
         ctx.Check(window.m_strokeStyle == Qt::SolidLine && shape && shape->StrokeStyle() == Qt::SolidLine &&
                       shape->StrokeColor() == QColor(QStringLiteral("#0F766E")),
-                  QStringLiteral("描线样式为无时选描线色自动切为实线描线"));
+                  QStringLiteral("Picking a border color with stroke none switches to solid"));
         ctx.Check(window.Scene()->UndoStack()->index() == strokeUndoBefore + 1,
-                  QStringLiteral("切回实线与描线取色合并成一条撤销"),
+                  QStringLiteral("The switch back and the color land one record"),
                   QString::number(window.Scene()->UndoStack()->index() - strokeUndoBefore));
 
         // 4) 编辑面板的填色 / 描线色走同一规则。
@@ -116,14 +116,14 @@ void selftest::RunToolStylePersistenceTests(Context& ctx)
             emit fillColorRow->fillColorChosen(QColor(QStringLiteral("#2563EB")));
             QApplication::processEvents();
             ctx.Check(shape->fillStyle() == FillStyle::SOLID && shape->FillColor() == QColor(QStringLiteral("#2563EB")),
-                      QStringLiteral("面板里填充为无时选颜色自动切纯色"));
+                      QStringLiteral("The panel does the same for fill"));
             emit strokeColorRow->strokeColorChosen(QColor(QStringLiteral("#DC2626")));
             QApplication::processEvents();
             ctx.Check(shape->StrokeStyle() == Qt::SolidLine &&
                           shape->StrokeColor() == QColor(QStringLiteral("#DC2626")),
-                      QStringLiteral("面板里描线为无时选颜色自动切实线"));
+                      QStringLiteral("and for stroke"));
         } else {
-            ctx.Check(false, QStringLiteral("编辑面板的填色 / 描线色行可定位"), QString());
+            ctx.Check(false, QStringLiteral("The panel fill / border color rows are findable"), QString());
         }
     }
 

@@ -133,21 +133,21 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             const QString sizeTip = QCoreApplication::translate("PropertiesPanel", "Item size");
             ctx.Check(tip(rotationSpin) == rotationTip && tip(positionXSpin) == positionTip &&
                           tip(sizeWidthSpin) == sizeTip && !tip(rotationSpin).contains(QStringLiteral("Item")),
-                      QStringLiteral("编辑面板旋转 / 位置 / 图元尺寸行提示已翻译"),
+                      QStringLiteral("The edit panel rotate / position / size row hints are translated"),
                       QStringLiteral("%1|%2|%3").arg(tip(rotationSpin), tip(positionXSpin), tip(sizeWidthSpin)));
         }
 
         const QString nameBeforeEdit = selectedShape->Name();
         if (itemNameEdit) {
-            itemNameEdit->setText(QStringLiteral("面板改名"));
+            itemNameEdit->setText(QStringLiteral("panel rename"));
             QMetaObject::invokeMethod(itemNameEdit, "editingFinished");
             QApplication::processEvents();
         }
-        ctx.Check(selectedShape->Name() == QStringLiteral("面板改名"), QStringLiteral("编辑面板改名作用到图元"),
-                  selectedShape->Name());
+        ctx.Check(selectedShape->Name() == QStringLiteral("panel rename"),
+                  QStringLiteral("The edit panel rename applies to the item"), selectedShape->Name());
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
-        ctx.Check(selectedShape->Name() == nameBeforeEdit, QStringLiteral("撤销改名恢复图元名称"),
+        ctx.Check(selectedShape->Name() == nameBeforeEdit, QStringLiteral("Undo restore the item name"),
                   selectedShape->Name());
 
         QComboBox* itemLayerCombo = dockPanel->findChild<QComboBox*>(QStringLiteral("ItemLayerCombo"));
@@ -156,7 +156,8 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             const int layerBeforeEdit = selectedShape->LayerId();
             itemLayerCombo->setCurrentIndex(1);
             QApplication::processEvents();
-            ctx.Check(selectedShape->LayerId() != layerBeforeEdit, QStringLiteral("编辑面板图层行把图元移到目标图层"),
+            ctx.Check(selectedShape->LayerId() != layerBeforeEdit,
+                      QStringLiteral("The edit panel layer row moves the item to the target layer"),
                       QStringLiteral("%1->%2").arg(layerBeforeEdit).arg(selectedShape->LayerId()));
             dockScene->UndoStack()->undo();
             QApplication::processEvents();
@@ -166,7 +167,7 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             itemHeightSpin->setValue(heightBeforeEdit + 1);
             QApplication::processEvents();
             ctx.Check(selectedShape->ZOrder() == heightBeforeEdit + 1,
-                      QStringLiteral("编辑面板高度行把图元改到目标层内高度"),
+                      QStringLiteral("The edit panel height row sets the in-layer height"),
                       QStringLiteral("%1->%2").arg(heightBeforeEdit).arg(selectedShape->ZOrder()));
             dockScene->UndoStack()->undo();
             QApplication::processEvents();
@@ -177,36 +178,39 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             positionXSpin->setValue(210.0);
             QApplication::processEvents();
         }
-        ctx.Check(qAbs(selectedShape->pos().x() - 210.0) < 0.01, QStringLiteral("编辑面板位置行作用到图元"),
+        ctx.Check(qAbs(selectedShape->pos().x() - 210.0) < 0.01,
+                  QStringLiteral("The edit panel position row applies to the item"),
                   QString::number(selectedShape->pos().x()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(qAbs(selectedShape->pos().x() - positionBeforeEdit.x()) < 0.01,
-                  QStringLiteral("撤销位置恢复图元原坐标"));
+                  QStringLiteral("Undo restores the original coordinates"));
 
         const QSizeF sizeBeforeEdit = selectedShape->ContentSize();
         if (sizeWidthSpin) {
             sizeWidthSpin->setValue(170.0);
             QApplication::processEvents();
         }
-        ctx.Check(qAbs(selectedShape->ContentSize().width() - 170.0) < 0.01, QStringLiteral("编辑面板尺寸行作用到图元"),
+        ctx.Check(qAbs(selectedShape->ContentSize().width() - 170.0) < 0.01,
+                  QStringLiteral("The edit panel size row applies to the item"),
                   QString::number(selectedShape->ContentSize().width()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(qAbs(selectedShape->ContentSize().width() - sizeBeforeEdit.width()) < 0.01,
-                  QStringLiteral("撤销尺寸恢复图元原大小"));
+                  QStringLiteral("Undo restores the original size"));
 
         const qreal rotationBeforeEdit = selectedShape->RotationAngle();
         if (rotationSpin) {
             rotationSpin->setValue(20.0);
             QApplication::processEvents();
         }
-        ctx.Check(qAbs(selectedShape->RotationAngle() - 20.0) < 0.01, QStringLiteral("编辑面板旋转行作用到图元"),
+        ctx.Check(qAbs(selectedShape->RotationAngle() - 20.0) < 0.01,
+                  QStringLiteral("The edit panel rotate row applies to the item"),
                   QString::number(selectedShape->RotationAngle()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(qAbs(selectedShape->RotationAngle() - rotationBeforeEdit) < 0.01,
-                  QStringLiteral("撤销旋转恢复图元原角度"));
+                  QStringLiteral("Undo restores the original angle"));
 
         // 平行四边形内角与椭圆长短半轴：属性窗里的专属几何字段，面板同样提供。
         auto* panelParallelogram = ShapeFactory::Create(ShapeType::PARALLELOGRAM);
@@ -222,7 +226,8 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             QApplication::processEvents();
         }
         const qreal panelAngle = panelParallelogram->PropertyValue(ItemProperty::PARALLELOGRAM_ANGLE).toDouble();
-        ctx.Check(qAbs(panelAngle - 75.0) < 0.01, QStringLiteral("编辑面板内角行作用到平行四边形"),
+        ctx.Check(qAbs(panelAngle - 75.0) < 0.01,
+                  QStringLiteral("The edit panel inner-angle row applies to a parallelogram"),
                   QString::number(panelAngle));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
@@ -235,7 +240,8 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             QApplication::processEvents();
         }
         const qreal panelAngleFromB = panelParallelogram->PropertyValue(ItemProperty::PARALLELOGRAM_ANGLE).toDouble();
-        ctx.Check(qAbs(panelAngleFromB - 70.0) < 0.01, QStringLiteral("编辑面板改内角 B 按补角换算内角 A"),
+        ctx.Check(qAbs(panelAngleFromB - 70.0) < 0.01,
+                  QStringLiteral("Setting inner angle B derives inner angle A from the complement"),
                   QString::number(panelAngleFromB));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
@@ -255,12 +261,12 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         ctx.Check(
             qAbs(panelEllipse->ContentSize().width() - 180.0) < 0.01 &&
                 qAbs(panelEllipse->ContentSize().height() - 100.0) < 0.01,
-            QStringLiteral("编辑面板长半轴行改写椭圆尺寸"),
+            QStringLiteral("The edit panel semi-major row rewrites the ellipse size"),
             QStringLiteral("%1×%2").arg(panelEllipse->ContentSize().width()).arg(panelEllipse->ContentSize().height()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(qAbs(panelEllipse->ContentSize().width() - 140.0) < 0.01,
-                  QStringLiteral("撤销长半轴修改恢复椭圆尺寸"));
+                  QStringLiteral("Undo restores the ellipse size"));
 
         // 弧线长短半轴：与椭圆共用同一对行（属性交集驱动显隐），写入保持椭圆中心，
         // 走编辑面板的属性表撤销记录。
@@ -277,13 +283,13 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         }
         ctx.Check(qAbs(panelArc->EllipseSize().width() - 180.0) < 0.01 &&
                       qAbs(panelArc->EllipseSize().height() - 100.0) < 0.01,
-                  QStringLiteral("编辑面板长半轴行改写弧线椭圆框"),
+                  QStringLiteral("The edit panel semi-major row rewrites the arc ellipse frame"),
                   QStringLiteral("%1x%2").arg(panelArc->EllipseSize().width()).arg(panelArc->EllipseSize().height()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(qAbs(panelArc->EllipseSize().width() - 200.0) < 0.01 &&
                       qAbs(panelArc->EllipseSize().height() - 100.0) < 0.01,
-                  QStringLiteral("撤销弧线长半轴修改恢复椭圆框"));
+                  QStringLiteral("Undo restores the arc ellipse frame"));
 
         // 起止角一行：两个框分别是起始角与扫过角，落盘字段与显示口径一致。
         QSpinBox* arcStartSpin = dockPanel->findChild<QSpinBox*>(QStringLiteral("ItemArcStartSpin"));
@@ -293,7 +299,7 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             QApplication::processEvents();
         }
         ctx.Check(qAbs(panelArc->StartAngle() - 15.0) < 0.01 && qAbs(panelArc->SweepAngle() - 190.0) < 0.01,
-                  QStringLiteral("改扫过角只改扫过角、起始角不动"),
+                  QStringLiteral("Changing the sweep angle leaves the start angle alone"),
                   QStringLiteral("start=%1 sweep=%2").arg(panelArc->StartAngle()).arg(panelArc->SweepAngle()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
@@ -302,7 +308,7 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             QApplication::processEvents();
         }
         ctx.Check(qAbs(panelArc->StartAngle() - 40.0) < 0.01 && qAbs(panelArc->SweepAngle() - 140.0) < 0.01,
-                  QStringLiteral("改起始角保持扫过角不动"),
+                  QStringLiteral("Changing the start angle leaves the sweep alone"),
                   QStringLiteral("start=%1 sweep=%2").arg(panelArc->StartAngle()).arg(panelArc->SweepAngle()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
@@ -320,7 +326,7 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             const int sectorIndex = typeCombo->findData(QStringLiteral("sector"));
             ctx.Check(sectorIndex >= 0 &&
                           typeCombo->itemText(sectorIndex) == QCoreApplication::translate("StoryBoard", "Sector"),
-                      QStringLiteral("图元类型行的扇形选项有译文"),
+                      QStringLiteral("The sector option in the type row has a translation"),
                       QStringLiteral("text=%1").arg(sectorIndex >= 0 ? typeCombo->itemText(sectorIndex) : QString()));
         }
         SectorItem* convertedSector = nullptr;
@@ -330,11 +336,11 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             }
         }
         ctx.Check(convertedSector != nullptr && convertedSector->isSelected(),
-                  QStringLiteral("类型行切到扇形后画布上是选中的扇形图元"));
+                  QStringLiteral("After switching to sector the canvas holds a selected sector item"));
         // 上一段把起始角改成 40 后又撤销回 15，这里按撤销后的当前值比对。
         ctx.Check(convertedSector && qAbs(convertedSector->StartAngle() - 15.0) < 0.01 &&
                       qAbs(convertedSector->SweepAngle() - 140.0) < 0.01,
-                  QStringLiteral("三型互换保留起止角"),
+                  QStringLiteral("Switching between the three shapes keeps the start and sweep angles"),
                   convertedSector ? QStringLiteral("start=%1 sweep=%2")
                                         .arg(convertedSector->StartAngle())
                                         .arg(convertedSector->SweepAngle())
@@ -343,7 +349,7 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         QApplication::processEvents();
         ctx.Check(dockScene->selectedItems().size() == 1 &&
                       dynamic_cast<ArcItem*>(dockScene->selectedItems().first()) != nullptr,
-                  QStringLiteral("撤销类型切换恢复弧线并重新选中"));
+                  QStringLiteral("Undo restores the arc and reselects it"));
 
 
         // 需求 2：多选也开放旋转 / 位置 / 尺寸行，行序对齐属性窗；
@@ -366,12 +372,12 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         }
         ctx.Check(qAbs(selectedShape->pos().x() - firstPositionBefore.x() - 30.0) < 0.01 &&
                       qAbs(secondGeometryShape->pos().x() - secondPositionBefore.x() - 30.0) < 0.01,
-                  QStringLiteral("多选位置行按增量同时移动两个图元"));
+                  QStringLiteral("The multi-select position row moves both items by the delta"));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(qAbs(selectedShape->pos().x() - firstPositionBefore.x()) < 0.01 &&
                       qAbs(secondGeometryShape->pos().x() - secondPositionBefore.x()) < 0.01,
-                  QStringLiteral("撤销多选位置移动同时恢复两个图元"));
+                  QStringLiteral("Undo restores both items"));
 
         // §3.4 中心点：多选时把成员绝对对齐到同一中心，整次编辑只占一条撤销记录。
         QDoubleSpinBox* centerXSpin = dockPanel->findChild<QDoubleSpinBox*>(QStringLiteral("ItemCenterXSpin"));
@@ -386,7 +392,7 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         const QPointF secondCenterAfter = secondGeometryShape->CenterScenePoint();
         ctx.Check(qAbs(firstCenterAfter.x() - 500.0) < 0.01 && qAbs(secondCenterAfter.x() - 500.0) < 0.01 &&
                       qAbs(firstCenterAfter.y() - secondCenterAfter.y()) < 0.01,
-                  QStringLiteral("多选中心点行把两个图元对齐到同一中心"),
+                  QStringLiteral("The multi-select centre row aligns both items to one centre"),
                   QStringLiteral("%1,%2/%3,%4")
                       .arg(firstCenterAfter.x())
                       .arg(firstCenterAfter.y())
@@ -398,7 +404,7 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
                       qAbs(selectedShape->CenterScenePoint().y() - firstCenterBefore.y()) < 0.01 &&
                       qAbs(secondGeometryShape->CenterScenePoint().x() - secondCenterBefore.x()) < 0.01 &&
                       qAbs(secondGeometryShape->CenterScenePoint().y() - secondCenterBefore.y()) < 0.01,
-                  QStringLiteral("撤销中心点对齐一条记录恢复两个图元"));
+                  QStringLiteral("One undo record restores both items after the centre alignment"));
 
         const QSizeF firstSizeBefore = selectedShape->ContentSize();
         const QSizeF secondSizeBefore = secondGeometryShape->ContentSize();
@@ -408,12 +414,12 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         }
         ctx.Check(qAbs(selectedShape->ContentSize().width() - firstSizeBefore.width() - 20.0) < 0.01 &&
                       qAbs(secondGeometryShape->ContentSize().width() - secondSizeBefore.width() - 20.0) < 0.01,
-                  QStringLiteral("多选尺寸行按增量同时改宽两个图元"));
+                  QStringLiteral("The multi-select size row widens both items by the delta"));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(qAbs(selectedShape->ContentSize().width() - firstSizeBefore.width()) < 0.01 &&
                       qAbs(secondGeometryShape->ContentSize().width() - secondSizeBefore.width()) < 0.01,
-                  QStringLiteral("撤销多选尺寸修改同时恢复两个图元"));
+                  QStringLiteral("Undo restores both items after the size change"));
 
         const qreal firstRotationBefore = selectedShape->RotationAngle();
         const qreal secondRotationBefore = secondGeometryShape->RotationAngle();
@@ -423,12 +429,12 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         }
         ctx.Check(qAbs(selectedShape->RotationAngle() - 25.0) < 0.01 &&
                       qAbs(secondGeometryShape->RotationAngle() - 25.0) < 0.01,
-                  QStringLiteral("多选旋转行把同一角度套到两个图元"));
+                  QStringLiteral("The multi-select rotate row applies the same angle to both items"));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(qAbs(selectedShape->RotationAngle() - firstRotationBefore) < 0.01 &&
                       qAbs(secondGeometryShape->RotationAngle() - secondRotationBefore) < 0.01,
-                  QStringLiteral("撤销多选旋转同时恢复两个图元"));
+                  QStringLiteral("Undo restores both items after the rotation"));
         dockScene->clearSelection();
         QApplication::processEvents();
 
@@ -468,11 +474,12 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             fillButtons.at(2)->click();
             QApplication::processEvents();
         }
-        ctx.Check(polygon->fillStyle() == FillStyle::HACHURE, QStringLiteral("编辑卡填充样式作用到多边形"),
+        ctx.Check(polygon->fillStyle() == FillStyle::HACHURE,
+                  QStringLiteral("The card fill style applies to the polygon"),
                   QString::number(static_cast<int>(polygon->fillStyle())));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
-        ctx.Check(polygon->fillStyle() == polygonFillBefore, QStringLiteral("撤销填充样式恢复多边形原样式"));
+        ctx.Check(polygon->fillStyle() == polygonFillBefore, QStringLiteral("Undo restores the polygon fill style"));
 
         const QList<QToolButton*> fillSwatches =
             fillColorRow ? fillColorRow->findChildren<QToolButton*>(QStringLiteral("ItemColorSwatch"))
@@ -483,21 +490,22 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             QApplication::processEvents();
         }
         ctx.Check(polygon->FillColor() == QColor(QStringLiteral("#EF4444")),
-                  QStringLiteral("编辑卡填充颜色作用到多边形"), polygon->FillColor().name());
+                  QStringLiteral("The card fill color applies to the polygon"), polygon->FillColor().name());
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
-        ctx.Check(polygon->FillColor() == polygonFillBeforeColor, QStringLiteral("撤销填充颜色恢复多边形原色"),
-                  polygon->FillColor().name());
+        ctx.Check(polygon->FillColor() == polygonFillBeforeColor,
+                  QStringLiteral("Undo restores the polygon fill color"), polygon->FillColor().name());
 
         const Qt::PenStyle polygonPenBefore = polygon->StrokeStyle();
         if (dashedBorderButtonIndex >= 0 && borderButtons.size() > dashedBorderButtonIndex) {
             borderButtons.at(dashedBorderButtonIndex)->click();
             QApplication::processEvents();
         }
-        ctx.Check(polygon->StrokeStyle() != polygonPenBefore, QStringLiteral("编辑卡描线样式作用到多边形"));
+        ctx.Check(polygon->StrokeStyle() != polygonPenBefore,
+                  QStringLiteral("The card stroke style applies to the polygon"));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
-        ctx.Check(polygon->StrokeStyle() == polygonPenBefore, QStringLiteral("撤销描线样式恢复多边形原样式"));
+        ctx.Check(polygon->StrokeStyle() == polygonPenBefore, QStringLiteral("Undo restores the polygon stroke style"));
 
         const QColor polygonStrokeBefore = polygon->StrokeColor();
         const QList<QToolButton*> polygonStrokeSwatches =
@@ -508,11 +516,11 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             QApplication::processEvents();
         }
         ctx.Check(polygon->StrokeColor() == QColor(QStringLiteral("#EF4444")),
-                  QStringLiteral("编辑卡描线颜色作用到多边形"), polygon->StrokeColor().name());
+                  QStringLiteral("The card stroke color applies to the polygon"), polygon->StrokeColor().name());
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
-        ctx.Check(polygon->StrokeColor() == polygonStrokeBefore, QStringLiteral("撤销描线颜色恢复多边形原色"),
-                  polygon->StrokeColor().name());
+        ctx.Check(polygon->StrokeColor() == polygonStrokeBefore,
+                  QStringLiteral("Undo restores the polygon stroke color"), polygon->StrokeColor().name());
 
         const qreal polygonWidthBefore = polygon->StrokeWidth();
         QSpinBox* polygonWidthSpin =
@@ -521,12 +529,13 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             polygonWidthSpin->setValue(9);
             QApplication::processEvents();
         }
-        ctx.Check(qAbs(polygon->StrokeWidth() - 9.0) < 0.01, QStringLiteral("编辑卡描线宽度作用到多边形"),
+        ctx.Check(qAbs(polygon->StrokeWidth() - 9.0) < 0.01,
+                  QStringLiteral("The card stroke width applies to the polygon"),
                   QString::number(polygon->StrokeWidth()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(qAbs(polygon->StrokeWidth() - polygonWidthBefore) < 0.01,
-                  QStringLiteral("撤销描线宽度恢复多边形原宽度"), QString::number(polygon->StrokeWidth()));
+                  QStringLiteral("Undo restores the polygon stroke width"), QString::number(polygon->StrokeWidth()));
 
         // 图形与多边形混合选中时，一次填充色修改只占一条撤销记录。
         dockScene->clearSelection();
@@ -543,7 +552,7 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         const int mixedUndoAfter = dockScene->UndoStack()->index();
         ctx.Check(selectedShape->FillColor() != mixedShapeFillBefore &&
                       polygon->FillColor() != mixedPolygonFillBefore && mixedUndoAfter == mixedUndoBefore + 1,
-                  QStringLiteral("混合选中图形与多边形时填充色只占一条撤销记录"),
+                  QStringLiteral("Mixing a shape and a polygon with a fill color lands one undo record"),
                   QStringLiteral("undo=%1->%2 shape=%3->%4 polygon=%5->%6 selected=%7")
                       .arg(mixedUndoBefore)
                       .arg(mixedUndoAfter)
@@ -555,11 +564,11 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(selectedShape->FillColor() == mixedShapeFillBefore && polygon->FillColor() == mixedPolygonFillBefore,
-                  QStringLiteral("撤销混合填充同时恢复图形与多边形原色"));
+                  QStringLiteral("Undo restores both the shape and the polygon color"));
 
         // 文字 / 图片内容行与卡片操作按钮：只对相应类型显示，并且写入能撤销。
         auto* cardText = new TextItem();
-        cardText->SetTextFormat(QStringLiteral("卡片文字"), QFont(QStringLiteral("Arial"), 12),
+        cardText->SetTextFormat(QStringLiteral("Card text"), QFont(QStringLiteral("Arial"), 12),
                                 QColor(QStringLiteral("#1E293B")));
         cardText->setPos(QPointF(420.0, 430.0));
         dockScene->AddItemsWithUndo({cardText}, QStringLiteral("Add card text"));
@@ -568,42 +577,46 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         QApplication::processEvents();
 
         QToolButton* smoothButton = propertiesDock->findChild<QToolButton*>(QStringLiteral("ItemSmoothButton"));
-        ctx.Check(smoothButton && !smoothButton->isVisible(), QStringLiteral("选中文字时隐藏简化曲线按钮"));
+        ctx.Check(smoothButton && !smoothButton->isVisible(),
+                  QStringLiteral("The simplify-curve button hides while text is selected"));
 
         // 透明度不仅作用于图形和曲线，文字等所有图元都走同一属性。
         if (opacitySpin) {
             opacitySpin->setValue(40);
             QApplication::processEvents();
         }
-        ctx.Check(qAbs(cardText->ItemOpacity() - 0.4) < 0.01, QStringLiteral("卡片透明度作用于文字图元"),
+        ctx.Check(qAbs(cardText->ItemOpacity() - 0.4) < 0.01,
+                  QStringLiteral("The card opacity applies to the text item"),
                   QString::number(cardText->ItemOpacity()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
-        ctx.Check(qAbs(cardText->ItemOpacity() - 1.0) < 0.01, QStringLiteral("撤销透明度恢复文字原值"),
+        ctx.Check(qAbs(cardText->ItemOpacity() - 1.0) < 0.01, QStringLiteral("Undo restores the original opacity"),
                   QString::number(cardText->ItemOpacity()));
 
         auto* textEdit = propertiesDock->findChild<QLineEdit*>(QStringLiteral("ItemTextContentEdit"));
         if (textEdit) {
-            textEdit->setText(QStringLiteral("改后文字"));
+            textEdit->setText(QStringLiteral("Changed text"));
             QMetaObject::invokeMethod(textEdit, "editingFinished", Qt::DirectConnection);
             QApplication::processEvents();
         }
-        ctx.Check(cardText->Text() == QStringLiteral("改后文字"), QStringLiteral("卡片正文直接修改文字"),
-                  cardText->Text());
+        ctx.Check(cardText->Text() == QStringLiteral("Changed text"),
+                  QStringLiteral("The card body edits the text directly"), cardText->Text());
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
-        ctx.Check(cardText->Text() == QStringLiteral("卡片文字"), QStringLiteral("撤销正文恢复原文"), cardText->Text());
+        ctx.Check(cardText->Text() == QStringLiteral("Card text"), QStringLiteral("Undo restores the original text"),
+                  cardText->Text());
 
         auto* fontSizeSpin = propertiesDock->findChild<QSpinBox*>(QStringLiteral("ItemTextFontSizeSpin"));
         if (fontSizeSpin) {
             fontSizeSpin->setValue(20);
             QApplication::processEvents();
         }
-        ctx.Check(cardText->TextFont().pointSize() == 20, QStringLiteral("卡片字号直接修改文字字体"),
+        ctx.Check(cardText->TextFont().pointSize() == 20,
+                  QStringLiteral("The card font size edits the text font directly"),
                   QString::number(cardText->TextFont().pointSize()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
-        ctx.Check(cardText->TextFont().pointSize() == 12, QStringLiteral("撤销字号恢复原字体"),
+        ctx.Check(cardText->TextFont().pointSize() == 12, QStringLiteral("Undo restores the original font"),
                   QString::number(cardText->TextFont().pointSize()));
 
         const QList<QToolButton*> textSwatches =
@@ -613,11 +626,11 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             QApplication::processEvents();
         }
         ctx.Check(cardText->TextColor() == QColor(QStringLiteral("#EF4444")),
-                  QStringLiteral("卡片文字颜色直接修改文字"), cardText->TextColor().name());
+                  QStringLiteral("The card text color edits the text directly"), cardText->TextColor().name());
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
-        ctx.Check(cardText->TextColor() == QColor(QStringLiteral("#1E293B")), QStringLiteral("撤销文字颜色恢复原色"),
-                  cardText->TextColor().name());
+        ctx.Check(cardText->TextColor() == QColor(QStringLiteral("#1E293B")),
+                  QStringLiteral("Undo restores the original color"), cardText->TextColor().name());
 
         auto* cardImage = ShapeFactory::Create(ShapeType::RECTANGLE);
         QPixmap imagePixmap(32, 24);
@@ -638,12 +651,12 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             }
             ctx.Check(cardImage->PropertyValue(ItemProperty::FILL_IMAGE_MODE).toInt() ==
                           static_cast<int>(ImageFill::Mode::TILE),
-                      QStringLiteral("卡片切换背景图摆放方式"),
+                      QStringLiteral("The card switches the background image placement"),
                       QString::number(static_cast<int>(cardImage->FillImageMode())));
             dockScene->UndoStack()->undo();
             QApplication::processEvents();
             ctx.Check(cardImage->FillImageMode() == ImageFill::Mode::STRETCH,
-                      QStringLiteral("撤销背景图摆放方式恢复拉伸"),
+                      QStringLiteral("Undo restores the stretch placement"),
                       QString::number(static_cast<int>(cardImage->FillImageMode())));
         }
 
@@ -655,7 +668,7 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         cardLine->setSelected(true);
         QApplication::processEvents();
         ctx.Check(!morphButtons.isEmpty() && !morphButtons.first()->isVisible(),
-                  QStringLiteral("选中线条时隐藏合并图元入口"));
+                  QStringLiteral("The merge entry hides while a line is selected"));
 
         // 只选曲线时显示简化曲线按钮，点击后平滑结果进入撤销栈。
         auto* smoothStroke = new CurveItem();
@@ -671,7 +684,7 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         QWidget* borderWidthRowWhenEmpty = propertiesDock->findChild<QWidget*>(QStringLiteral("ItemBorderWidthRow"));
         ctx.Check(fillStyleRowWhenEmpty && fillStyleRowWhenEmpty->isHidden() && borderWidthRowWhenEmpty &&
                       borderWidthRowWhenEmpty->isHidden(),
-                  QStringLiteral("无图元选中时隐藏图元编辑选项"));
+                  QStringLiteral("Item edit options hide when nothing is selected"));
         smoothStroke->setSelected(true);
         QApplication::processEvents();
         auto* smoothingSpin = propertiesDock->window()->findChild<QSpinBox*>(QStringLiteral("BrushSmoothingSpin"));
@@ -679,14 +692,15 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
             smoothingSpin->setValue(10.0);
             QApplication::processEvents();
         }
-        ctx.Check(smoothButton && smoothButton->isVisible(), QStringLiteral("选中曲线时显示简化曲线按钮"));
+        ctx.Check(smoothButton && smoothButton->isVisible(),
+                  QStringLiteral("The simplify-curve button shows while a curve is selected"));
         const int undoIndexBeforeSmooth = dockScene->UndoStack()->index();
         if (smoothButton) {
             smoothButton->click();
             QApplication::processEvents();
         }
         ctx.Check(dockScene->UndoStack()->index() > undoIndexBeforeSmooth,
-                  QStringLiteral("卡片简化曲线按钮真正执行简化且可撤销"),
+                  QStringLiteral("The card simplify-curve button really simplifies and can be undone"),
                   QStringLiteral("index=%1->%2").arg(undoIndexBeforeSmooth).arg(dockScene->UndoStack()->index()));
 
         // 容器文字：编辑面板出现所属图形行，点解绑按钮清空归属且可撤销。
@@ -702,18 +716,19 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         containerText->setSelected(true);
         QApplication::processEvents();
         QToolButton* containerUnbind = propertiesDock->findChild<QToolButton*>(QStringLiteral("ItemContainerUnbind"));
-        ctx.Check(containerUnbind && containerUnbind->isVisible(), QStringLiteral("选中容器文字时出现解绑按钮"));
+        ctx.Check(containerUnbind && containerUnbind->isVisible(),
+                  QStringLiteral("The unbind button shows while container text is selected"));
         const QString containerUidBeforeUnbind = containerText->ContainerUid();
         if (containerUnbind) {
             containerUnbind->click();
             QApplication::processEvents();
         }
-        ctx.Check(containerText->ContainerUid().isEmpty(), QStringLiteral("点解绑按钮解除文字归属"),
+        ctx.Check(containerText->ContainerUid().isEmpty(), QStringLiteral("Clicking unbind detaches the text"),
                   QStringLiteral("uid=%1").arg(containerText->ContainerUid()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(containerText->ContainerUid() == containerUidBeforeUnbind,
-                  QStringLiteral("撤销解绑恢复容器文字归属"));
+                  QStringLiteral("Undo restores the container text ownership"));
     }
     qunsetenv("STORYBOARD_CONFIG");
 }

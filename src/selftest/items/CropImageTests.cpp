@@ -40,20 +40,20 @@ void selftest::RunCropImageTests(Context& ctx)
     // 1) 打开即整张：不裁时原样返回，用户点「裁剪」也不会白白重编码一次。
     CropImageDialog dialog(source);
     ctx.Check(dialog.CropRect() == QRect(0, 0, 200, 100) && dialog.CroppedImage() == source,
-              QStringLiteral("打开裁剪对话框时默认选中整张图"));
+              QStringLiteral("The crop dialog starts with the whole image"));
 
     // 2) 框选左半边：尺寸与像素都跟着框走。
     dialog.SetCropRect(QRect(0, 0, 100, 100));
     const QImage leftHalf = dialog.CroppedImage();
     ctx.Check(leftHalf.size() == QSize(100, 100) && leftHalf.pixelColor(10, 10) == QColor(QStringLiteral("#DC2626")),
-              QStringLiteral("裁剪取到框内的像素，框外内容不保留"),
+              QStringLiteral("Only the pixels inside the box survive"),
               QStringLiteral("%1x%2").arg(leftHalf.width()).arg(leftHalf.height()));
 
     // 3) 越界与过小的框都被夹回合法范围，不会产出空图。
     dialog.SetCropRect(QRect(180, 90, 100, 100));
     const QRect clamped = dialog.CropRect();
     ctx.Check(clamped.right() < 200 && clamped.bottom() < 100 && clamped.width() >= 8 && clamped.height() >= 8,
-              QStringLiteral("越界裁剪框被夹回图片范围内"),
+              QStringLiteral("An out-of-range box clamps back inside"),
               QStringLiteral("%1,%2 %3x%4")
                   .arg(clamped.left())
                   .arg(clamped.top())
@@ -61,18 +61,18 @@ void selftest::RunCropImageTests(Context& ctx)
                   .arg(clamped.height()));
     dialog.SetCropRect(QRect(50, 40, 1, 1));
     ctx.Check(dialog.CropRect().width() == 8 && dialog.CropRect().height() == 8,
-              QStringLiteral("裁剪框最小保留 8 像素，避免误点裁没"));
-    ctx.Check(dialog.CroppedImage().size() == QSize(8, 8), QStringLiteral("过小的框仍能裁出一张合法小图"));
+              QStringLiteral("The box keeps at least 8px so a misclick never empties it"));
+    ctx.Check(dialog.CroppedImage().size() == QSize(8, 8), QStringLiteral("A tiny box yields a valid small image"));
 
     // 4) 重置回到整张。
     dialog.SetCropRect(QRect(0, 0, 60, 40));
     auto* resetButton = dialog.findChild<QPushButton*>(QStringLiteral("CropImageResetButton"));
-    ctx.Check(resetButton != nullptr, QStringLiteral("裁剪对话框带「重置」按钮"));
+    ctx.Check(resetButton != nullptr, QStringLiteral("The dialog offers reset"));
     if (resetButton) {
         resetButton->click();
     }
     ctx.Check(dialog.CropRect() == QRect(QPoint(0, 0), source.size()) && dialog.CroppedImage().size() == source.size(),
-              QStringLiteral("重置后回到整张图"));
+              QStringLiteral("Reset restores the whole image"));
 
     // 5) 烘焙像素接进撤销：替换填充图片一条命令，撤销后回到原图尺寸。
     {
@@ -93,13 +93,15 @@ void selftest::RunCropImageTests(Context& ctx)
         QMap<PropertyKey, QVariant> after = before;
         after.insert(ItemProperty::FILL_IMAGE, QVariant::fromValue(QPixmap::fromImage(leftHalf)));
         undo.push(new ItemPropertyCommand(&scene, {shape}, {before}, {after}, QStringLiteral("Crop fill image")));
-        ctx.Check(shape->FillImage().size() == QSize(100, 100), QStringLiteral("裁剪后的像素成为新的填充图"),
+        ctx.Check(shape->FillImage().size() == QSize(100, 100),
+                  QStringLiteral("The cropped pixels become the new fill image"),
                   QStringLiteral("%1x%2").arg(shape->FillImage().width()).arg(shape->FillImage().height()));
-        ctx.Check(shape->ContentSize() == QSizeF(120.0, 80.0), QStringLiteral("裁剪只换像素，图元摆放尺寸不变"));
+        ctx.Check(shape->ContentSize() == QSizeF(120.0, 80.0),
+                  QStringLiteral("Cropping swaps pixels but keeps the item size"));
         undo.undo();
-        ctx.Check(shape->FillImage().size() == QSize(200, 100), QStringLiteral("撤销裁剪恢复原图"));
+        ctx.Check(shape->FillImage().size() == QSize(200, 100), QStringLiteral("Undo restores the original"));
         undo.redo();
-        ctx.Check(shape->FillImage().size() == QSize(100, 100), QStringLiteral("重做裁剪回到裁后像素"));
+        ctx.Check(shape->FillImage().size() == QSize(100, 100), QStringLiteral("Redo returns the cropped pixels"));
         delete shape;
     }
 
@@ -112,17 +114,17 @@ void selftest::RunCropImageTests(Context& ctx)
 
         FillImageRow row;
         auto* cropButton = row.findChild<QToolButton*>(QStringLiteral("ItemCropFillImageButton"));
-        ctx.Check(cropButton != nullptr, QStringLiteral("填充行出现「裁剪」按钮"));
+        ctx.Check(cropButton != nullptr, QStringLiteral("The fill row offers a crop button"));
         row.SetTargets({first});
-        ctx.Check(cropButton && cropButton->isEnabled(), QStringLiteral("单选有图时裁剪按钮可用"));
+        ctx.Check(cropButton && cropButton->isEnabled(), QStringLiteral("It works with a single image item"));
         row.SetTargets({first, second});
-        ctx.Check(cropButton && !cropButton->isEnabled(), QStringLiteral("多选时裁剪按钮置灰"));
+        ctx.Check(cropButton && !cropButton->isEnabled(), QStringLiteral("It greys out for a multi-selection"));
         row.SetTargets({});
-        ctx.Check(cropButton && !cropButton->isEnabled(), QStringLiteral("没有填充目标时裁剪按钮置灰"));
+        ctx.Check(cropButton && !cropButton->isEnabled(), QStringLiteral("It greys out with no fill target"));
 
         FillAttributes* plain = ShapeFactory::Create(ShapeType::RECTANGLE);
         row.SetTargets({plain});
-        ctx.Check(cropButton && !cropButton->isEnabled(), QStringLiteral("没有填充图时裁剪按钮置灰"));
+        ctx.Check(cropButton && !cropButton->isEnabled(), QStringLiteral("It greys out with no fill image"));
         delete plain;
         delete first;
         delete second;

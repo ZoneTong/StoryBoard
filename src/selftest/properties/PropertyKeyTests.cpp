@@ -16,20 +16,21 @@ void selftest::RunPropertyKeyTests(Context& ctx)
 {
     const PropertyKey opacity(ItemProperty::OPACITY);
     ctx.Check(opacity.IsCommon() && opacity.Id() == static_cast<int>(ItemProperty::OPACITY),
-              QStringLiteral("公共枚举映射为固定属性键"));
+              QStringLiteral("Shared enums map to fixed keys"));
 
     const PropertyKey first = PropertyKey::FromStorageKey(QStringLiteral("triangle.test.apexOffset"));
     const PropertyKey second = PropertyKey::FromStorageKey(QStringLiteral("triangle.test.apexOffset"));
     ctx.Check(first == second && !first.IsCommon() && first.Id() >= 256,
-              QStringLiteral("动态属性键按稳定字符串分配且可复取"), QString::number(first.Id()));
+              QStringLiteral("Dynamic keys are allocated by stable strings and fetch again"),
+              QString::number(first.Id()));
 
     const ItemPropertyDescriptor* descriptor =
-        ItemPropertyCatalog::RegisterDynamic(first, QStringLiteral("测试顶点偏移"), ItemPropertyGroup::VALUE,
+        ItemPropertyCatalog::RegisterDynamic(first, QStringLiteral("test vertex offset"), ItemPropertyGroup::VALUE,
                                              ItemPropertyKind::REAL, 0.0, 100.0, 1.0, 1, QStringLiteral(" px"));
     const PropertyRowSpec* dynamicRow = PropertyRowSpecs::For(first);
     ctx.Check(descriptor && descriptor->key == first && dynamicRow && dynamicRow->Matches(ItemPropertySet{first}) &&
-                  dynamicRow->Label() == QStringLiteral("测试顶点偏移"),
-              QStringLiteral("动态属性可注册描述并自动取得行描述"));
+                  dynamicRow->Label() == QStringLiteral("test vertex offset"),
+              QStringLiteral("A dynamic property registers a descriptor and gets a row description"));
 
     ItemPropertySet bulk;
     for (int index = 0; index < 70; ++index) {
@@ -38,28 +39,28 @@ void selftest::RunPropertyKeyTests(Context& ctx)
     bulk.Insert(ItemProperty::OPACITY);
     ctx.Check(bulk.Size() == 71 && bulk.Contains(ItemProperty::OPACITY) &&
                   bulk.Contains(PropertyKey::FromStorageKey(QStringLiteral("test.bulk.69"))),
-              QStringLiteral("属性集合不再受 64 位上限约束"), QString::number(bulk.Size()));
+              QStringLiteral("The property set is no longer capped at 64 bits"), QString::number(bulk.Size()));
 
     ShapeAbstractItem* triangle = ShapeFactory::Create(ShapeType::TRIANGLE);
     static qreal callbackValue = 5.0;
     const PropertyKey callbackKey = PropertyKey::FromStorageKey(QStringLiteral("triangle.test.callback"));
     ItemPropertyCatalog::RegisterDynamic(
-        callbackKey, QStringLiteral("回调顶点偏移"), ItemPropertyGroup::VALUE, ItemPropertyKind::REAL, 0.0, 100.0, 1.0,
-        1, QStringLiteral(" px"), [](const CanvasItem*) { return QVariant(callbackValue); },
+        callbackKey, QStringLiteral("callback vertex offset"), ItemPropertyGroup::VALUE, ItemPropertyKind::REAL, 0.0,
+        100.0, 1.0, 1, QStringLiteral(" px"), [](const CanvasItem*) { return QVariant(callbackValue); },
         [](CanvasItem*, const QVariant& value) { callbackValue = value.toDouble(); });
     triangle->RegisterDynamicProperty(callbackKey, callbackValue);
     triangle->SetPropertyValueByKey(callbackKey, 9.0);
     ctx.Check(qAbs(triangle->PropertyValueByKey(callbackKey).toDouble() - 9.0) < 0.001,
-              QStringLiteral("动态属性可通过描述符读写回调存取"));
+              QStringLiteral("A dynamic property reads and writes through callbacks"));
     triangle->RegisterDynamicProperty(first, 8.0);
     ctx.Check(triangle->Properties().Contains(first) &&
                   qAbs(triangle->PropertyValueByKey(first).toDouble() - 8.0) < 0.001,
-              QStringLiteral("三角形可注册测试参数且不改属性枚举"));
+              QStringLiteral("A triangle registers test params without touching the enum"));
     triangle->SetPropertyValueByKey(first, 11.0);
     const QMap<PropertyKey, QVariant> snapshot = PropertyCommitService::Snapshot(triangle);
     ctx.Check(snapshot.contains(first) && qAbs(snapshot.value(first).toDouble() - 11.0) < 0.001,
-              QStringLiteral("属性快照按属性键收录三角形测试参数"));
+              QStringLiteral("The snapshot collects them by key"));
     ctx.Check(ItemPropertyCatalog::Find(first) != nullptr,
-              QStringLiteral("动态属性键能查到描述符，编辑面板据此生成通用参数行"));
+              QStringLiteral("The key resolves a descriptor so the panel builds a generic row"));
     delete triangle;
 }

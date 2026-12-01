@@ -108,25 +108,25 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
         second->setSelected(true);
         const int innerGroup = groupScene.GroupSelectedItems();
         ctx.Check(innerGroup == 2 && first->GroupId() > 0 && groupScene.ItemsInGroup(first->GroupId()).size() == 2,
-                  QStringLiteral("两个同层图元可以组合成一组"), QStringLiteral("grouped=%1").arg(innerGroup));
+                  QStringLiteral("Two items on one layer form a group"), QStringLiteral("grouped=%1").arg(innerGroup));
 
         third->setSelected(true);
         groupScene.GroupSelectedItems();
         const int outerGroup = first->GroupId() > 0 ? groupScene.OutermostGroup(first->GroupId()) : 0;
         ctx.Check(
             outerGroup > 0 && groupScene.ItemsInGroupTree(outerGroup).size() == 3,
-            QStringLiteral("再和其他图元组合时形成外层组，覆盖整棵组树"),
+            QStringLiteral("Grouping again with others forms an outer group spanning the tree"),
             QStringLiteral("outer=%1 members=%2").arg(outerGroup).arg(groupScene.ItemsInGroupTree(outerGroup).size()));
 
         groupScene.clearSelection();
         const bool selectedWholeTree = groupScene.SelectGroupOfItem(second);
         ctx.Check(selectedWholeTree && groupScene.SelectedCanvasItems().size() == 3,
-                  QStringLiteral("单击组内图元时选中整棵组树"),
+                  QStringLiteral("Clicking a member selects the whole tree"),
                   QStringLiteral("selected=%1").arg(groupScene.SelectedCanvasItems().size()));
         // 撤销分组后成员回到散图元状态。
         groupScene.UndoStack()->undo();
         ctx.Check(third->GroupId() == 0 && groupScene.GroupParents().isEmpty(),
-                  QStringLiteral("撤销外层分组还原组层级"));
+                  QStringLiteral("Undo restores the hierarchy"));
     }
     {
         QUndoStack boolUndo;
@@ -146,12 +146,12 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
         CanvasItem* upper = makeRect(50.0, QColor(40, 90, 200));
         lower->setSelected(true);
         upper->setSelected(true);
-        ctx.Check(BoolOps::Supports(&boolScene), QStringLiteral("两个图元可以进行合并"), QStringLiteral("items=2"));
-        const bool applied = BoolOps::Apply(&boolScene, BoolOps::Operation::UNION, QStringLiteral("合并"));
+        ctx.Check(BoolOps::Supports(&boolScene), QStringLiteral("Two items can merge"), QStringLiteral("items=2"));
+        const bool applied = BoolOps::Apply(&boolScene, BoolOps::Operation::UNION, QStringLiteral("Merge"));
         const QList<CanvasItem*> selected = boolScene.SelectedCanvasItems();
         auto* composite = selected.isEmpty() ? nullptr : dynamic_cast<PolygonItem*>(selected.constFirst());
         ctx.Check(applied && composite && composite->LayerCount() == 1,
-                  QStringLiteral("联合运算生成单层 donor 样式多边形"),
+                  QStringLiteral("Union yields a single-layer polygon in the donor style"),
                   QStringLiteral("ok=%1 layers=%2").arg(applied ? 1 : 0).arg(composite ? composite->LayerCount() : -1));
 
         // 3 个及以上图元的合并：五项运算都要真正落到结果，不能只处理前两个。
@@ -177,12 +177,12 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
             a->setSelected(true);
             b->setSelected(true);
             c->setSelected(true);
-            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::UNION, QStringLiteral("合并"));
+            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::UNION, QStringLiteral("Merge"));
             const QList<CanvasItem*> sel = scene.SelectedCanvasItems();
             const bool covers =
                 sel.size() == 1 && sel.constFirst()->sceneBoundingRect().contains(QRectF(20, 20, 160, 90));
             ctx.Check(ok && sel.size() == 1 && scene.CanvasItemCount() == 1 && covers,
-                      QStringLiteral("3 个图元联合成功并覆盖全部原始范围"),
+                      QStringLiteral("3 items union into the full original extent"),
                       QStringLiteral("ok=%1 selected=%2 items=%3 covers=%4")
                           .arg(ok ? 1 : 0)
                           .arg(sel.size())
@@ -204,9 +204,9 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
             b->setSelected(true);
             c->setSelected(true);
             d->setSelected(true);
-            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::UNION, QStringLiteral("合并"));
+            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::UNION, QStringLiteral("Merge"));
             ctx.Check(ok && scene.SelectedCanvasItems().size() == 1 && scene.CanvasItemCount() == 1,
-                      QStringLiteral("4 个图元联合成功"),
+                      QStringLiteral("4 items union"),
                       QStringLiteral("ok=%1 selected=%2 items=%3")
                           .arg(ok ? 1 : 0)
                           .arg(scene.SelectedCanvasItems().size())
@@ -225,9 +225,9 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
             a->setSelected(true);
             b->setSelected(true);
             c->setSelected(true);
-            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::XOR, QStringLiteral("异或"));
+            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::XOR, QStringLiteral("Xor"));
             ctx.Check(ok && scene.SelectedCanvasItems().size() == 2 && scene.CanvasItemCount() == 2,
-                      QStringLiteral("3 个图元异或成功"),
+                      QStringLiteral("3 items xor"),
                       QStringLiteral("ok=%1 selected=%2 items=%3")
                           .arg(ok ? 1 : 0)
                           .arg(scene.SelectedCanvasItems().size())
@@ -246,10 +246,10 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
             a->setSelected(true);
             b->setSelected(true);
             c->setSelected(true);
-            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::INTERSECT, QStringLiteral("相交"));
+            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::INTERSECT, QStringLiteral("Intersect"));
             const QList<CanvasItem*> sel = scene.SelectedCanvasItems();
             ctx.Check(ok && sel.size() == 1 && sel.constFirst()->sceneBoundingRect().width() <= 160.0,
-                      QStringLiteral("3 个图元相交成功"),
+                      QStringLiteral("3 items intersect"),
                       QStringLiteral("ok=%1 selected=%2 width=%3")
                           .arg(ok ? 1 : 0)
                           .arg(sel.size())
@@ -268,9 +268,9 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
             base->setSelected(true);
             cut1->setSelected(true);
             cut2->setSelected(true);
-            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::SUBTRACT, QStringLiteral("剪除"));
+            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::SUBTRACT, QStringLiteral("Subtract"));
             ctx.Check(ok && scene.SelectedCanvasItems().size() == 1 && scene.CanvasItemCount() == 1,
-                      QStringLiteral("3 个图元剪除成功（首个选中为底）"),
+                      QStringLiteral("3 items subtract (the first selected is the base)"),
                       QStringLiteral("ok=%1 selected=%2 items=%3")
                           .arg(ok ? 1 : 0)
                           .arg(scene.SelectedCanvasItems().size())
@@ -287,7 +287,7 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
             CanvasItem* cutter = addRect(scene, 150, 10, 40, 140);
             base->setSelected(true);
             cutter->setSelected(true);
-            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::SUBTRACT, QStringLiteral("剪除"));
+            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::SUBTRACT, QStringLiteral("Subtract"));
             const QList<CanvasItem*> pieces = scene.SelectedCanvasItems();
             bool eachNarrower = pieces.size() == 2;
             for (CanvasItem* piece : std::as_const(pieces)) {
@@ -296,7 +296,7 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
                 }
             }
             ctx.Check(ok && pieces.size() == 2 && scene.CanvasItemCount() == 2 && eachNarrower,
-                      QStringLiteral("剪除把底图切成互不相连的两块，各自成为独立图元"),
+                      QStringLiteral("Subtract splits the base into two disjoint items"),
                       QStringLiteral("ok=%1 pieces=%2 items=%3")
                           .arg(ok ? 1 : 0)
                           .arg(pieces.size())
@@ -315,11 +315,11 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
             a->setSelected(true);
             b->setSelected(true);
             c->setSelected(true);
-            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::FRAGMENT, QStringLiteral("拆分"));
+            const bool ok = BoolOps::Apply(&scene, BoolOps::Operation::FRAGMENT, QStringLiteral("Fragment"));
             const int pieces = scene.SelectedCanvasItems().size();
             ctx.Check(
                 ok && pieces >= 2 && pieces <= 8 && scene.CanvasItemCount() == pieces,
-                QStringLiteral("3 个图元拆分成功且分块数在 2–8 之间"),
+                QStringLiteral("3 items fragment into 2–8 pieces"),
                 QStringLiteral("ok=%1 pieces=%2 items=%3").arg(ok ? 1 : 0).arg(pieces).arg(scene.CanvasItemCount()));
         }
 
@@ -371,17 +371,17 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
             };
             const QColor diamondFill(200, 40, 40);
             const QList<QPair<BoolOps::Operation, QString>> lineOps = {
-                {BoolOps::Operation::UNION, QStringLiteral("联合")},
-                {BoolOps::Operation::XOR, QStringLiteral("异或")},
-                {BoolOps::Operation::INTERSECT, QStringLiteral("相交")},
-                {BoolOps::Operation::SUBTRACT, QStringLiteral("剪除")},
-                {BoolOps::Operation::FRAGMENT, QStringLiteral("拆分")},
+                {BoolOps::Operation::UNION, QStringLiteral("Union")},
+                {BoolOps::Operation::XOR, QStringLiteral("Xor")},
+                {BoolOps::Operation::INTERSECT, QStringLiteral("Intersect")},
+                {BoolOps::Operation::SUBTRACT, QStringLiteral("Subtract")},
+                {BoolOps::Operation::FRAGMENT, QStringLiteral("Fragment")},
             };
             for (const auto& entry : lineOps) {
                 const LineSkip result = runLineSkip(entry.first);
                 ctx.Check(!result.applied && result.items == 2 && result.composites == 0 &&
                               result.diamondTop == diamondFill && result.slit == diamondFill,
-                          QStringLiteral("%1：直线不参与合并，画布保持原样").arg(entry.second),
+                          QStringLiteral("%1: lines stay out of the merge, the canvas is untouched").arg(entry.second),
                           QStringLiteral("applied=%1 items=%2 composites=%3 top=%4 slit=%5")
                               .arg(result.applied ? 1 : 0)
                               .arg(result.items)
@@ -425,7 +425,8 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
                 }
             }
             ctx.Check(
-                lensOk && lensLayers == 1 && lensStroked == 0, QStringLiteral("细窄交集区域降级为线宽带只填充不描边"),
+                lensOk && lensLayers == 1 && lensStroked == 0,
+                QStringLiteral("A thin intersection degrades to a stroked band with fill only"),
                 QStringLiteral("ok=%1 layers=%2 stroked=%3").arg(lensOk ? 1 : 0).arg(lensLayers).arg(lensStroked));
         }
 
@@ -443,17 +444,18 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
             rect->SetStyle(QColor(20, 20, 20), QColor(255, 255, 255), 4.0);
             rect->SetFill(QColor(200, 40, 40), FillStyle::SOLID);
             auto* text = new TextItem();
-            text->SetTextFormat(QStringLiteral("Ag文"), QFont(QStringLiteral("Microsoft YaHei"), 24), QColor(0, 0, 0));
+            text->SetTextFormat(QStringLiteral("AgX"), QFont(QStringLiteral("Microsoft YaHei"), 24),
+                                QColor(0, 0, 0));
             text->SetContentSize(QSizeF(150.0, 50.0));
             text->setPos(QPointF(65.0, 85.0));
             scene.AddItemsWithUndo({rect, text}, QStringLiteral("Add rect and text"));
             rect->setSelected(true);
             text->setSelected(true);
-            const bool merged = BoolOps::Apply(&scene, BoolOps::Operation::UNION, QStringLiteral("合并"));
+            const bool merged = BoolOps::Apply(&scene, BoolOps::Operation::UNION, QStringLiteral("Merge"));
             const QList<CanvasItem*> mergedItems = scene.SelectedCanvasItems();
             auto* shell = mergedItems.isEmpty() ? nullptr : dynamic_cast<PolygonItem*>(mergedItems.constFirst());
             ctx.Check(merged && shell && shell->FillColor() == QColor(200, 40, 40),
-                      QStringLiteral("合并优先采用有填充空间图元的样式（矩形>文字）"),
+                      QStringLiteral("The merge favours the filled spatial item (rectangle over text)"),
                       QStringLiteral("ok=%1 fill=%2")
                           .arg(merged ? 1 : 0)
                           .arg(shell ? shell->FillColor().name() : QStringLiteral("none")));
@@ -472,13 +474,14 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
             diamond->SetStyle(QColor(20, 20, 20), QColor(255, 255, 255), 4.0);
             diamond->SetFill(QColor(255, 255, 255), FillStyle::SOLID);
             auto* text = new TextItem();
-            text->SetTextFormat(QStringLiteral("Ag文"), QFont(QStringLiteral("Microsoft YaHei"), 24), QColor(0, 0, 0));
+            text->SetTextFormat(QStringLiteral("AgX"), QFont(QStringLiteral("Microsoft YaHei"), 24),
+                                QColor(0, 0, 0));
             text->SetContentSize(QSizeF(150.0, 50.0));
             text->setPos(QPointF(75.0, 80.0));
             scene.AddItemsWithUndo({diamond, text}, QStringLiteral("Add diamond and text"));
             diamond->setSelected(true);
             text->setSelected(true);
-            const bool textMerged = BoolOps::Apply(&scene, BoolOps::Operation::UNION, QStringLiteral("合并"));
+            const bool textMerged = BoolOps::Apply(&scene, BoolOps::Operation::UNION, QStringLiteral("Merge"));
             const QList<CanvasItem*> textSelected = scene.SelectedCanvasItems();
             auto* textShell = textSelected.isEmpty() ? nullptr : dynamic_cast<PolygonItem*>(textSelected.constFirst());
 
@@ -508,7 +511,7 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
             // 的文字合并后仍后画），以及文字层零描边（donor 白色描线不在字形外
             // 形成重影）。inkPixels > 0 即字形可见。
             ctx.Check(textMerged && textShell && textLayerFound && inkPixels > 0,
-                      QStringLiteral("黑色文字合并后字形保持可见且无描边重影"),
+                      QStringLiteral("Black text stays legible with no stroke ghosting"),
                       QStringLiteral("ok=%1 textLayer=%2 ink=%3 layers=%4")
                           .arg(textMerged ? 1 : 0)
                           .arg(textLayerFound ? 1 : 0)
@@ -538,6 +541,7 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
         blocks = MergeRegions::AbsorbTinyFragments(blocks);
         // 来源 0 碎块并入宿主；来源 1 碎块找不到同来源宿主被删除，结果只剩来源 0 宿主一块。
         ctx.Check(blocks.size() == 1 && blocks.constFirst().sourceIndex == 0,
-                  QStringLiteral("碎块不跨来源结果并入宿主"), QStringLiteral("blocks=%1").arg(blocks.size()));
+                  QStringLiteral("Slivers merge into their host and never cross results"),
+                  QStringLiteral("blocks=%1").arg(blocks.size()));
     }
 }

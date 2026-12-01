@@ -20,6 +20,7 @@
 #include <QJsonDocument>
 #include <QLabel>
 #include <QListWidget>
+#include <QMouseEvent>
 #include <QSaveFile>
 #include <QTabBar>
 #include <QTabWidget>
@@ -29,19 +30,14 @@
 
 namespace {
 
+QString UntitledCanvasName(int no)
+{
+    return QCoreApplication::translate("MainWindow", "Untitled canvas %1").arg(no);
+}
+
 QAction* FindAction(MainWindow* window, const QString& objectName)
 {
     return window->findChild<QAction*>(objectName);
-}
-
-QAction* FindActionByText(MainWindow* window, const QString& text)
-{
-    for (QAction* action : window->findChildren<QAction*>()) {
-        if (action->text() == text) {
-            return action;
-        }
-    }
-    return nullptr;
 }
 
 void ProcessFor(int milliseconds)
@@ -99,17 +95,17 @@ void selftest::RunMultiCanvasTests(Context& ctx)
     // 1) 首启一个标签，名字与当前视图一致。
     {
         MainWindow window;
-        ctx.Check(window.Tabs() && window.Tabs()->Count() == 1, QStringLiteral("首启只有一个画布标签"),
+        ctx.Check(window.Tabs() && window.Tabs()->Count() == 1, QStringLiteral("One canvas tab on first start"),
                   QString::number(window.Tabs() ? window.Tabs()->Count() : -1));
-        ctx.Check(window.CurrentCanvasName() == QStringLiteral("未命名画布 1"),
-                  QStringLiteral("首个标签名为未命名画布 1"), window.CurrentCanvasName());
+        ctx.Check(window.CurrentCanvasName() == UntitledCanvasName(1),
+                  QStringLiteral("The first tab shows the first untitled canvas name"), window.CurrentCanvasName());
         CanvasSession* session = window.Tabs() ? window.Tabs()->Current() : nullptr;
         ctx.Check(session && window.View() == session->View() && window.Scene() == session->Scene(),
-                  QStringLiteral("当前视图 / 场景就是首个标签的页面"));
+                  QStringLiteral("The current view and scene belong to the first tab"));
     }
 
     QTemporaryDir tempDir;
-    ctx.Check(tempDir.isValid(), QStringLiteral("多画布用例临时目录可用"));
+    ctx.Check(tempDir.isValid(), QStringLiteral("The multi-canvas temp dir is usable"));
 
     // 2) 新建画布：标签 +1、名字递增、模式回 VIEW、旧页内容不受影响。
     {
@@ -122,24 +118,57 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         const int firstUndoCount = first->Undo()->count();
         window.Document()->NewCanvas();
         QApplication::processEvents();
-        ctx.Check(window.Tabs()->Count() == 2, QStringLiteral("新建画布后有两个标签"),
+        ctx.Check(window.Tabs()->Count() == 2, QStringLiteral("Two tabs after adding a canvas"),
                   QString::number(window.Tabs()->Count()));
-        ctx.Check(window.CurrentCanvasName() == QStringLiteral("未命名画布 2"),
-                  QStringLiteral("新标签名为未命名画布 2"), window.CurrentCanvasName());
-        ctx.Check(window.View()->mode() == ToolMode::VIEW, QStringLiteral("新画布默认查看模式"));
+        ctx.Check(window.CurrentCanvasName() == UntitledCanvasName(2),
+                  QStringLiteral("The new tab shows the second untitled canvas name"), window.CurrentCanvasName());
+        ctx.Check(window.View()->mode() == ToolMode::VIEW, QStringLiteral("A new canvas starts in view mode"));
         ctx.Check(first->Scene()->CanvasItemCount() == firstItems && first->Undo()->count() == firstUndoCount,
-                  QStringLiteral("新建画布不影响原页内容与撤销记录"));
+                  QStringLiteral("Adding a canvas leaves the first page content and undo stack alone"));
 
         // 3) 前后切换回到原页。
         window.Tabs()->Previous();
         QApplication::processEvents();
         ctx.Check(window.Tabs()->Current() == first && window.Scene() == first->Scene(),
-                  QStringLiteral("上一个画布切回原标签，场景随之重绑"));
+                  QStringLiteral("Previous canvas returns to the first tab and rebinds the scene"));
         window.Tabs()->Next();
         QApplication::processEvents();
-        ctx.Check(window.Tabs()->Current() != first, QStringLiteral("下一个画布切到第二页"));
+        ctx.Check(window.Tabs()->Current() != first, QStringLiteral("Next canvas moves to the second page"));
         window.Tabs()->SwitchToNumber(99);
-        ctx.Check(window.Tabs()->Count() == 2, QStringLiteral("直跳越界不改标签数量"));
+        ctx.Check(window.Tabs()->Count() == 2, QStringLiteral("Out-of-range jumps leave the tab count alone"));
+    }
+
+    // 3b) 画到一半切页：旧页那条预览笔画必须收掉，否则切回来后接着画，
+    // 新点会接到旧笔迹上，画出一条跨画布的长线。
+    {
+        MainWindow window;
+        window.show();
+        QApplication::processEvents();
+        CanvasSession* first = window.Tabs()->Current();
+        const int firstItems = first->Scene()->CanvasItemCount();
+        window.Tabs()->CreateSession(true);
+        window.Tabs()->SetCurrent(first);
+        QApplication::processEvents();
+
+        CanvasView* view = first->View();
+        view->SetMode(ToolMode::BRUSH);
+        const QPoint origin = view->viewport()->rect().center();
+        QMouseEvent press(QEvent::MouseButtonPress, origin, view->viewport()->mapToGlobal(origin), Qt::LeftButton,
+                          Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(view->viewport(), &press);
+        QApplication::processEvents();
+        ctx.Check(first->Scene()->CanvasItemCount() == firstItems + 1,
+                  QStringLiteral("After the press the preview stroke attaches to the old page scene"),
+                  QString::number(first->Scene()->CanvasItemCount()));
+        ctx.Check(view->HasActiveStroke(), QStringLiteral("The old page is mid-stroke"));
+
+        window.Tabs()->Next();
+        QApplication::processEvents();
+        ctx.Check(!view->HasActiveStroke(), QStringLiteral("After the switch the old page has no stroke in progress"));
+        ctx.Check(first->Scene()->CanvasItemCount() == firstItems,
+                  QStringLiteral("The switch drops the half stroke without committing"),
+                  QString::number(first->Scene()->CanvasItemCount()));
+        ctx.Check(first->Undo()->count() == 0, QStringLiteral("The cancelled stroke never enters the undo stack"));
     }
 
     // 4) 撤销栈按页隔离。
@@ -153,7 +182,7 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         CanvasSession* second = window.Tabs()->SessionAt(1);
         window.Tabs()->SetCurrent(second);
         ctx.Check(firstCanUndo && !window.Scene()->UndoStack()->canUndo(),
-                  QStringLiteral("撤销栈按标签隔离，第二页没有可撤销记录"));
+                  QStringLiteral("Undo stacks are per tab, so the second page has nothing to undo"));
     }
 
     // 5) 撤销 / 重做 / 删除 / 全选等会话动作只打当前页，不能沿用构造期第一页的指针。
@@ -170,7 +199,7 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         window.InsertShape(ShapeType::RECTANGLE);
         QApplication::processEvents();
         ctx.Check(first->Scene()->CanvasItemCount() == 1 && second->Scene()->CanvasItemCount() == 1,
-                  QStringLiteral("两页各有一个图元作为会话动作隔离的前置条件"));
+                  QStringLiteral("One item per page sets up the session action isolation test"));
         first->Scene()->clearSelection();
         second->Scene()->clearSelection();
 
@@ -180,7 +209,7 @@ void selftest::RunMultiCanvasTests(Context& ctx)
             QApplication::processEvents();
         }
         ctx.Check(second->Scene()->SelectedCanvasItems().size() == 1 && first->Scene()->SelectedCanvasItems().isEmpty(),
-                  QStringLiteral("全选只作用于当前页"));
+                  QStringLiteral("Select-all only touches the current page"));
 
         QAction* del = FindAction(&window, QStringLiteral("DeleteItemsAction"));
         if (del) {
@@ -188,7 +217,7 @@ void selftest::RunMultiCanvasTests(Context& ctx)
             QApplication::processEvents();
         }
         ctx.Check(second->Scene()->CanvasItemCount() == 0 && first->Scene()->CanvasItemCount() == 1,
-                  QStringLiteral("删除只作用于当前页"));
+                  QStringLiteral("Delete only touches the current page"));
 
         QAction* undo = FindAction(&window, QStringLiteral("UndoAction"));
         if (undo) {
@@ -196,7 +225,7 @@ void selftest::RunMultiCanvasTests(Context& ctx)
             QApplication::processEvents();
         }
         ctx.Check(second->Scene()->CanvasItemCount() == 1 && first->Scene()->CanvasItemCount() == 1,
-                  QStringLiteral("撤销只作用于当前页"));
+                  QStringLiteral("Undo only touches the current page"));
 
         QAction* redo = FindAction(&window, QStringLiteral("RedoAction"));
         if (redo) {
@@ -204,22 +233,23 @@ void selftest::RunMultiCanvasTests(Context& ctx)
             QApplication::processEvents();
         }
         ctx.Check(second->Scene()->CanvasItemCount() == 0 && first->Scene()->CanvasItemCount() == 1,
-                  QStringLiteral("重做只作用于当前页"));
+                  QStringLiteral("Redo only touches the current page"));
     }
 
     // 6) 打开示例画布：标签名取文件基名，同一路径再开只切标签。
     {
         const QString path = tempDir.filePath(QStringLiteral("board-a.sbcanvas"));
-        ctx.Check(WriteCanvas(path, 1), QStringLiteral("写出测试画布 a"));
+        ctx.Check(WriteCanvas(path, 1), QStringLiteral("write test canvas a"));
         MainWindow window;
         window.OpenCanvasFile(path);
         QApplication::processEvents();
         const int countAfterOpen = window.Tabs()->Count();
         ctx.Check(window.Tabs()->Current() && window.Tabs()->Current()->Scene()->CanvasItemCount() > 0,
-                  QStringLiteral("打开的画布有图元"));
+                  QStringLiteral("The opened canvas holds an item"));
         window.OpenCanvasFile(path);
         QApplication::processEvents();
-        ctx.Check(window.Tabs()->Count() == countAfterOpen, QStringLiteral("同一路径重复打开只切换不新开"),
+        ctx.Check(window.Tabs()->Count() == countAfterOpen,
+                  QStringLiteral("Reopening the same path only switches, never opens a new tab"),
                   QStringLiteral("count=%1").arg(window.Tabs()->Count()));
     }
 
@@ -231,11 +261,38 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         window.CloseCanvasSession(second);
         QApplication::processEvents();
         ctx.Check(window.Tabs()->Count() == 1 && window.Tabs()->Current() != second,
-                  QStringLiteral("关闭当前标签后回到上一页"));
+                  QStringLiteral("Closing the current tab returns to the previous page"));
         window.CloseCanvasSession(window.Tabs()->Current());
         QApplication::processEvents();
         ctx.Check(window.Tabs()->Count() == 1 && window.Tabs()->Current()->IsPristine(),
-                  QStringLiteral("关闭最后一个标签自动补空白画布"));
+                  QStringLiteral("Closing the last tab adds a blank canvas"));
+    }
+
+    // 7b) 关掉最左边的当前标签：接替者必须是右边那一页，窗口的视图 / 场景 / 撤销栈
+    // 要立刻换到它身上（不能还指向已删除的会话）。
+    {
+        MainWindow window;
+        window.show();
+        QApplication::processEvents();
+        window.Tabs()->CreateSession(true);
+        CanvasSession* left = window.Tabs()->SessionAt(0);
+        CanvasSession* right = window.Tabs()->SessionAt(1);
+        window.Tabs()->SetCurrent(left);
+        QApplication::processEvents();
+        ctx.Check(window.Tabs()->Current() == left, QStringLiteral("setup: currently on page 0"));
+        window.CloseCanvasSession(left);
+        QApplication::processEvents();
+        ctx.Check(window.Tabs()->Count() == 1 && window.Tabs()->Current() == right,
+                  QStringLiteral("Closing the leftmost page hands over to its right neighbour"));
+        ctx.Check(window.Scene() == right->Scene() && window.View() == right->View(),
+                  QStringLiteral("The window rebinds to the successor session right away"));
+        window.Tabs()->CreateSession(true);
+        QApplication::processEvents();
+        CanvasSession* third = window.Tabs()->Current();
+        window.CloseCanvasSession(third);
+        QApplication::processEvents();
+        ctx.Check(window.Tabs()->Current() == right && window.Scene() == right->Scene(),
+                  QStringLiteral("Closing the right page keeps the window on the surviving session"));
     }
 
     // 8) 面板随标签重绑：图层列表行数跟随目标场景。
@@ -250,7 +307,7 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         const bool firstRows =
             layerList && first->Scene()->UserLayerCount() >= 1 && second->Scene()->UserLayerCount() >= 1;
         const int secondRows = layerList ? layerList->count() : -1;
-        ctx.Check(firstRows && secondRows > 0, QStringLiteral("切换标签后图层面板仍有行"),
+        ctx.Check(firstRows && secondRows > 0, QStringLiteral("The layer panel still lists rows after a tab switch"),
                   QStringLiteral("rows=%1").arg(secondRows));
     }
 
@@ -266,29 +323,31 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         }
         QTabBar* tabBar = window.findChild<QTabBar*>(QStringLiteral("CanvasTabBar"));
         QLabel* nameLabel = window.findChild<QLabel*>(QStringLiteral("FullScreenCanvasName"));
-        ctx.Check(tabBar && !tabBar->isVisible(), QStringLiteral("全屏隐藏标签栏"));
+        ctx.Check(tabBar && !tabBar->isVisible(), QStringLiteral("Full screen hides the tab bar"));
         ctx.Check(nameLabel && nameLabel->isVisible() && nameLabel->text().contains(window.CurrentCanvasName()),
-                  QStringLiteral("全屏上方显示当前画布名"), nameLabel ? nameLabel->text() : QString());
+                  QStringLiteral("Full screen shows the current canvas name"),
+                  nameLabel ? nameLabel->text() : QString());
         window.Tabs()->CreateSession(true);
         QApplication::processEvents();
         ctx.Check(nameLabel && nameLabel->text().contains(window.CurrentCanvasName()) && tabBar && !tabBar->isVisible(),
-                  QStringLiteral("全屏切页后画布名更新、标签栏仍隐藏"));
+                  QStringLiteral("A page switch in full screen updates the name and keeps the bar hidden"));
         if (fullScreen) {
             fullScreen->trigger();
             QApplication::processEvents();
         }
-        ctx.Check(tabBar && tabBar->isVisible(), QStringLiteral("退出全屏恢复标签栏"));
-        ctx.Check(!nameLabel || !nameLabel->isVisible(), QStringLiteral("退出全屏隐藏画布名标签"));
+        ctx.Check(tabBar && tabBar->isVisible(), QStringLiteral("Leaving full screen restores the tab bar"));
+        ctx.Check(!nameLabel || !nameLabel->isVisible(),
+                  QStringLiteral("Leaving full screen hides the canvas name label"));
     }
 
     // 10) 干净空页复用：直接打开文件，标签数仍为 1。
     {
         const QString path = tempDir.filePath(QStringLiteral("board-b.sbcanvas"));
-        ctx.Check(WriteCanvas(path, 2), QStringLiteral("写出测试画布 b"));
+        ctx.Check(WriteCanvas(path, 2), QStringLiteral("write test canvas b"));
         MainWindow window;
         window.OpenCanvasFile(path);
         QApplication::processEvents();
-        ctx.Check(window.Tabs()->Count() == 1, QStringLiteral("干净空页复用后仍只有一个标签"),
+        ctx.Check(window.Tabs()->Count() == 1, QStringLiteral("Reusing a clean blank page still leaves one tab"),
                   QString::number(window.Tabs()->Count()));
     }
 
@@ -298,7 +357,7 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         const QString c = tempDir.filePath(QStringLiteral("board-c.sbcanvas"));
         const QString d = tempDir.filePath(QStringLiteral("board-d.sbcanvas"));
         const QString bad = tempDir.filePath(QStringLiteral("broken.sbcanvas"));
-        ctx.Check(WriteCanvas(c, 3) && WriteCanvas(d, 4), QStringLiteral("写出测试画布 c/d"));
+        ctx.Check(WriteCanvas(c, 3) && WriteCanvas(d, 4), QStringLiteral("write test canvases c and d"));
         QFile broken(bad);
         broken.open(QIODevice::WriteOnly);
         broken.close();
@@ -311,19 +370,20 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         const int dirtyCount = dirtyPage->Scene()->CanvasItemCount();
         const int opened = window.OpenCanvasFiles({b, c, d, bad, b});
         QApplication::processEvents();
-        ctx.Check(opened == 3, QStringLiteral("批量打开三份画布、重复路径与坏文件被跳过"),
+        ctx.Check(opened == 3, QStringLiteral("Bulk open skips duplicated paths and bad files"),
                   QStringLiteral("opened=%1").arg(opened));
-        ctx.Check(window.Tabs()->Count() == 4, QStringLiteral("批量打开后标签数为 1+3"),
+        ctx.Check(window.Tabs()->Count() == 4, QStringLiteral("Bulk open leaves 1+3 tabs"),
                   QString::number(window.Tabs()->Count()));
-        ctx.Check(dirtyPage->Scene()->CanvasItemCount() == dirtyCount, QStringLiteral("批量打开期间脏页内容保持原样"));
+        ctx.Check(dirtyPage->Scene()->CanvasItemCount() == dirtyCount,
+                  QStringLiteral("The dirty page keeps its content during the bulk open"));
         ctx.Check(window.Tabs()->Current() && window.Tabs()->Current()->Scene()->CanvasItemCount() > 0,
-                  QStringLiteral("批量打开后激活的是最后一份成功的画布"));
+                  QStringLiteral("The last successful canvas is active after the bulk open"));
     }
 
     // 13) 备份计时：脏态启动、保存停表；到点只写恢复副本，不动原文件。
     {
         const QString path = tempDir.filePath(QStringLiteral("board-backup.sbcanvas"));
-        ctx.Check(WriteCanvas(path, 5), QStringLiteral("写出备份用例画布"));
+        ctx.Check(WriteCanvas(path, 5), QStringLiteral("write the autosave test canvas"));
         const QByteArray originalBytes = [&path]() {
             QFile file(path);
             file.open(QIODevice::ReadOnly);
@@ -335,10 +395,10 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         window.OpenCanvasFile(path);
         QApplication::processEvents();
         AutoSaveService* autoSave = window.AutoSave();
-        ctx.Check(autoSave && !autoSave->IsArmed(), QStringLiteral("全干净时不启动备份计时"));
+        ctx.Check(autoSave && !autoSave->IsArmed(), QStringLiteral("No backup timer starts while everything is clean"));
         window.InsertShape(ShapeType::RECTANGLE);
         QApplication::processEvents();
-        ctx.Check(autoSave && autoSave->IsArmed(), QStringLiteral("出现未保存改动后启动 5 分钟计时"));
+        ctx.Check(autoSave && autoSave->IsArmed(), QStringLiteral("An unsaved change starts the 5 minute timer"));
 
         CanvasSession* session = window.Tabs()->Current();
         const QString id = session->RecoveryId();
@@ -347,7 +407,8 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         ProcessFor(50);
         const QString scenePath = QDir(AppSettings::RecoveryDir()).filePath(id + QStringLiteral(".sbcanvas"));
         const QString metaPath = QDir(AppSettings::RecoveryDir()).filePath(id + QStringLiteral(".json"));
-        ctx.Check(WaitForFile(scenePath) && WaitForFile(metaPath), QStringLiteral("到点写出恢复副本与元数据"));
+        ctx.Check(WaitForFile(scenePath) && WaitForFile(metaPath),
+                  QStringLiteral("On the tick it writes the recovery copy and metadata"));
         QApplication::processEvents();
         ctx.Check(
             QFileInfo(path).lastModified() == originalMtime &&
@@ -356,26 +417,30 @@ void selftest::RunMultiCanvasTests(Context& ctx)
                     file.open(QIODevice::ReadOnly);
                     return file.readAll();
                 }() == originalBytes,
-            QStringLiteral("备份不覆写原文件（内容与 mtime 不变）"));
-        ctx.Check(!autoSave->IsArmed(), QStringLiteral("备份后没有新改动则停表"));
+            QStringLiteral("The backup never overwrites the original (content and mtime unchanged)"));
+        ctx.Check(!autoSave->IsArmed(), QStringLiteral("With no further change the timer stops"));
 
-        const QDateTime firstBackupMtime = QFileInfo(scenePath).lastModified();
+        const auto readBytes = [](const QString& filePath) {
+            QFile file(filePath);
+            file.open(QIODevice::ReadOnly);
+            return file.readAll();
+        };
+        const QByteArray firstBackupBytes = readBytes(scenePath);
         autoSave->TriggerNowForTest();
         ProcessFor(50);
-        ctx.Check(QFileInfo(scenePath).lastModified() == firstBackupMtime,
-                  QStringLiteral("备份后无改动不再重写恢复副本"));
+        ctx.Check(readBytes(scenePath) == firstBackupBytes, QStringLiteral("No change means no second recovery copy"));
 
         window.InsertShape(ShapeType::RECTANGLE);
-        ctx.Check(autoSave->IsArmed(), QStringLiteral("备份后再次改动重新启动计时"));
+        ctx.Check(autoSave->IsArmed(), QStringLiteral("A new change restarts the timer"));
         autoSave->TriggerNowForTest();
         ProcessFor(50);
-        ctx.Check(QFileInfo(scenePath).lastModified() != firstBackupMtime,
-                  QStringLiteral("修订号前移后下一轮重写恢复副本"));
+        ctx.Check(readBytes(scenePath) != firstBackupBytes,
+                  QStringLiteral("With a newer revision the next round rewrites the recovery copy"));
 
         // 保存成功后备份删除、计时停止。
         autoSave->MarkSaved(session);
         ctx.Check(!QFileInfo::exists(scenePath) && !QFileInfo::exists(metaPath) && !autoSave->IsArmed(),
-                  QStringLiteral("保存成功删除恢复副本并停表"));
+                  QStringLiteral("A successful save deletes the recovery copy and stops the timer"));
     }
 
     // 13c) 两个画布只有一个变过：到点只重写变过的那份。
@@ -393,13 +458,17 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         const QString pathA = QDir(AppSettings::RecoveryDir()).filePath(a->RecoveryId() + QStringLiteral(".sbcanvas"));
         const QString sceneB =
             QDir(AppSettings::RecoveryDir()).filePath(b2->RecoveryId() + QStringLiteral(".sbcanvas"));
-        QDateTime mtimeA = QFileInfo(pathA).lastModified();
-        ProcessFor(10);
+        const auto readBackup = [](const QString& filePath) {
+            QFile file(filePath);
+            file.open(QIODevice::ReadOnly);
+            return file.readAll();
+        };
+        const QByteArray bytesA = readBackup(pathA);
         window.Tabs()->SetCurrent(a);
         window.InsertShape(ShapeType::RECTANGLE);
         autoSave->TriggerNowForTest();
         ProcessFor(50);
-        ctx.Check(QFileInfo(pathA).lastModified() > mtimeA && !QFileInfo::exists(sceneB),
-                  QStringLiteral("只有变过的画布写恢复副本，干净画布不产生文件"));
+        ctx.Check(readBackup(pathA) != bytesA && !QFileInfo::exists(sceneB),
+                  QStringLiteral("Only changed canvases get a recovery copy"));
     }
 }

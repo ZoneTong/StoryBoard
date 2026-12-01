@@ -96,28 +96,32 @@ void selftest::RunTextItemTests(Context& ctx)
     headingFont.setPointSize(36);
     headingFont.setBold(true);
     auto* heading = new TextItem();
-    heading->SetTextFormat(QStringLiteral("第一行标题\n第二行文字"), headingFont, QColor(QStringLiteral("#1D4ED8")));
+    heading->SetTextFormat(QStringLiteral("First heading line\nSecond body line"), headingFont,
+                           QColor(QStringLiteral("#1D4ED8")));
     heading->setPos(QPointF(80, 70));
     const QSizeF headingNatural = heading->NaturalSize();
-    textScene.AddItemsWithUndo({heading}, QStringLiteral("添加文字"));
+    textScene.AddItemsWithUndo({heading}, QStringLiteral("Add text"));
 
     ctx.Check(heading->Kind() == QStringLiteral("text") && textScene.CanvasItemCount() == 1,
-              QStringLiteral("文字图元加入场景"));
-    ctx.Check(heading->Text() == QStringLiteral("第一行标题\n第二行文字"), QStringLiteral("文字内容保存"));
+              QStringLiteral("The text item joins the scene"));
+    ctx.Check(heading->Text() == QStringLiteral("First heading line\nSecond body line"),
+              QStringLiteral("The text content is kept"));
     ctx.Check(heading->TextFont().bold() && qAbs(heading->TextFont().pointSizeF() - 36.0) < 0.1,
-              QStringLiteral("文字字体样式保存"));
-    ctx.Check(heading->TextColor() == QColor(QStringLiteral("#1D4ED8")), QStringLiteral("文字颜色保存"));
+              QStringLiteral("The font style is kept"));
+    ctx.Check(heading->TextColor() == QColor(QStringLiteral("#1D4ED8")), QStringLiteral("The color is kept"));
     TextAttributes* textAttrs = dynamic_cast<TextAttributes*>(heading);
     const TextAttributesState textState = textAttrs ? textAttrs->TextAttributeState() : TextAttributesState();
     ctx.Check(textAttrs != nullptr && textState.text == heading->Text() &&
                   qAbs(textState.baseSize.width() - headingNatural.width()) < 0.5,
-              QStringLiteral("文字状态经由 TextAttributes 基类读写"));
+              QStringLiteral("Text state goes through the TextAttributes base"));
     ctx.Check(heading->ContentSize().width() >= headingNatural.width() - 0.5 &&
                   heading->ContentSize().height() >= headingNatural.height() - 0.5,
-              QStringLiteral("文字图元按内容计算尺寸"), GeometryText(heading->pos(), heading->ContentSize()));
+              QStringLiteral("The text sizes itself from its content"),
+              GeometryText(heading->pos(), heading->ContentSize()));
     ctx.Check(heading->LayerId() == textScene.ActiveLayerId() && heading->ZOrder() == 1,
-              QStringLiteral("文字进入当前图层并从 height 1 开始"));
-    ctx.Check(textScene.LayerHeightsUnique(textScene.ActiveLayerId()), QStringLiteral("文字加入后层内 height 唯一"));
+              QStringLiteral("The text joins the active layer at height 1"));
+    ctx.Check(textScene.LayerHeightsUnique(textScene.ActiveLayerId()),
+              QStringLiteral("The in-layer height stays unique"));
 
     const QImage textRendered = textScene.RenderImage(textScene.CanvasRect(), 1.0);
     const QRect textArea = heading->SceneContentRect().toAlignedRect().intersected(textRendered.rect());
@@ -130,60 +134,61 @@ void selftest::RunTextItemTests(Context& ctx)
             }
         }
     }
-    ctx.Check(textInkPixels > 40, QStringLiteral("文字图元实际渲染到画板"),
+    ctx.Check(textInkPixels > 40, QStringLiteral("The text really renders on the board"),
               QStringLiteral("ink=%1").arg(textInkPixels));
 
     textUndo.undo();
-    ctx.Check(textScene.CanvasItemCount() == 0, QStringLiteral("撤销添加文字"));
+    ctx.Check(textScene.CanvasItemCount() == 0, QStringLiteral("undo adding the text"));
     textUndo.redo();
-    ctx.Check(textScene.CanvasItemCount() == 1, QStringLiteral("重做添加文字"));
+    ctx.Check(textScene.CanvasItemCount() == 1, QStringLiteral("redo adding the text"));
 
     heading->SetItemOpacity(0.35);
     ctx.Check(qAbs(heading->ItemOpacity() - 0.35) < 0.01 && qFuzzyCompare(heading->opacity(), 1.0),
-              QStringLiteral("透明度按内容语义收口到 CanvasItem"));
+              QStringLiteral("Opacity resolution lives in CanvasItem"));
 
     QFont editedFont(QStringLiteral("Microsoft YaHei UI"));
     editedFont.setPointSize(24);
     editedFont.setItalic(true);
     editedFont.setUnderline(true);
     editedFont.setStrikeOut(true);
-    ctx.Check(textScene.ChangeTextWithUndo(heading, QStringLiteral("更新后的文字"), editedFont,
-                                           QColor(QStringLiteral("#B91C1C")), QStringLiteral("编辑文字")),
-              QStringLiteral("编辑文字进入撤销栈"));
-    ctx.Check(heading->Text() == QStringLiteral("更新后的文字") && heading->TextFont().italic() &&
+    ctx.Check(textScene.ChangeTextWithUndo(heading, QStringLiteral("updated text"), editedFont,
+                                           QColor(QStringLiteral("#B91C1C")), QStringLiteral("Edit text")),
+              QStringLiteral("Editing the text lands one undo record"));
+    ctx.Check(heading->Text() == QStringLiteral("updated text") && heading->TextFont().italic() &&
                   heading->TextFont().underline() && heading->TextFont().strikeOut() &&
                   heading->TextColor() == QColor(QStringLiteral("#B91C1C")),
-              QStringLiteral("编辑文字内容与样式生效"));
+              QStringLiteral("The edited content and style apply"));
     textUndo.undo();
-    ctx.Check(heading->Text() == QStringLiteral("第一行标题\n第二行文字") && heading->TextFont().bold() &&
+    ctx.Check(heading->Text() == QStringLiteral("First heading line\nSecond body line") && heading->TextFont().bold() &&
                   heading->TextColor() == QColor(QStringLiteral("#1D4ED8")),
-              QStringLiteral("撤销编辑文字"));
+              QStringLiteral("undo the text edit"));
     textUndo.redo();
-    ctx.Check(heading->Text() == QStringLiteral("更新后的文字"), QStringLiteral("重做编辑文字"));
+    ctx.Check(heading->Text() == QStringLiteral("updated text"), QStringLiteral("redo the text edit"));
 
     auto* secondText = new TextItem();
     QFont bodyFont(QStringLiteral("Microsoft YaHei UI"));
     bodyFont.setPointSize(22);
-    secondText->SetTextFormat(QStringLiteral("第二段文字"), bodyFont, QColor(QStringLiteral("#0F766E")));
+    secondText->SetTextFormat(QStringLiteral("second text run"), bodyFont, QColor(QStringLiteral("#0F766E")));
     secondText->setPos(QPointF(120, 260));
-    textScene.AddItemsWithUndo({secondText}, QStringLiteral("添加第二段文字"));
+    textScene.AddItemsWithUndo({secondText}, QStringLiteral("add the second text run"));
     ctx.Check(secondText->ZOrder() == 2 && textScene.LayerHeightsUnique(textScene.ActiveLayerId()),
-              QStringLiteral("同层文字高度继续递增且唯一"));
+              QStringLiteral("The second text takes the next height and stays unique"));
 
-    ctx.Check(textScene.AdjustItemHeight(secondText, -1), QStringLiteral("文字图元支持高度 -1"));
+    ctx.Check(textScene.AdjustItemHeight(secondText, -1), QStringLiteral("Text items support height -1"));
     ctx.Check(secondText->ZOrder() == 1 && heading->ZOrder() == 2 &&
                   textScene.LayerHeightsUnique(textScene.ActiveLayerId()),
-              QStringLiteral("文字高度交换后仍然唯一"));
+              QStringLiteral("Heights stay unique after the swap"));
     textUndo.undo();
-    ctx.Check(secondText->ZOrder() == 2 && heading->ZOrder() == 1, QStringLiteral("撤销文字高度交换"));
+    ctx.Check(secondText->ZOrder() == 2 && heading->ZOrder() == 1, QStringLiteral("undo the text height swap"));
 
     const QJsonObject textRoot = textScene.ToJson();
     ctx.Check(textRoot.value(QStringLiteral("version")).toInt() == 2 &&
                   QJsonDocument(textRoot).toJson(QJsonDocument::Compact).contains("\"text\""),
-              QStringLiteral("画布保存文字图元"));
+              QStringLiteral("The canvas saves the text item"));
     CanvasScene textLoaded;
     QString textLoadError;
-    ctx.Check(textLoaded.FromJson(textRoot, &textLoadError), QStringLiteral("画布反序列化文字图元"), textLoadError);
+    ctx.Check(textLoaded.FromJson(textRoot, &textLoadError), QStringLiteral("deserialise the text item"),
+              textLoadError);
     TextItem* loadedText = nullptr;
     for (CanvasItem* item : textLoaded.CanvasItems()) {
         if (auto* text = dynamic_cast<TextItem*>(item)) {
@@ -191,21 +196,22 @@ void selftest::RunTextItemTests(Context& ctx)
             break;
         }
     }
-    ctx.Check(loadedText != nullptr, QStringLiteral("画布恢复文字类型"));
+    ctx.Check(loadedText != nullptr, QStringLiteral("The text type restores"));
     if (loadedText) {
-        ctx.Check(loadedText->Text() == QStringLiteral("更新后的文字") && loadedText->TextFont().italic() &&
+        ctx.Check(loadedText->Text() == QStringLiteral("updated text") && loadedText->TextFont().italic() &&
                       loadedText->TextFont().underline() && loadedText->TextFont().strikeOut() &&
                       loadedText->TextColor() == QColor(QStringLiteral("#B91C1C")),
-                  QStringLiteral("画布恢复文字内容与样式"));
+                  QStringLiteral("The text content and style restore"));
         ctx.Check(loadedText->LayerId() == textScene.ActiveLayerId() && loadedText->ZOrder() == heading->ZOrder(),
-                  QStringLiteral("画布恢复文字图层与高度"));
+                  QStringLiteral("The text layer and height restore"));
         ctx.Check(qAbs(loadedText->ItemOpacity() - 0.35) < 0.01 && qFuzzyCompare(loadedText->opacity(), 1.0),
-                  QStringLiteral("画布恢复文字内容透明度"));
+                  QStringLiteral("The text content opacity restores"));
         ctx.Check(qAbs(loadedText->ContentSize().width() - heading->ContentSize().width()) < 0.5 &&
                       qAbs(loadedText->ContentSize().height() - heading->ContentSize().height()) < 0.5,
-                  QStringLiteral("画布恢复文字尺寸"));
+                  QStringLiteral("The text size restores"));
     }
-    ctx.Check(textLoaded.LayerHeightsUnique(textLoaded.ActiveLayerId()), QStringLiteral("画布载入后层内 height 唯一"));
+    ctx.Check(textLoaded.LayerHeightsUnique(textLoaded.ActiveLayerId()),
+              QStringLiteral("Heights stay unique after loading"));
 
     // A hand-edited canvas may contain duplicate heights. Loading it must
     // repair them to a stable, unique sequence while preserving item order.
@@ -219,15 +225,15 @@ void selftest::RunTextItemTests(Context& ctx)
     duplicateRoot.insert(QStringLiteral("items"), duplicateItems);
     CanvasScene repairedScene;
     QString repairedError;
-    ctx.Check(repairedScene.FromJson(duplicateRoot, &repairedError), QStringLiteral("载入含重复 height 的画布"),
-              repairedError);
+    ctx.Check(repairedScene.FromJson(duplicateRoot, &repairedError),
+              QStringLiteral("load a canvas with duplicate heights"), repairedError);
     ctx.Check(repairedScene.LayerHeightsUnique(repairedScene.ActiveLayerId()) && repairedScene.CanvasItemCount() == 2,
-              QStringLiteral("重复 height 载入后自动修复为唯一值"));
+              QStringLiteral("Duplicate heights are repaired to unique values"));
     QSet<int> repairedHeights;
     for (CanvasItem* item : repairedScene.CanvasItems()) {
         repairedHeights.insert(item->ZOrder());
     }
-    ctx.Check(repairedHeights == QSet<int>({1, 2}), QStringLiteral("修复后的 height 序列连续且唯一"));
+    ctx.Check(repairedHeights == QSet<int>({1, 2}), QStringLiteral("The repaired heights are contiguous and unique"));
 
     QJsonObject oversizedRoot = textScene.ToJson();
     QJsonArray oversizedItems = oversizedRoot.value(QStringLiteral("items")).toArray();
@@ -239,13 +245,13 @@ void selftest::RunTextItemTests(Context& ctx)
     oversizedRoot.insert(QStringLiteral("items"), oversizedItems);
     CanvasScene oversizedScene;
     QString oversizedError;
-    ctx.Check(oversizedScene.FromJson(oversizedRoot, &oversizedError), QStringLiteral("载入超出高度上限的画布"),
-              oversizedError);
+    ctx.Check(oversizedScene.FromJson(oversizedRoot, &oversizedError),
+              QStringLiteral("load a canvas beyond the height cap"), oversizedError);
     bool oversizedRepaired = oversizedScene.LayerHeightsUnique(oversizedScene.ActiveLayerId());
     for (CanvasItem* item : oversizedScene.CanvasItems()) {
         oversizedRepaired = oversizedRepaired && item->ZOrder() <= 999999;
     }
-    ctx.Check(oversizedRepaired, QStringLiteral("超限 height 载入后修复到合法唯一范围"));
+    ctx.Check(oversizedRepaired, QStringLiteral("Out-of-range heights are repaired into the legal unique range"));
 
     // ---------------------------------------------------------------
 }

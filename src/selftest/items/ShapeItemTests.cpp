@@ -113,33 +113,33 @@ void selftest::RunShapeItemTests(Context& ctx)
     const QList<ShapeType> shapeTypes = AllShapeTypes();
     // 菱形已是独立类型（DiamondItem，派生自平行四边形）；正六边形由 HexagonItem 提供。
     // 空心箭头（arrow）已从常见图形撤掉，类型本身仍可读写，故这里是 17 种。
-    ctx.Check(shapeTypes.size() == 17, QStringLiteral("提供 17 种有面积图形（直线/弧线/正弦已并入曲线族）"),
+    ctx.Check(shapeTypes.size() == 17, QStringLiteral("17 filled shape types (line/arc/sine folded into the curve family)"),
               QStringLiteral("count=%1").arg(shapeTypes.size()));
 
     // §3.5：正六边形按语义插在三角形之后、显示顺序放在菱形之后扇形之前。
     {
         ctx.Check(ShapeTypeToString(ShapeType::HEXAGON) == QStringLiteral("hexagon") &&
                       ShapeTypeFromString(QStringLiteral("hexagon")) == ShapeType::HEXAGON,
-                  QStringLiteral("正六边形的枚举串为 hexagon"));
+                  QStringLiteral("Hexagon enum key is hexagon"));
         ctx.Check(ShapeTypes::Name(ShapeType::HEXAGON) != QStringLiteral("Honeycomb"),
-                  QStringLiteral("正六边形源码串避开填充纹理 Honeycomb"), ShapeTypes::Name(ShapeType::HEXAGON));
+                  QStringLiteral("Hexagon key avoids the Honeycomb fill pattern"), ShapeTypes::Name(ShapeType::HEXAGON));
         const QList<ShapeType> order = ShapeMeta::AllTypes();
         const int diamond = order.indexOf(ShapeType::DIAMOND);
         const int hexagon = order.indexOf(ShapeType::HEXAGON);
         const int sector = order.indexOf(ShapeType::SECTOR);
         ctx.Check(diamond >= 0 && hexagon == diamond + 1 && sector == hexagon + 1,
-                  QStringLiteral("正六边形显示在菱形之后、扇形之前"),
+                  QStringLiteral("Hexagon sits after diamond and before sector"),
                   QStringLiteral("diamond=%1 hexagon=%2 sector=%3").arg(diamond).arg(hexagon).arg(sector));
         const QSizeF hexSize = DefaultShapeSize(ShapeType::HEXAGON);
         ctx.Check(qAbs(hexSize.width() - 128.0) < 0.01 && qAbs(hexSize.height() - 111.0) < 0.01,
-                  QStringLiteral("正六边形默认约 128×111"),
+                  QStringLiteral("Hexagon defaults to about 128×111"),
                   QStringLiteral("%1×%2").arg(hexSize.width()).arg(hexSize.height()));
         ctx.Check(ShapeTypeIsFilled(ShapeType::HEXAGON) && ShapeMeta::SupportsCenter(ShapeType::HEXAGON),
-                  QStringLiteral("正六边形可填充且支持中心点"));
+                  QStringLiteral("Hexagon is fillable and exposes a center point"));
         const QPainterPath hexPath = ShapePathBuilder::PathFor(ShapeType::HEXAGON, QRectF(0, 0, 128, 111), 0.0);
         // 平顶：上下两条水平边 + 左右两个尖角；moveTo 起点 + 5 次 lineTo 后闭合，共 7 个元素（6 个顶点）。
         ctx.Check(!hexPath.isEmpty() && hexPath.elementCount() == 7,
-                  QStringLiteral("正六边形轮廓为 6 个顶点的平顶六边形"),
+                  QStringLiteral("Hexagon outline has 6 vertices in flat-top form"),
                   QStringLiteral("elements=%1").arg(hexPath.elementCount()));
     }
 
@@ -153,7 +153,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         underRect->SetStrokeWidth(0.0);
         underRect->SetContentSize(QSizeF(80, 80));
         underRect->setPos(QPointF(20, 20));
-        opacityScene.AddItemsWithUndo({underRect}, QStringLiteral("添加底层矩形"));
+        opacityScene.AddItemsWithUndo({underRect}, QStringLiteral("add lower rectangle"));
 
         ShapeAbstractItem* opacityRect = ShapeFactory::Create(ShapeType::RECTANGLE);
         opacityRect->SetFillColor(QColor(220, 38, 38));
@@ -161,13 +161,13 @@ void selftest::RunShapeItemTests(Context& ctx)
         opacityRect->SetContentSize(QSizeF(80, 80));
         opacityRect->setPos(QPointF(20, 20));
         opacityRect->SetItemOpacity(0.4);
-        opacityScene.AddItemsWithUndo({opacityRect}, QStringLiteral("添加半透明矩形"));
+        opacityScene.AddItemsWithUndo({opacityRect}, QStringLiteral("add translucent rectangle"));
 
         const QImage rendered = opacityScene.RenderImage(opacityRect->SceneContentRect(), 1.0);
         const QColor center = rendered.pixelColor(rendered.width() / 2, rendered.height() / 2);
         ctx.Check(center.alpha() >= 245 && center.red() >= 80 && center.blue() >= 100 &&
                       qFuzzyCompare(opacityRect->opacity(), 1.0),
-                  QStringLiteral("图形内容透明度与下层正常混色"),
+                  QStringLiteral("Shape opacity blends normally with the item below"),
                   QStringLiteral("rgba=%1,%2,%3,%4")
                       .arg(center.red())
                       .arg(center.green())
@@ -182,10 +182,10 @@ void selftest::RunShapeItemTests(Context& ctx)
         StraightLineItem line;
         CanvasItem* lineItem = &line;
         ctx.Check(dynamic_cast<FillAttributes*>(rect) != nullptr && dynamic_cast<StrokeAttributes*>(rect) != nullptr,
-                  QStringLiteral("有面积图形同时继承填充与描线属性基类"));
+                  QStringLiteral("Filled shapes inherit both fill and stroke attribute bases"));
         ctx.Check(dynamic_cast<StrokeAttributes*>(lineItem) != nullptr &&
                       dynamic_cast<FillAttributes*>(lineItem) == nullptr,
-                  QStringLiteral("直线只继承描线属性基类，不继承填充基类"));
+                  QStringLiteral("Lines inherit only the stroke attribute base, not the fill base"));
 
         const QColor fill(239, 68, 68, 120);
         auto* fillAttrs = dynamic_cast<FillAttributes*>(rect);
@@ -193,7 +193,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         fillAttrs->SetFillColor(fill);
         strokeAttrs->SetStrokeWidth(9.0);
         ctx.Check(rect->FillColor() == fill && qAbs(rect->StrokeWidth() - 9.0) < 0.01,
-                  QStringLiteral("通过属性基类写回填充颜色与描线宽度"),
+                  QStringLiteral("Fill color and stroke width write back through the attribute bases"),
                   QStringLiteral("fill=%1 width=%2").arg(rect->FillColor().name()).arg(rect->StrokeWidth()));
 
         // 多边形从内部图层取色：经 FillAttributes 虚函数写入时也要落到图层上。
@@ -205,8 +205,18 @@ void selftest::RunShapeItemTests(Context& ctx)
         PolygonItem polygon({layer});
         auto* polygonFill = dynamic_cast<FillAttributes*>(&polygon);
         polygonFill->SetFillColor(fill);
-        ctx.Check(polygonFill && polygon.FillColor() == fill, QStringLiteral("填充基类虚函数对多边形落到图层取色"),
+        ctx.Check(polygonFill && polygon.FillColor() == fill, QStringLiteral("Virtual fill setter on the base reaches per-layer colors for polygons"),
                   polygon.FillColor().name());
+
+        // 遮挡口径按填充样式走：无填充的多边形只有描边带遮住下层，内部留空；
+        // 纯色填充才整块遮挡（半透明上层由 paint 自行处理边缘）。
+        PolygonItem hollow({layer}, FillStyle::NONE, Qt::SolidLine);
+        const bool hollowCenter = hollow.PaintedShape().contains(QPointF(20.0, 15.0));
+        ctx.Check(!hollowCenter, QStringLiteral("Polygon without fill does not block items below"),
+                  QStringLiteral("contains=%1").arg(hollowCenter));
+        ctx.Check(hollow.PaintedShape().contains(QPointF(0.0, 15.0)), QStringLiteral("Polygon stroke still takes part in hit testing"));
+        PolygonItem solid({layer}, FillStyle::SOLID, Qt::SolidLine);
+        ctx.Check(solid.PaintedShape().contains(QPointF(20.0, 15.0)), QStringLiteral("Solid-filled polygon blocks the whole interior"));
         delete rect;
     }
 
@@ -216,7 +226,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         const ItemPropertySet properties = triangle.Properties();
         ctx.Check(properties.Size() == 16 && properties.Contains(ItemProperty::BOTTOM_ANGLE1) &&
                       properties.Contains(ItemProperty::BOTTOM_ANGLE2),
-                  QStringLiteral("三角形属性只剩两个底角（底边长度已移除）"),
+                  QStringLiteral("Triangle properties keep only the two base angles (base length removed)"),
                   QStringLiteral("size=%1").arg(properties.Size()));
     }
     // 需求 9：平行四边形默认 60° 内角、底边 2 格（需求 16 起 1 格 64px，2 格 = 128px）。
@@ -226,9 +236,9 @@ void selftest::RunShapeItemTests(Context& ctx)
         const QPainterPath defaultPath = para.CurrentPath(QRectF(0.0, 0.0, paraSize.width(), paraSize.height()));
         const qreal defaultBase = QLineF(defaultPath.elementAt(0), defaultPath.elementAt(1)).length();
         ctx.Check(qAbs(defaultBase - 128.0) < 0.1 && qAbs(paraSize.height() - 128.0) < 0.1,
-                  QStringLiteral("平行四边形默认底边 128px、高 128px"),
+                  QStringLiteral("Parallelogram defaults to 128px base and 128px height"),
                   QStringLiteral("%1×%2 base=%3").arg(paraSize.width()).arg(paraSize.height()).arg(defaultBase));
-        ctx.Check(qAbs(para.ParallelogramAngle() - 60.0) < 0.01, QStringLiteral("平行四边形默认内角 60°"),
+        ctx.Check(qAbs(para.ParallelogramAngle() - 60.0) < 0.01, QStringLiteral("Parallelogram defaults to a 60° interior angle"),
                   QStringLiteral("angle=%1").arg(para.ParallelogramAngle()));
         para.SetParallelogramAngle(20.0);
         const QPainterPath acute = para.CurrentPath(QRectF(0.0, 0.0, paraSize.width(), paraSize.height()));
@@ -236,14 +246,14 @@ void selftest::RunShapeItemTests(Context& ctx)
             ShapePathBuilder::ParallelogramPath(QRectF(0.0, 0.0, paraSize.width(), paraSize.height()), 120.0);
         ctx.Check(acute.elementCount() >= 4 && blunt.elementCount() >= 4 &&
                       qAbs(acute.boundingRect().width() - paraSize.width()) < 1.0,
-                  QStringLiteral("平行四边形锐角/钝角都能画出闭合轮廓"),
+                  QStringLiteral("Parallelogram produces a closed outline for acute and obtuse angles"),
                   QStringLiteral("acute=%1 blunt=%2").arg(acute.elementCount()).arg(blunt.elementCount()));
         para.SetParallelogramAngle(170.0);
-        ctx.Check(qAbs(para.ParallelogramAngle() - 170.0) < 0.01, QStringLiteral("平行四边形内角保持 170°"),
+        ctx.Check(qAbs(para.ParallelogramAngle() - 170.0) < 0.01, QStringLiteral("Parallelogram keeps a 170° interior angle"),
                   QStringLiteral("angle=%1").arg(para.ParallelogramAngle()));
         const ShapeItemState paraState = para.State();
         const qreal paraStateAngle = paraState.propertyExtras.value(ItemProperty::PARALLELOGRAM_ANGLE, -1.0).toDouble();
-        ctx.Check(qAbs(paraStateAngle - 170.0) < 0.01, QStringLiteral("平行四边形内角进入状态快照"),
+        ctx.Check(qAbs(paraStateAngle - 170.0) < 0.01, QStringLiteral("Parallelogram angle enters the state snapshot"),
                   QStringLiteral("angle=%1").arg(paraStateAngle));
     }
     // 需求：内角旋钮贴着左下内角顶点（三种图元同一口径），绕顶点拖动改 A；
@@ -281,17 +291,17 @@ void selftest::RunShapeItemTests(Context& ctx)
         ctx.Check(hasSkewKnob() && qAbs(QLineF(pivot60, acuteKnob).length() - gap) < 0.5 &&
                       qAbs(QLineF(pivot90, rightKnob).length() - gap) < 0.5 &&
                       qAbs(QLineF(pivot120, obtuseKnob).length() - gap) < 0.5,
-                  QStringLiteral("平行四边形内角旋钮贴在左下顶点、离开顶点一段固定距离"),
+                  QStringLiteral("Parallelogram angle knob sits at the bottom-left vertex at a fixed offset"),
                   QStringLiteral("gap=%1/%2/%3")
                       .arg(QLineF(pivot60, acuteKnob).length())
                       .arg(QLineF(pivot90, rightKnob).length())
                       .arg(QLineF(pivot120, obtuseKnob).length()));
         ctx.Check(qAbs(baseLength - rightBase) < 0.01 && qAbs(baseLength - obtuseBase) < 0.01,
-                  QStringLiteral("改变左下内角时底边长度保持不变"),
+                  QStringLiteral("Changing the bottom-left angle keeps the base length"),
                   QStringLiteral("60=%1 90=%2 120=%3").arg(baseLength).arg(rightBase).arg(obtuseBase));
         ctx.Check(acutePath.contains(acuteKnob) && acuteKnob.y() > acuteRect.top() + 12.0 &&
                       acuteKnob.x() > acuteRect.left() + 12.0,
-                  QStringLiteral("内角旋钮落在内角内侧，不再压在顶边中点"),
+                  QStringLiteral("Angle knob falls inside the corner, not on the top edge midpoint"),
                   QStringLiteral("knob=%1,%2").arg(acuteKnob.x()).arg(acuteKnob.y()));
         // 角度是真相：89°/91° 都落在同一内容框宽度内，说明 90° 前后没有断档或跳变。
         para.SetParallelogramAngle(89.0);
@@ -301,7 +311,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         ctx.Check(
             qAbs(steepPath.boundingRect().width() - para.ContentSize().width()) < 1.0 &&
                 qAbs(bluntPath.boundingRect().width() - para.ContentSize().width()) < 1.0,
-            QStringLiteral("90° 前后的平行四边形轮廓都不越出内容框"),
+            QStringLiteral("Parallelogram outline stays inside its content box around 90°"),
             QStringLiteral("89=%1 91=%2").arg(steepPath.boundingRect().width()).arg(bluntPath.boundingRect().width()));
     }
     {
@@ -344,16 +354,16 @@ void selftest::RunShapeItemTests(Context& ctx)
         const QRectF bounds = para.boundingRect();
         ctx.Check(hitCenter == CanvasItem::CUSTOM_1 && hitNear == CanvasItem::CUSTOM_1 &&
                       hitCorner == CanvasItem::BOTTOM_LEFT && hitZoomed == CanvasItem::CUSTOM_1,
-                  QStringLiteral("内角旋钮命中稳定：旋钮中心 / 近旁归旋钮，角手柄仍可缩放，25% 缩放不丢命中"),
+                  QStringLiteral("Angle knob hit testing is stable at 25% zoom and corner handles still scale"),
                   QStringLiteral("center=%1 near=%2 corner=%3 zoomed=%4")
                       .arg(hitCenter)
                       .arg(hitNear)
                       .arg(hitCorner)
                       .arg(hitZoomed));
         ctx.Check(qAbs(angleStill - angleBefore) < 0.01 && qAbs(angleRotated - (angleBefore + 30.0)) < 1.0,
-                  QStringLiteral("内角旋钮按下不跳角、绕顶点转 30° 内角就变 30°"),
+                  QStringLiteral("Angle knob press does not jump; rotating 30° around the vertex sets 30°"),
                   QStringLiteral("before=%1 still=%2 rotated=%3").arg(angleBefore).arg(angleStill).arg(angleRotated));
-        ctx.Check(bounds.bottom() > content.bottom() + 18.0, QStringLiteral("平行四边形角度读数底片挂在左下顶点下方"),
+        ctx.Check(bounds.bottom() > content.bottom() + 18.0, QStringLiteral("Parallelogram angle readout hangs below the bottom-left vertex"),
                   QStringLiteral("contentBottom=%1 boundsBottom=%2").arg(content.bottom()).arg(bounds.bottom()));
         para.SetAngleReadoutVisible(false);
         drag.FinishInteraction();
@@ -398,7 +408,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                       qAbs(angleAfter - (angleBefore + 20.0)) < 1.0 &&
                       qAbs(diamond.ContentSize().width() - widthBefore) < 0.01 &&
                       QLineF(centerBefore, centerAfter).length() < 0.5,
-                  QStringLiteral("菱形左顶点内角旋钮：绕顶点转 20° 内角就变 20°，宽与中心不动、左边手柄仍可缩放"),
+                  QStringLiteral("Diamond left-vertex angle knob sets 20° while width and center stay fixed"),
                   QStringLiteral("gap=%1 hit=%2/%3 angle=%4->%5 width=%6->%7 center=%8,%9->%10,%11")
                       .arg(QLineF(leftVertex, knob).length())
                       .arg(hitKnob)
@@ -417,7 +427,7 @@ void selftest::RunShapeItemTests(Context& ctx)
     // 拖动只会调用锁 90° 的写入，视觉上是一个没有用途的图标。
     {
         RectangleItem rect;
-        ctx.Check(rect.CustomHandles().isEmpty(), QStringLiteral("矩形不显示内角倾斜旋钮与顶点手柄"));
+        ctx.Check(rect.CustomHandles().isEmpty(), QStringLiteral("Rectangle shows neither angle knob nor vertex handles"));
     }
     {
         // §2.2 自定义句柄只推一条属性撤销记录：三角形顶点拖拽的撤销 / 重做要能回放角度。
@@ -437,19 +447,19 @@ void selftest::RunShapeItemTests(Context& ctx)
         apexDrag.ApplyResize(QPointF(aBefore.x() - 30.0, cBefore.y() - 45.0), Qt::NoModifier);
         apexDrag.FinishInteraction();
         const qreal angle1Dragged = triangle->BottomAngle1();
-        ctx.Check(undo.count() == 2, QStringLiteral("顶点手柄拖拽只落一条撤销记录"),
+        ctx.Check(undo.count() == 2, QStringLiteral("Vertex handle drag lands a single undo record"),
                   QStringLiteral("undo=%1 angle1=%2").arg(undo.count()).arg(angle1Dragged));
         undo.undo();
         ctx.Check(qAbs(triangle->BottomAngle1() - angle1Before) < 0.5 &&
                       qAbs(triangle->BottomAngle2() - angle2Before) < 0.5,
-                  QStringLiteral("撤销顶点拖拽恢复两个底角"),
+                  QStringLiteral("Undo restores both base angles after a vertex drag"),
                   QStringLiteral("angles=%1/%2 before=%3/%4")
                       .arg(triangle->BottomAngle1())
                       .arg(triangle->BottomAngle2())
                       .arg(angle1Before)
                       .arg(angle2Before));
         undo.redo();
-        ctx.Check(qAbs(triangle->BottomAngle1() - angle1Dragged) < 0.5, QStringLiteral("重做顶点拖拽恢复拖拽后角度"),
+        ctx.Check(qAbs(triangle->BottomAngle1() - angle1Dragged) < 0.5, QStringLiteral("Redo restores the dragged angles"),
                   QStringLiteral("angle1=%1 dragged=%2").arg(triangle->BottomAngle1()).arg(angle1Dragged));
     }
     // 需求 4：菱形独立成类，派生自平行四边形，四边恒等且创建时一条对角线水平。
@@ -468,21 +478,21 @@ void selftest::RunShapeItemTests(Context& ctx)
         ShapeAbstractItem* diamondBase = &diamond;
         ctx.Check(dynamic_cast<ParallelogramAbstractItem*>(diamondBase) != nullptr &&
                       diamond.shapeType() == ShapeType::DIAMOND,
-                  QStringLiteral("菱形派生自平行四边形族且自带类型"),
+                  QStringLiteral("Diamond derives from the parallelogram family with its own type"),
                   QStringLiteral("type=%1").arg(static_cast<int>(diamond.shapeType())));
         ctx.Check(qAbs(sideTop - sideRight) < 0.01 && qAbs(sideRight - sideBottom) < 0.01 &&
                       qAbs(sideBottom - sideLeft) < 0.01,
-                  QStringLiteral("菱形四条边恒等"),
+                  QStringLiteral("Diamond has four equal sides"),
                   QStringLiteral("%1/%2/%3/%4").arg(sideTop).arg(sideRight).arg(sideBottom).arg(sideLeft));
         // 左右顶点等高 ⇒ 一条对角线水平；上下顶点等宽 ⇒ 另一条竖直。
         ctx.Check(qAbs(right.y() - left.y()) < 0.01 && qAbs(top.x() - bottom.x()) < 0.01 &&
                       qAbs(diamondSize.width() - 128.0) < 0.01 && qAbs(diamondSize.height() - 72.0) < 0.01,
-                  QStringLiteral("菱形插入时水平对角线为宽、默认 128×72"),
+                  QStringLiteral("Diamond inserts with its horizontal diagonal as width, 128×72 by default"),
                   QStringLiteral("w=%1 h=%2").arg(diamondSize.width()).arg(diamondSize.height()));
         // §3.2：菱形复用内角 A，A = 2·atan(h/w) 由宽高派生（128×72 ⇒ ≈58.72°）。
         ctx.Check(diamond.Properties().Contains(ItemProperty::PARALLELOGRAM_ANGLE) &&
                       qAbs(diamond.ParallelogramAngle() - 58.72) < 0.05,
-                  QStringLiteral("菱形开放派生内角 A"), QStringLiteral("angle=%1").arg(diamond.ParallelogramAngle()));
+                  QStringLiteral("Diamond exposes derived angle A"), QStringLiteral("angle=%1").arg(diamond.ParallelogramAngle()));
     }
     // 需求 4：弧线 / 正弦波这些曲线族子型同样能设两端箭头，箭头并入命中轮廓。
     {
@@ -496,7 +506,7 @@ void selftest::RunShapeItemTests(Context& ctx)
             const QRectF plain = line->OutlineShape().boundingRect();
             ctx.Check(line->StartArrow() == ArrowStyle::TRIANGLE_FILLED && line->EndArrow() == ArrowStyle::OPEN_ARROW &&
                           !hit.isEmpty() && hit.width() >= plain.width(),
-                      QStringLiteral("线条类图元可设两端箭头并计入命中轮廓"),
+                      QStringLiteral("Line items take arrows at both ends and count them in hit shape"),
                       QStringLiteral("hit=%1,%2 plain=%3,%4")
                           .arg(hit.width())
                           .arg(hit.height())
@@ -515,7 +525,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         auto* arc = new ArcItem;
         arc->SetArcGeometry(QPointF(200.0, 150.0), QSizeF(120.0, 80.0), 0.0, 180.0, QColor(20, 20, 20), 12.0);
         arc->SetArrowStyles(ArrowStyle::NONE, ArrowStyle::TRIANGLE_FILLED);
-        arrowScene.AddItemsWithUndo({arc}, QStringLiteral("添加带箭头弧线"));
+        arrowScene.AddItemsWithUndo({arc}, QStringLiteral("add arc with arrows"));
 
         const qreal pad = scene_constants::EXPORT_FIT_PADDING;
         const QRectF area = arrowScene.ContentRect().adjusted(-pad, -pad, pad, pad);
@@ -531,7 +541,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                     image.pixelColor(0, y).alpha() == 0 && image.pixelColor(image.width() - 1, y).alpha() == 0;
             }
         }
-        ctx.Check(borderEmpty, QStringLiteral("实心箭头尖角计入导出包围框且四边留白完整"),
+        ctx.Check(borderEmpty, QStringLiteral("Solid arrow tips count into the export bounds with padding on all sides"),
                   QStringLiteral("size=%1x%2 pad=%3").arg(image.width()).arg(image.height()).arg(pad));
     }
     ctx.Check(ShapeTypeFromString(QStringLiteral("circle")) == ShapeType::ELLIPSE &&
@@ -540,9 +550,9 @@ void selftest::RunShapeItemTests(Context& ctx)
                   ShapeTypeFromString(QStringLiteral("four_point_star")) == ShapeType::STAR4 &&
                   ShapeTypeFromString(QStringLiteral("love")) == ShapeType::HEART &&
                   ShapeTypeFromString(QStringLiteral("speech")) == ShapeType::CALLOUT,
-              QStringLiteral("图形类型字符串兼容常见别名（圆角矩形读成矩形）"));
+              QStringLiteral("Shape type strings accept common aliases (rounded rectangle reads as rectangle)"));
     ctx.Check(ShapeTypeFromString(QStringLiteral("does-not-exist")) == ShapeType::RECTANGLE,
-              QStringLiteral("未知图形类型回退为矩形"));
+              QStringLiteral("Unknown shape type falls back to rectangle"));
 
     // G4：描述器表是唯一元数据源，落盘字符串、别名与能力标记都查同一张表。
     {
@@ -551,11 +561,11 @@ void selftest::RunShapeItemTests(Context& ctx)
             roundTrip =
                 roundTrip && ShapeTypeFromString(ShapeTypeToString(entry.descriptor.type)) == entry.descriptor.type;
         }
-        ctx.Check(roundTrip, QStringLiteral("每种图形的落盘字符串都能读回原类型"));
+        ctx.Check(roundTrip, QStringLiteral("Every shape serializes to a key that reads back to the same type"));
         ctx.Check(!ShapeMeta::SupportsCenter(ShapeType::STAR) && ShapeMeta::SupportsCenter(ShapeType::STAR4),
-                  QStringLiteral("中心点能力沿用描述器标记（五角星不支持）"));
+                  QStringLiteral("Center-point support follows the descriptor flag (star does not support it)"));
         ctx.Check(ShapeMeta::IsFilled(ShapeType::DIAMOND) && !ShapeMeta::IsFilled(ShapeType::POLYGON),
-                  QStringLiteral("填充能力沿用描述器标记（POLYGON 占位无面积）"));
+                  QStringLiteral("Fill support follows the descriptor flag (POLYGON placeholder has no area)"));
     }
 
     // G5：多边形按层取几何统一走 VisitPolygon，不再由调用方强转叶子类。
@@ -563,10 +573,10 @@ void selftest::RunShapeItemTests(Context& ctx)
         PolygonItem polygon;
         CanvasItem* asItem = &polygon;
         ctx.Check(PolygonAccess::As(asItem) == &polygon && PolygonAccess::Is(asItem),
-                  QStringLiteral("多边形经 VisitPolygon 可被识别"));
+                  QStringLiteral("Polygons are recognized through VisitPolygon"));
         RectangleItem rectangle;
         ctx.Check(PolygonAccess::As(&rectangle) == nullptr && !PolygonAccess::Is(&rectangle),
-                  QStringLiteral("普通图形不会被误判成多边形"));
+                  QStringLiteral("Plain shapes are never mistaken for polygons"));
     }
 
     // 需求 5：圆角矩形并入矩形后，旧 rounded_rectangle 文件读成「矩形 + 自动圆角」。
@@ -578,7 +588,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         RectangleItem loadedRounded;
         loadedRounded.FromJson(legacyJson);
         ctx.Check(loadedRounded.shapeType() == ShapeType::RECTANGLE && loadedRounded.CornerRadius() > 0.0,
-                  QStringLiteral("旧 rounded_rectangle 读成矩形显式圆角"));
+                  QStringLiteral("Legacy rounded_rectangle reads as an explicit rounded rectangle"));
     }
 
     // 矩形 JSON 重载锁 90°：旧文件 / 复制粘贴带的 parallelogramAngle 不能把矩形拖成斜四边形。
@@ -590,7 +600,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         loadedRect.FromJson(legacyJson);
         ctx.Check(loadedRect.shapeType() == ShapeType::RECTANGLE &&
                       qFuzzyCompare(loadedRect.ParallelogramAngle() + 2.0, 92.0),
-                  QStringLiteral("矩形 JSON 重载后内角仍锁 90°"),
+                  QStringLiteral("Rectangle keeps a locked 90° angle after a JSON round trip"),
                   QStringLiteral("angle=%1").arg(loadedRect.ParallelogramAngle()));
     }
 
@@ -600,16 +610,16 @@ void selftest::RunShapeItemTests(Context& ctx)
             shapePathsOk = false;
         }
     }
-    ctx.Check(shapePathsOk, QStringLiteral("每种图形都能生成有效路径与名称"));
+    ctx.Check(shapePathsOk, QStringLiteral("Every shape produces a valid path and name"));
 
     ctx.Check(DefaultShapeSize(ShapeType::RECTANGLE).width() == DefaultShapeSize(ShapeType::RECTANGLE).height(),
-              QStringLiteral("矩形默认插入为正方形"),
+              QStringLiteral("Rectangle inserts as a square by default"),
               QStringLiteral("size=%1x%2")
                   .arg(DefaultShapeSize(ShapeType::RECTANGLE).width())
                   .arg(DefaultShapeSize(ShapeType::RECTANGLE).height()));
     ctx.Check(ShapeTypeFromString(QStringLiteral("sector")) == ShapeType::SECTOR &&
                   ShapeTypeIsFilled(ShapeType::SECTOR),
-              QStringLiteral("扇形可识别且可填充（弧线已并入曲线族，不再出现在形状类型表里）"));
+              QStringLiteral("Sector is recognized and fillable (arc moved into the curve family)"));
     {
         SectorItem sector;
         sector.SetContentSize(QSizeF(200.0, 200.0));
@@ -619,21 +629,21 @@ void selftest::RunShapeItemTests(Context& ctx)
         const QPainterPath arcPath = EllipseGeometry(QRectF(0.0, 0.0, 200.0, 200.0)).Arc(15.0, 140.0);
         ctx.Check(!sectorPath.isEmpty() && !arcPath.isEmpty() && sectorPath.boundingRect().width() <= 202.0 &&
                       arcPath.boundingRect().width() <= 202.0,
-                  QStringLiteral("扇形与弧线按角度生成路径，外接框由内容矩形决定"));
+                  QStringLiteral("Sector and arc build paths from angles; bounds follow the content rect"));
         const QRectF ovalBounds = EllipseGeometry(QRectF(0.0, 0.0, 240.0, 120.0)).Arc(0.0, 90.0).boundingRect();
         ctx.Check(qAbs(ovalBounds.width() - 120.0) < 2.0 && qAbs(ovalBounds.height() - 60.0) < 2.0,
-                  QStringLiteral("扇形与弧线由椭圆派生并跟随图元拉伸"));
+                  QStringLiteral("Sector and arc derive from an ellipse and follow item stretching"));
         SectorItem copy;
         copy.FromJson(sector.ToJson());
         ctx.Check(copy.shapeType() == ShapeType::SECTOR && qFuzzyCompare(copy.SweepAngle() + 2.0, 92.0),
-                  QStringLiteral("扇形角度随画布保存和恢复，半径字段已移除"));
+                  QStringLiteral("Sector angles persist with the canvas; the radius field is gone"));
 
         // 需求 6 扩展：扇形、弧线、角度线共用 SectorBase，角度语义只有一份。
         SectorBase* sectorAngles = dynamic_cast<SectorBase*>(&sector);
         sectorAngles->SetStartAngle(45.0);
         ctx.Check(sectorAngles && qFuzzyCompare(sector.StartAngle() + 2.0, 47.0) &&
                       qFuzzyCompare(sector.SweepAngle() + 2.0, 92.0),
-                  QStringLiteral("扇形通过角度属性基类读写起始角"),
+                  QStringLiteral("Sector reads and writes its start angle through the angle attribute base"),
                   QStringLiteral("start=%1 sweep=%2").arg(sector.StartAngle()).arg(sector.SweepAngle()));
         ArcItem baseArc;
         baseArc.SetArcAngles(45.0, 0.0);
@@ -644,7 +654,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                       arcJson.contains(QStringLiteral("startAngle")) &&
                       qFuzzyCompare(loadedArc.StartAngle() + 2.0, 47.0) &&
                       qFuzzyCompare(loadedArc.SweepAngle() + 2.0, 122.0),
-                  QStringLiteral("弧线通过角度属性基类兜底扫过角并保持 JSON 兼容"),
+                  QStringLiteral("Arc falls back to the angle base for sweep while staying JSON compatible"),
                   QStringLiteral("start=%1 sweep=%2").arg(loadedArc.StartAngle()).arg(loadedArc.SweepAngle()));
     }
     {
@@ -669,7 +679,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                       qAbs(sectorFrame.height() - sectorContent.height()) < 0.5 &&
                       qAbs(arcFrame.width() - arcEllipse.width()) < 0.5 &&
                       qAbs(arcFrame.height() - arcEllipse.height()) < 0.5,
-                  QStringLiteral("扇形与弧线的选框等于生成它们的椭圆外接框"),
+                  QStringLiteral("Sector and arc selection boxes equal the generating ellipse bounds"),
                   QStringLiteral("sector=%1x%2 content=%3x%4 arc=%5x%6 ellipse=%7x%8")
                       .arg(sectorFrame.width())
                       .arg(sectorFrame.height())
@@ -683,7 +693,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                       qAbs(sectorFrame.height() - sectorFrameAfter.height()) < 0.01 &&
                       qAbs(arcFrame.width() - arcFrameAfter.width()) < 0.01 &&
                       qAbs(arcFrame.height() - arcFrameAfter.height()) < 0.01,
-                  QStringLiteral("改变起止角不改变扇形与弧线的选框"),
+                  QStringLiteral("Changing start or end angle keeps the sector/arc selection box"),
                   QStringLiteral("sector=%1x%2→%3x%4 arc=%5x%6→%7x%8")
                       .arg(sectorFrame.width())
                       .arg(sectorFrame.height())
@@ -695,7 +705,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                       .arg(arcFrameAfter.height()));
         const QRectF arcFrameNow = arc.FrameRect();
         ctx.Check(QLineF(arc.RotationOrigin(), arcFrameNow.center()).length() < 0.01,
-                  QStringLiteral("弧线绕椭圆圆心旋转"),
+                  QStringLiteral("Arc rotates around the ellipse center"),
                   QStringLiteral("origin=%1,%2 frameCenter=%3,%4")
                       .arg(arc.RotationOrigin().x())
                       .arg(arc.RotationOrigin().y())
@@ -721,7 +731,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         ctx.Check(changed && sizeAfter.width() < sizeBefore.width() * 0.45 &&
                       sizeAfter.height() < sizeBefore.height() * 0.45 && qAbs(curve.pos().x() - posBefore.x()) < 40.0 &&
                       qAbs(curve.pos().y() - posBefore.y()) < 40.0 && curve.StrokePoints().size() < knotsBefore.size(),
-                  QStringLiteral("简化曲线按缩放后的结果抽点并保留用户尺寸"),
+                  QStringLiteral("Simplified curve samples the scaled result and keeps the user size"),
                   QStringLiteral("changed=%1 size=%2x%3 before=%4x%5 knots=%6→%7 pos=%8,%9→%10,%11")
                       .arg(changed)
                       .arg(sizeAfter.width())
@@ -754,7 +764,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         const QPainterPath hitShape = arc->shape();
         ctx.Check(!rotationKnob.isNull() && hitShape.contains(rotationKnob) && !firstEndpoint.isNull() &&
                       hitShape.contains(firstEndpoint),
-                  QStringLiteral("描线族的旋转钮与自定义端点进入命中形状"),
+                  QStringLiteral("Stroke-family rotation knob and custom endpoints are part of the hit shape"),
                   QStringLiteral("rot=%1,%2 in=%3 endpoint=%4,%5 in=%6")
                       .arg(rotationKnob.x())
                       .arg(rotationKnob.y())
@@ -782,7 +792,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         const QPointF startHandle = sectorSpecs.isEmpty() ? QPointF() : sectorSpecs.constFirst().position;
         const QPointF expectedStart = EllipseGeometry::PointOnFrame(frameBefore, 0.0);
         ctx.Check(sectorSpecsOk && QLineF(startHandle, expectedStart).length() < 0.01,
-                  QStringLiteral("扇形提供起始端 / 结束端两个弧端点手柄"),
+                  QStringLiteral("Sector exposes start and end arc endpoint handles"),
                   QStringLiteral("count=%1 start=%2,%3 expected=%4,%5")
                       .arg(sectorSpecs.size())
                       .arg(startHandle.x())
@@ -801,7 +811,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                       QLineF(frameAfterEnd.center(), frameBefore.center()).length() < 0.5 &&
                       qAbs(frameAfterEnd.width() - frameBefore.width()) < 0.5 &&
                       qAbs(frameAfterEnd.height() - frameBefore.height()) < 0.5 && undo.count() == 2,
-                  QStringLiteral("拖扇形结束端固定起始端、只改扫过角且不动外接框"),
+                  QStringLiteral("Dragging the sector end handle pins the start and only changes sweep"),
                   QStringLiteral("start=%1 sweep=%2 frame=%3x%4 undo=%5")
                       .arg(sector->StartAngle())
                       .arg(sector->SweepAngle())
@@ -816,7 +826,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         startDrag.ApplyResize(sector->mapToScene(EllipseGeometry::PointOnFrame(frameAfterEnd, -45.0)), Qt::NoModifier);
         ctx.Check(qAbs(sector->StartAngle() + 45.0) < 0.5 &&
                       qAbs(sector->StartAngle() + sector->SweepAngle() - 45.0) < 0.5,
-                  QStringLiteral("拖扇形起始端固定结束端"),
+                  QStringLiteral("Dragging the sector start handle pins the end"),
                   QStringLiteral("start=%1 sweep=%2 end=%3")
                       .arg(sector->StartAngle())
                       .arg(sector->SweepAngle())
@@ -824,7 +834,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         startDrag.FinishInteraction();
         undo.undo();
         ctx.Check(qAbs(sector->StartAngle()) < 0.5 && qAbs(sector->SweepAngle() - 45.0) < 0.5,
-                  QStringLiteral("撤销弧端点拖拽恢复起始角与扫过角"),
+                  QStringLiteral("Undo restores start angle and sweep after an arc endpoint drag"),
                   QStringLiteral("start=%1 sweep=%2").arg(sector->StartAngle()).arg(sector->SweepAngle()));
 
         // 端点拖到与另一端重合：至少留 1°，不能出现 0° 的“空扇形”。
@@ -833,7 +843,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                                 sector->mapToScene(EllipseGeometry::PointOnFrame(sector->Frame(), 45.0)));
         overlapDrag.ApplyResize(sector->mapToScene(EllipseGeometry::PointOnFrame(sector->Frame(), 0.0)),
                                 Qt::NoModifier);
-        ctx.Check(qAbs(sector->SweepAngle() - 1.0) < 0.5, QStringLiteral("弧端点重合时扫过角保底 1°"),
+        ctx.Check(qAbs(sector->SweepAngle() - 1.0) < 0.5, QStringLiteral("Coincident arc endpoints keep a 1° minimum sweep"),
                   QStringLiteral("sweep=%1").arg(sector->SweepAngle()));
         overlapDrag.FinishInteraction();
     }
@@ -848,7 +858,7 @@ void selftest::RunShapeItemTests(Context& ctx)
             arcSpecs.size() == 2 && arcSpecs.at(0).id == CanvasItem::CUSTOM_0 &&
                 arcSpecs.at(1).id == CanvasItem::CUSTOM_1 && arcSpecs.at(0).behavior == HandleBehavior::ARC_ENDPOINT &&
                 arcSpecs.at(1).behavior == HandleBehavior::ARC_ENDPOINT,
-            QStringLiteral("弧线提供起始端 / 结束端两个弧端点手柄"), QStringLiteral("count=%1").arg(arcSpecs.size()));
+            QStringLiteral("Arc exposes start and end arc endpoint handles"), QStringLiteral("count=%1").arg(arcSpecs.size()));
         CanvasItemInteraction arcDrag(&arc);
         arcDrag.BeginResize(CanvasItem::CUSTOM_1,
                             arc.mapToScene(arcSpecs.isEmpty() ? QPointF() : arcSpecs.at(1).position));
@@ -859,7 +869,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         ctx.Check(qAbs(arc.StartAngle() - 15.0) < 0.5 && qAbs(arc.SweepAngle() - 85.0) < 0.5 &&
                       qAbs(ellipseAfter.width() - ellipseBefore.width()) < 3.0 &&
                       qAbs(ellipseAfter.height() - ellipseBefore.height()) < 3.0,
-                  QStringLiteral("拖弧线结束端只改扫过角、椭圆外接框不跳变"),
+                  QStringLiteral("Dragging the arc end handle only changes sweep; bounds stay put"),
                   QStringLiteral("start=%1 sweep=%2 ellipse=%3x%4->%5x%6")
                       .arg(arc.StartAngle())
                       .arg(arc.SweepAngle())
@@ -885,7 +895,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                              !line.Properties().Contains(ItemProperty::SWEEP_ANGLE) &&
                              !line.Properties().Contains(ItemProperty::SINE_CYCLES) &&
                              !brace.Properties().Contains(ItemProperty::SINE_AMPLITUDE);
-        ctx.Check(arcOk && sineOk && plainOk, QStringLiteral("弧角与正弦参数走属性表、普通描线不带参数属性"),
+        ctx.Check(arcOk && sineOk && plainOk, QStringLiteral("Arc angle and sine parameters live in the property table; plain strokes have none"),
                   QStringLiteral("arc=%1 sine=%2 plain=%3").arg(arcOk).arg(sineOk).arg(plainOk));
 
         // 曲线简化只属于手绘曲线：直线即便有多个节点也不进入简化流程。
@@ -899,7 +909,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         straight->setSelected(true);
         ctx.Check(!smoothScene.CanSmoothSelectedStrokes() && smoothScene.SmoothSelectedStrokes(4.0) == 0 &&
                       smoothUndo.count() == 0,
-                  QStringLiteral("直线不参与曲线简化，简化入口只认可简化曲线"),
+                  QStringLiteral("Lines are not simplifiable; only simplifiable curves enter the path"),
                   QStringLiteral("can=%1 changed=%2 undo=%3")
                       .arg(smoothScene.CanSmoothSelectedStrokes())
                       .arg(smoothScene.SmoothSelectedStrokes(4.0))
@@ -923,7 +933,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         const QPointF endCenter = handles.Center(CanvasItem::CUSTOM_1);
         const bool endpointsKept =
             handles.HitAt(startCenter) == CanvasItem::CUSTOM_0 && handles.HitAt(endCenter) == CanvasItem::CUSTOM_1;
-        ctx.Check(frameGone && endpointsKept, QStringLiteral("选中直线只有两端点方块，外接框与旋转手柄不参与命中"),
+        ctx.Check(frameGone && endpointsKept, QStringLiteral("Selected line hits only through its endpoint handles"),
                   QStringLiteral("frame=%1 corner=%2 rotation=%3 start=%4 end=%5")
                       .arg(frameGone)
                       .arg(handles.HitAt(frameCorner))
@@ -950,7 +960,7 @@ void selftest::RunShapeItemTests(Context& ctx)
             qRadiansToDegrees(qAtan2(tiltedEnd.y() - tiltedStart.y(), tiltedEnd.x() - tiltedStart.x()));
         const bool tilted = qAbs(angleLine.DisplayRotationAngle() - 45.0) < 0.02 && qAbs(tiltedDirection - 45.0) < 0.02;
         ctx.Check(qAbs(slanted - 32.0) < 0.5 && qAbs(slantedProperty - slanted) < 0.01 && leveled && tilted,
-                  QStringLiteral("直线倾斜后面板角度跟随走向，改角度可按绝对角度旋转"),
+                  QStringLiteral("Panel angle follows a slanted line; setting it rotates by the absolute angle"),
                   QStringLiteral("slanted=%1 property=%2 leveled=%3 tilted=%4 direction=%5")
                       .arg(slanted)
                       .arg(slantedProperty)
@@ -971,17 +981,17 @@ void selftest::RunShapeItemTests(Context& ctx)
         const bool plainOk = !rect.Properties().Contains(ItemProperty::TEXT_CONTENT) &&
                              !rect.Properties().Contains(ItemProperty::TEXT_COLOR) &&
                              !rect.Properties().Contains(ItemProperty::TEXT_FONT);
-        ctx.Check(textOk && plainOk, QStringLiteral("文字属性走属性表、非文字图元不带文字属性"),
+        ctx.Check(textOk && plainOk, QStringLiteral("Text properties live in the property table; non-text items have none"),
                   QStringLiteral("text=%1 plain=%2").arg(textOk).arg(plainOk));
 
         text.SetPropertyValue(ItemProperty::TEXT_COLOR, QColor(QStringLiteral("#EF4444")));
-        text.SetPropertyValue(ItemProperty::TEXT_CONTENT, QStringLiteral("属性协议文字"));
+        text.SetPropertyValue(ItemProperty::TEXT_CONTENT, QStringLiteral("attribute protocol text"));
         ctx.Check(text.PropertyValue(ItemProperty::TEXT_COLOR).value<QColor>() == QColor(QStringLiteral("#EF4444")) &&
-                      text.PropertyValue(ItemProperty::TEXT_CONTENT).toString() == QStringLiteral("属性协议文字") &&
+                      text.PropertyValue(ItemProperty::TEXT_CONTENT).toString() == QStringLiteral("attribute protocol text") &&
                       text.ContentSize() ==
-                          TextItem::Measure(QStringLiteral("属性协议文字"),
+                          TextItem::Measure(QStringLiteral("attribute protocol text"),
                                             text.PropertyValue(ItemProperty::TEXT_FONT).value<QFont>()),
-                  QStringLiteral("文字正文与颜色可经属性协议写入并重算自然尺寸"),
+                  QStringLiteral("Text content and color write through the property protocol and re-measure"),
                   QStringLiteral("size=%1x%2").arg(text.ContentSize().width()).arg(text.ContentSize().height()));
     }
     {
@@ -999,9 +1009,9 @@ void selftest::RunShapeItemTests(Context& ctx)
         ctx.Check(rectangleHasCenter && ellipse.Properties().Contains(ItemProperty::CENTER) &&
                       !triangle.Properties().Contains(ItemProperty::CENTER) &&
                       !text.Properties().Contains(ItemProperty::CENTER),
-                  QStringLiteral("中心点只上报给对称图形"));
+                  QStringLiteral("Only symmetric shapes report a center point"));
         ctx.Check(qAbs(rectangleCenter.x() - 200.0) < 0.01 && qAbs(rectangleCenter.y() - 130.0) < 0.01,
-                  QStringLiteral("矩形中心点取内容矩形中心"),
+                  QStringLiteral("Rectangle center is the content rect center"),
                   QStringLiteral("%1,%2").arg(rectangleCenter.x()).arg(rectangleCenter.y()));
 
         const QSizeF sizeBefore = rectangle.ContentSize();
@@ -1009,7 +1019,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         const QPointF centerAfter = rectangle.CenterScenePoint();
         ctx.Check(qAbs(centerAfter.x() - 300.0) < 0.01 && qAbs(centerAfter.y() - 200.0) < 0.01 &&
                       rectangle.ContentSize() == sizeBefore,
-                  QStringLiteral("写中心点只平移位置、不改尺寸"),
+                  QStringLiteral("Setting the center only translates the item"),
                   QStringLiteral("pos=%1,%2").arg(rectangle.pos().x()).arg(rectangle.pos().y()));
     }
     {
@@ -1023,7 +1033,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         const qreal expectedB = qRadiansToDegrees(qAtan2(1.0, 160.0 / 90.0 - cotA));
         ctx.Check(qAbs(size.width() - 160.0) < 0.01 && qAbs(size.height() - 90.0) < 0.01 &&
                       qAbs(triangle.BottomAngle1() - angleA) < 0.05 && qAbs(triangle.BottomAngle2() - expectedB) < 0.05,
-                  QStringLiteral("三角形宽度变化时高度保持、A 不变、B 反算"),
+                  QStringLiteral("Triangle keeps height and angle A while B is derived when width changes"),
                   QStringLiteral("size=%1x%2 angles=%3/%4 expectedB=%5")
                       .arg(size.width())
                       .arg(size.height())
@@ -1048,7 +1058,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                       qAbs(triangle.ContentSize().height() - 120.0) < 0.01 &&
                       qAbs(triangle.BottomAngle1() - angle1Before) < 0.05 &&
                       qAbs(triangle.BottomAngle2() - bottomExpectedB) < 0.05,
-                  QStringLiteral("拖三角形底边：宽度不变、A 不变、B 反算"),
+                  QStringLiteral("Dragging the triangle base keeps width and A, derives B"),
                   QStringLiteral("size=%1x%2 angles=%3/%4 expectedB=%5")
                       .arg(triangle.ContentSize().width())
                       .arg(triangle.ContentSize().height())
@@ -1072,7 +1082,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                       qAbs(topTriangle.ContentSize().width() - 120.0) < 0.01 &&
                       qAbs(topTriangle.ContentSize().height() - 120.0) < 0.01 &&
                       qAbs(topTriangle.BottomAngle1() - topA1) < 0.05,
-                  QStringLiteral("拖三角形上边：底边中点钉住、宽度不变、A 不变"),
+                  QStringLiteral("Dragging the triangle top edge pins the base midpoint"),
                   QStringLiteral("baseMid=%1,%2->%3,%4 size=%5x%6")
                       .arg(topBaseMidBefore.x())
                       .arg(topBaseMidBefore.y())
@@ -1099,7 +1109,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                       qAbs(cornerTriangle.ContentSize().height() - 110.0) < 0.01 &&
                       qAbs(cornerTriangle.BottomAngle1() - cornerA1) < 0.05 &&
                       qAbs(cornerTriangle.BottomAngle2() - cornerExpectedB) < 0.05,
-                  QStringLiteral("拖三角形左上角：右下角钉住、自由缩放、A 不变 B 反算"),
+                  QStringLiteral("Dragging the top-left corner pins the bottom-right and derives B"),
                   QStringLiteral("corner=%1,%2->%3,%4 size=%5x%6 angles=%7/%8 expectedB=%9")
                       .arg(cornerBefore.x())
                       .arg(cornerBefore.y())
@@ -1130,7 +1140,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                       triangle.BottomAngle1() + triangle.BottomAngle2() <= 175.01 &&
                       QLineF(aAfter, aBefore).length() < 0.5 && QLineF(bAfter, bBefore).length() < 0.5 &&
                       triangle.AngleReadoutVisible(),
-                  QStringLiteral("拖三角形顶点可越过垂线得到钝角底角且 A/B 固定、角度浮层显示"),
+                  QStringLiteral("Triangle apex drag passes the perpendicular, keeps A/B and shows the readout"),
                   QStringLiteral("angles=%1/%2 A=%3,%4->%5,%6 B=%7,%8->%9,%10")
                       .arg(triangle.BottomAngle1())
                       .arg(triangle.BottomAngle2())
@@ -1143,13 +1153,13 @@ void selftest::RunShapeItemTests(Context& ctx)
                       .arg(bAfter.x())
                       .arg(bAfter.y()));
         apexDrag.FinishInteraction();
-        ctx.Check(!triangle.AngleReadoutVisible(), QStringLiteral("松开顶点后隐藏三角形底角度数"));
+        ctx.Check(!triangle.AngleReadoutVisible(), QStringLiteral("Releasing the apex hides the triangle base-angle readout"));
 
         TriangleItem clampedTriangle;
         clampedTriangle.SetTriangleAngles(1.0, 179.0);
         ctx.Check(
             qAbs(clampedTriangle.BottomAngle1() - 5.0) < 0.01 && qAbs(clampedTriangle.BottomAngle2() - 170.0) < 0.01,
-            QStringLiteral("三角形内角下限为 5°、两底角和不超过 175°"),
+            QStringLiteral("Triangle angles clamp to 5° minimum and 175° summed base angles"),
             QStringLiteral("angles=%1/%2").arg(clampedTriangle.BottomAngle1()).arg(clampedTriangle.BottomAngle2()));
     }
     {
@@ -1165,7 +1175,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         ctx.Check(apexOk && qAbs(QLineF(vertexA, apexCenter).length() - VertexAngleKnob::GapPixels()) < 0.5 &&
                       apexCenter.x() > rightTriangle.ContentRect().left() + 12.0 &&
                       apexCenter.y() < rightTriangle.ContentRect().bottom() - 12.0,
-                  QStringLiteral("三角形底角 A 旋钮贴在左下顶点，离开角手柄一段固定距离"),
+                  QStringLiteral("Triangle base-angle knob sits at the bottom-left vertex at a fixed offset"),
                   QStringLiteral("knob=%1,%2 vertexA=%3,%4 gap=%5")
                       .arg(apexCenter.x())
                       .arg(apexCenter.y())
@@ -1197,7 +1207,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         const bool expandedAt25 = handles.HitRect(CanvasItem::CUSTOM_0).contains(scaledApex + QPointF(0.0, 44.0));
         ctx.Check(apexSpecOk && hitAt100 == CanvasItem::CUSTOM_0 && hitCorner == CanvasItem::BOTTOM_LEFT &&
                       hitAt25 == CanvasItem::CUSTOM_0 && expandedAt25,
-                  QStringLiteral("三角形底角旋钮为水平双箭头，100% / 25% 缩放下命中区稳定且角手柄仍可缩放"),
+                  QStringLiteral("Triangle knob is a horizontal double arrow with stable hits at 25% zoom"),
                   QStringLiteral("cursor=%1 padding=%2 hit100=%3 hitCorner=%4 hit25=%5 scale=%6 apex=%7,%8 editable=%9 "
                                  "selected=%10 rect=%11,%12,%13,%14")
                       .arg(static_cast<int>(specs.isEmpty() ? Qt::ArrowCursor : specs.constFirst().cursor))
@@ -1219,7 +1229,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         const QRectF content = triangle.ContentRect();
         const QRectF bounds = triangle.boundingRect();
         ctx.Check(bounds.bottom() > content.bottom() + 20.0 && bounds.contains(triangle.shape().boundingRect()),
-                  QStringLiteral("25% 缩放下三角形底角读数落在包围盒内且不被基边裁掉"),
+                  QStringLiteral("At 25% zoom the readout stays inside the bounds and off the base edge"),
                   QStringLiteral("contentBottom=%1 boundsBottom=%2").arg(content.bottom()).arg(bounds.bottom()));
         triangle.SetAngleReadoutVisible(false);
     }
@@ -1247,7 +1257,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         ctx.Check(qAbs(triangle.BottomAngle1() - 75.0) < 1.0 && qAbs(triangle.BottomAngle2() - 48.5) < 2.0 &&
                       QLineF(aAfter, pivot).length() < 0.5 && QLineF(bAfter, bBefore).length() < 0.5 &&
                       triangle.AngleReadoutVisible() && bounds.bottom() > content.bottom() + 20.0,
-                  QStringLiteral("三角形 A 角旋钮绕顶点转 15° 时 A 变 15°、底边不动，读数底片挂在底角顶点下方"),
+                  QStringLiteral("Rotating the A knob 15° sets 15° with a stable base and readout below the vertex"),
                   QStringLiteral("angles=%1/%2 A=%3,%4->%5,%6 B=%7,%8->%9,%10 bottom=%11->%12")
                       .arg(triangle.BottomAngle1())
                       .arg(triangle.BottomAngle2())
@@ -1262,7 +1272,7 @@ void selftest::RunShapeItemTests(Context& ctx)
                       .arg(content.bottom())
                       .arg(bounds.bottom()));
         drag.FinishInteraction();
-        ctx.Check(!triangle.AngleReadoutVisible(), QStringLiteral("松开三角形 A 角旋钮后隐藏读数"));
+        ctx.Check(!triangle.AngleReadoutVisible(), QStringLiteral("Releasing the triangle A knob hides the readout"));
     }
     {
         // B2：平行四边形角度旋钮与弧线/扇形端点拖拽都按 1° 量化，弧线/扇形拖拽时显示读数。
@@ -1275,10 +1285,10 @@ void selftest::RunShapeItemTests(Context& ctx)
         skewDrag.ApplyResize(knobScene + QPointF(37.3, 0.0), Qt::NoModifier);
         const qreal skewedAngle = parallelogram->PropertyValue(ItemProperty::PARALLELOGRAM_ANGLE).toDouble();
         ctx.Check(qAbs(skewedAngle - qRound(skewedAngle)) < 0.01 && parallelogram->AngleReadoutVisible(),
-                  QStringLiteral("平行四边形角度旋钮按 1° 量化并显示读数"),
+                  QStringLiteral("Parallelogram angle knob quantizes to 1° and shows a readout"),
                   QStringLiteral("angle=%1").arg(skewedAngle));
         skewDrag.FinishInteraction();
-        ctx.Check(!parallelogram->AngleReadoutVisible(), QStringLiteral("松开平行四边形角度旋钮后隐藏读数"));
+        ctx.Check(!parallelogram->AngleReadoutVisible(), QStringLiteral("Releasing the parallelogram angle knob hides the readout"));
         delete parallelogram;
 
         ArcItem arc;
@@ -1289,9 +1299,9 @@ void selftest::RunShapeItemTests(Context& ctx)
         arcDrag.ApplyResize(arcEndScene + QPointF(3.0, 7.0), Qt::NoModifier);
         const qreal arcSweep = arc.SweepAngle();
         ctx.Check(arc.AngleReadoutVisible() && qAbs(arcSweep - qRound(arcSweep)) < 0.01,
-                  QStringLiteral("弧线端点拖拽显示读数并按 1° 量化"), QStringLiteral("sweep=%1").arg(arcSweep));
+                  QStringLiteral("Arc endpoint drag shows a readout quantized to 1°"), QStringLiteral("sweep=%1").arg(arcSweep));
         arcDrag.FinishInteraction();
-        ctx.Check(!arc.AngleReadoutVisible(), QStringLiteral("松开弧线端点后隐藏读数"));
+        ctx.Check(!arc.AngleReadoutVisible(), QStringLiteral("Releasing the arc endpoint hides the readout"));
 
         SectorItem sector;
         sector.SetContentSize(QSizeF(120.0, 80.0));
@@ -1301,16 +1311,16 @@ void selftest::RunShapeItemTests(Context& ctx)
         sectorDrag.ApplyResize(sectorEndScene + QPointF(4.0, 9.0), Qt::NoModifier);
         const qreal sectorSweep = sector.SweepAngle();
         ctx.Check(sector.AngleReadoutVisible() && qAbs(sectorSweep - qRound(sectorSweep)) < 0.01,
-                  QStringLiteral("扇形端点拖拽显示读数并按 1° 量化"), QStringLiteral("sweep=%1").arg(sectorSweep));
+                  QStringLiteral("Sector endpoint drag shows a readout quantized to 1°"), QStringLiteral("sweep=%1").arg(sectorSweep));
         sectorDrag.FinishInteraction();
-        ctx.Check(!sector.AngleReadoutVisible(), QStringLiteral("松开扇形端点后隐藏读数"));
+        ctx.Check(!sector.AngleReadoutVisible(), QStringLiteral("Releasing the sector endpoint hides the readout"));
 
         // B3：弧线中心点按真实椭圆框计算，不能再叠一次 pos()。
         ArcItem centerArc;
         centerArc.SetArcGeometry(QPointF(40.0, 30.0), QSizeF(120.0, 80.0), 30.0, 120.0, QColor(Qt::black), 2.0);
         const QPointF ellipseCenter = centerArc.EllipseGeometry::Center();
         const QPointF arcCenter = centerArc.CenterScenePoint();
-        ctx.Check(QLineF(arcCenter, ellipseCenter).length() < 0.01, QStringLiteral("弧线中心点等于真实椭圆中心"),
+        ctx.Check(QLineF(arcCenter, ellipseCenter).length() < 0.01, QStringLiteral("Arc center equals the true ellipse center"),
                   QStringLiteral("arc=%1,%2 ellipse=%3,%4")
                       .arg(arcCenter.x())
                       .arg(arcCenter.y())
@@ -1324,7 +1334,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         sideDrag.BeginResize(CanvasItem::BOTTOM, diamond.pos() + QPointF(64.0, 72.0));
         sideDrag.ApplyResize(diamond.pos() + QPointF(64.0, 95.0), Qt::NoModifier);
         const qreal sideAngle = diamond.ParallelogramAngle();
-        ctx.Check(qAbs(sideAngle - qRound(sideAngle)) < 0.05, QStringLiteral("菱形非四角边拖动按 1° 吸附"),
+        ctx.Check(qAbs(sideAngle - qRound(sideAngle)) < 0.05, QStringLiteral("Diamond edge drag snaps to 1°"),
                   QStringLiteral("angle=%1").arg(sideAngle));
         sideDrag.FinishInteraction();
 
@@ -1335,7 +1345,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         cornerDrag.BeginResize(CanvasItem::TOP_LEFT, cornerDiamond.pos());
         cornerDrag.ApplyResize(cornerDiamond.pos() + QPointF(-13.0, -9.0), Qt::NoModifier);
         const qreal cornerAngle = cornerDiamond.ParallelogramAngle();
-        ctx.Check(qAbs(cornerAngle - qRound(cornerAngle)) > 0.05, QStringLiteral("菱形四角拖动保持自由角度"),
+        ctx.Check(qAbs(cornerAngle - qRound(cornerAngle)) > 0.05, QStringLiteral("Diamond corner drag keeps a free angle"),
                   QStringLiteral("angle=%1").arg(cornerAngle));
     }
     {
@@ -1345,7 +1355,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         const qreal low = parallelogram->PropertyValue(ItemProperty::PARALLELOGRAM_ANGLE).toDouble();
         parallelogram->SetPropertyValue(ItemProperty::PARALLELOGRAM_ANGLE, 175.0);
         const qreal high = parallelogram->PropertyValue(ItemProperty::PARALLELOGRAM_ANGLE).toDouble();
-        ctx.Check(qAbs(low - 5.0) < 0.01 && qAbs(high - 175.0) < 0.01, QStringLiteral("平行四边形内角可到 5° / 175°"),
+        ctx.Check(qAbs(low - 5.0) < 0.01 && qAbs(high - 175.0) < 0.01, QStringLiteral("Parallelogram angle reaches 5° and 175°"),
                   QStringLiteral("%1/%2").arg(low).arg(high));
         delete parallelogram;
     }
@@ -1370,16 +1380,16 @@ void selftest::RunShapeItemTests(Context& ctx)
         item->setPos(cell + QPointF((220.0 - size.width()) / 2.0, (220.0 - size.height()) / 2.0));
         item->SetContentSize(size);
         item->SetStyle(shapeStroke, ShapeTypeIsFilled(type) ? shapeFill : QColor(Qt::transparent), 4.0);
-        shapeScene.AddItemsWithUndo({item}, QStringLiteral("插入%1").arg(ShapeTypes::Name(type)));
+        shapeScene.AddItemsWithUndo({item}, QStringLiteral("insert %1").arg(ShapeTypes::Name(type)));
         shapeItems.append(item);
 
         ctx.Check(item->Kind() == QStringLiteral("shape") && item->shapeType() == type &&
                       item->LayerId() == shapeScene.ActiveLayerId() && item->ZOrder() == i + 1,
-                  QStringLiteral("图形图元 %1 进入当前图层且高度唯一").arg(ShapeTypes::Name(type)),
+                  QStringLiteral("Shape item %1 lands on the active layer with a unique height").arg(ShapeTypes::Name(type)),
                   QStringLiteral("layer=%1 height=%2").arg(item->LayerId()).arg(item->ZOrder()));
     }
-    ctx.Check(shapeScene.CanvasItemCount() == shapeTypes.size(), QStringLiteral("所有常见图形加入场景"));
-    ctx.Check(shapeScene.LayerHeightsUnique(shapeScene.ActiveLayerId()), QStringLiteral("图形同层 height 唯一"));
+    ctx.Check(shapeScene.CanvasItemCount() == shapeTypes.size(), QStringLiteral("All common shapes are added to the scene"));
+    ctx.Check(shapeScene.LayerHeightsUnique(shapeScene.ActiveLayerId()), QStringLiteral("Height is unique within the shape layer"));
 
     const QImage shapesRendered = shapeScene.RenderImage(shapeScene.CanvasRect(), 1.0);
     bool everyShapeVisible = !shapesRendered.isNull();
@@ -1401,14 +1411,14 @@ void selftest::RunShapeItemTests(Context& ctx)
             break;
         }
     }
-    ctx.Check(everyShapeVisible, QStringLiteral("每种图形都实际渲染到画板"), invisibleShape);
+    ctx.Check(everyShapeVisible, QStringLiteral("Every shape actually renders onto the canvas"), invisibleShape);
 
     ShapeAbstractItem* lastShape = shapeItems.constLast();
     shapeUndo.undo();
-    ctx.Check(shapeScene.CanvasItemCount() == shapeTypes.size() - 1, QStringLiteral("撤销插入图形"));
+    ctx.Check(shapeScene.CanvasItemCount() == shapeTypes.size() - 1, QStringLiteral("Undo the shape insert"));
     shapeUndo.redo();
     ctx.Check(shapeScene.CanvasItemCount() == shapeTypes.size() && lastShape->scene() == &shapeScene,
-              QStringLiteral("重做插入图形"));
+              QStringLiteral("Redo the shape insert"));
 
     ShapeAbstractItem* firstShape = shapeItems.constFirst();
     const QPointF shapePosBefore = firstShape->pos();
@@ -1417,34 +1427,34 @@ void selftest::RunShapeItemTests(Context& ctx)
     firstShape->setPos(shapePosBefore + QPointF(28, 20));
     firstShape->SetContentSize(shapeSizeBefore + QSizeF(24, 16));
     const ItemPlacement shapeAfter{firstShape, firstShape->pos(), firstShape->ContentSize()};
-    shapeScene.PushGeometry({shapeBefore}, {shapeAfter}, QStringLiteral("缩放图形"));
+    shapeScene.PushGeometry({shapeBefore}, {shapeAfter}, QStringLiteral("scale shape"));
     shapeUndo.undo();
     ctx.Check(firstShape->pos() == shapePosBefore && firstShape->ContentSize() == shapeSizeBefore,
-              QStringLiteral("撤销图形移动与缩放"));
+              QStringLiteral("Undo the shape move and scale"));
     shapeUndo.redo();
     ctx.Check(firstShape->pos() != shapePosBefore && firstShape->ContentSize() != shapeSizeBefore,
-              QStringLiteral("重做图形移动与缩放"));
+              QStringLiteral("Redo the shape move and scale"));
 
-    ctx.Check(shapeScene.AdjustItemHeight(firstShape, 1), QStringLiteral("图形支持层内高度调整"));
+    ctx.Check(shapeScene.AdjustItemHeight(firstShape, 1), QStringLiteral("Shapes support in-layer height changes"));
     ctx.Check(firstShape->ZOrder() == 2 && shapeScene.LayerHeightsUnique(firstShape->LayerId()),
-              QStringLiteral("图形高度交换后仍然唯一"));
+              QStringLiteral("Heights stay unique after a swap"));
     shapeUndo.undo();
-    ctx.Check(firstShape->ZOrder() == 1, QStringLiteral("撤销图形高度调整"));
+    ctx.Check(firstShape->ZOrder() == 1, QStringLiteral("Undo the height change"));
 
     const QJsonObject shapeRoot = shapeScene.ToJson();
     const QByteArray shapeBytes = QJsonDocument(shapeRoot).toJson(QJsonDocument::Compact);
     ctx.Check(shapeBytes.contains("\"kind\":\"shape\"") && shapeBytes.contains("\"shapeType\":\"rectangle\"") &&
                   shapeBytes.contains("\"strokeColor\"") && shapeBytes.contains("\"fillColor\""),
-              QStringLiteral("画布保存图形类型、描边与填充"));
+              QStringLiteral("Canvas saves shape type, stroke and fill"));
 
     CanvasScene shapeLoaded;
     QUndoStack shapeLoadedUndo;
     shapeLoaded.SetUndoStack(&shapeLoadedUndo);
     QString shapeLoadError;
-    ctx.Check(shapeLoaded.FromJson(shapeRoot, &shapeLoadError), QStringLiteral("画布反序列化图形图元"), shapeLoadError);
-    ctx.Check(shapeLoaded.CanvasItemCount() == shapeItems.size(), QStringLiteral("画布恢复全部图形"));
+    ctx.Check(shapeLoaded.FromJson(shapeRoot, &shapeLoadError), QStringLiteral("Canvas deserializes shape items"), shapeLoadError);
+    ctx.Check(shapeLoaded.CanvasItemCount() == shapeItems.size(), QStringLiteral("Canvas restores every shape"));
     ctx.Check(shapeLoaded.LayerHeightsUnique(shapeLoaded.ActiveLayerId()),
-              QStringLiteral("画布恢复图形后 height 唯一"));
+              QStringLiteral("Heights stay unique after restoring shapes"));
     QSet<QString> loadedShapeTypes;
     ShapeAbstractItem* loadedRectangle = nullptr;
     int loadedSineCurves = 0;
@@ -1460,12 +1470,12 @@ void selftest::RunShapeItemTests(Context& ctx)
     }
     // 形状类型只剩有面积图形，直线 / 弧线 / 正弦已并入曲线族，恢复出的形状数量与类型表一致。
     ctx.Check(loadedShapeTypes.size() == shapeTypes.size() && loadedSineCurves == 0,
-              QStringLiteral("画布恢复全部有面积图形类型"),
+              QStringLiteral("Canvas restores all filled shape types"),
               QStringLiteral("shapes=%1 curves=%2").arg(loadedShapeTypes.size()).arg(loadedSineCurves));
     ctx.Check(loadedRectangle && loadedRectangle->StrokeColor() == shapeStroke &&
                   loadedRectangle->FillColor().alpha() == shapeFill.alpha() &&
                   qAbs(loadedRectangle->StrokeWidth() - 4.0) < 0.01,
-              QStringLiteral("画布恢复图形描边、填充和线宽"));
+              QStringLiteral("Canvas restores stroke, fill and width"));
 
     ctx.shapeRoot = shapeRoot;
 
@@ -1480,30 +1490,30 @@ void selftest::RunShapeItemTests(Context& ctx)
         }
         ctx.Check(stringRoundTrip && !ArrowStyleIsHead(ArrowStyle::NONE) && ArrowStyleIsHead(ArrowStyle::OPEN_ARROW) &&
                       AllArrowStyles().size() == 6,
-                  QStringLiteral("箭头样式字符串往返且共 6 种"));
+                  QStringLiteral("Arrow style strings round trip with 6 styles"));
 
         StraightLineItem arrowLine;
         arrowLine.SetEndpoints(QPointF(0.0, 0.0), QPointF(200.0, 0.0), QColor(20, 20, 20), 3.0);
         ctx.Check(arrowLine.StartArrow() == ArrowStyle::NONE && arrowLine.EndArrow() == ArrowStyle::NONE,
-                  QStringLiteral("直线默认两端无箭头"));
+                  QStringLiteral("Lines default to no arrows at either end"));
         arrowLine.SetArrowStyles(ArrowStyle::BAR, ArrowStyle::OPEN_ARROW);
         ctx.Check(arrowLine.StartArrow() == ArrowStyle::BAR && arrowLine.EndArrow() == ArrowStyle::OPEN_ARROW,
-                  QStringLiteral("直线两端箭头写入曲线属性"));
+                  QStringLiteral("Both line-end arrows write into curve attributes"));
         ctx.Check(arrowLine.DisplayName() != MainWindow::tr("Straight Line"),
-                  QStringLiteral("带箭头直线显示名与直线类型名区分"));
+                  QStringLiteral("Arrowed line display name differs from its type name"));
 
         const QJsonObject arrowJson = arrowLine.ToJson();
         StraightLineItem reloadedLine;
         reloadedLine.FromJson(arrowJson);
         ctx.Check(reloadedLine.StartArrow() == ArrowStyle::BAR && reloadedLine.EndArrow() == ArrowStyle::OPEN_ARROW,
-                  QStringLiteral("直线箭头 JSON 往返"));
+                  QStringLiteral("Line arrow JSON round trip"));
         QJsonObject legacyLineJson = arrowJson;
         legacyLineJson.remove(QStringLiteral("startArrow"));
         legacyLineJson.remove(QStringLiteral("endArrow"));
         StraightLineItem legacyLine;
         legacyLine.FromJson(legacyLineJson);
         ctx.Check(legacyLine.StartArrow() == ArrowStyle::NONE && legacyLine.EndArrow() == ArrowStyle::NONE,
-                  QStringLiteral("缺箭头字段的直线 JSON 读入后默认无箭头"));
+                  QStringLiteral("Line JSON without arrow fields reads back with no arrows"));
 
         CurveItem arrowCurve;
         arrowCurve.SetStrokePoints({QPointF(0.0, 100.0), QPointF(80.0, 20.0), QPointF(160.0, 100.0)},
@@ -1512,15 +1522,15 @@ void selftest::RunShapeItemTests(Context& ctx)
         const QJsonObject curveJson = arrowCurve.ToJson();
         CurveItem reloadedCurve;
         reloadedCurve.FromJson(curveJson);
-        ctx.Check(reloadedCurve.EndArrow() == ArrowStyle::TRIANGLE_FILLED, QStringLiteral("曲线箭头 JSON 往返"));
+        ctx.Check(reloadedCurve.EndArrow() == ArrowStyle::TRIANGLE_FILLED, QStringLiteral("Curve arrow JSON round trip"));
 
         const int headLength = qRound(qMax(4.0, 3.0 * 4.0));
         const QPainterPath filledHead =
             ArrowHeadPath(QPointF(0.0, 0.0), QPointF(-1.0, 0.0), 3.0, ArrowStyle::TRIANGLE_FILLED);
         ctx.Check(!filledHead.isEmpty() && qAbs(filledHead.boundingRect().width() - headLength) < 1.0,
-                  QStringLiteral("箭头头长等于 4 倍线宽"),
+                  QStringLiteral("Arrow head length is four times the stroke width"),
                   QStringLiteral("width=%1 expected=%2").arg(filledHead.boundingRect().width()).arg(headLength));
         ctx.Check(ArrowHeadPath(QPointF(0.0, 0.0), QPointF(-1.0, 0.0), 3.0, ArrowStyle::NONE).isEmpty(),
-                  QStringLiteral("无样式不生成箭头几何"));
+                  QStringLiteral("No style generates no arrow geometry"));
     }
 }

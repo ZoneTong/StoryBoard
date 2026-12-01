@@ -57,14 +57,18 @@ void selftest::RunFullScreenTests(Context& ctx)
 
     fullScreenAct->trigger();
     QApplication::processEvents();
-    ctx.Check(window.menuBar()->isHidden(), QStringLiteral("全屏隐藏菜单栏"));
-    ctx.Check(window.statusBar()->isHidden(), QStringLiteral("全屏隐藏状态栏"));
-    ctx.Check(mainBar && mainBar->isHidden(), QStringLiteral("全屏隐藏主工具栏"));
-    ctx.Check(window.View()->actions().contains(fullScreenAct), QStringLiteral("全屏期 F11 挂在画布视图上"));
-    ctx.Check(window.isFullScreen(), QStringLiteral("窗口进入全屏状态"));
+    ctx.Check(window.menuBar()->isHidden(), QStringLiteral("Full screen hides the menu bar"));
+    ctx.Check(window.statusBar()->isHidden(), QStringLiteral("It hides the status bar"));
+    ctx.Check(mainBar && mainBar->isHidden(), QStringLiteral("It hides the main toolbar"));
+    // 快捷键挂主窗口而不是当前画布视图：全屏里切画布会换视图，挂视图上的键位随视图失效。
+    ctx.Check(window.actions().contains(fullScreenAct),
+              QStringLiteral("F11 is hooked on the main window while full screen"));
+    ctx.Check(!window.View()->actions().contains(fullScreenAct),
+              QStringLiteral("No duplicate key binding is added to the canvas view"));
+    ctx.Check(window.isFullScreen(), QStringLiteral("The window goes full screen"));
 
     QWidget* bar = window.findChild<QWidget*>(QStringLiteral("FullScreenBar"));
-    ctx.Check(bar && bar->isVisible(), QStringLiteral("全屏显示悬浮工具栏"));
+    ctx.Check(bar && bar->isVisible(), QStringLiteral("Full screen shows the floating toolbar"));
     if (bar) {
         int keyedButtons = 0;
         for (QToolButton* button : bar->findChildren<QToolButton*>()) {
@@ -72,7 +76,7 @@ void selftest::RunFullScreenTests(Context& ctx)
                 ++keyedButtons;
             }
         }
-        ctx.Check(keyedButtons > 0, QStringLiteral("悬浮工具栏带图形按钮"),
+        ctx.Check(keyedButtons > 0, QStringLiteral("The floating toolbar carries shape buttons"),
                   QStringLiteral("count=%1").arg(keyedButtons));
         int styleButtons = 0;
         for (const QString& name :
@@ -84,11 +88,11 @@ void selftest::RunFullScreenTests(Context& ctx)
                 }
             }
         }
-        ctx.Check(styleButtons == 4, QStringLiteral("全屏工具栏保留填充 / 描线样式与颜色按钮"),
+        ctx.Check(styleButtons == 4, QStringLiteral("It keeps the fill / stroke style and color buttons"),
                   QStringLiteral("visible=%1").arg(styleButtons));
         QToolButton* customShapeButton = bar->findChild<QToolButton*>(QStringLiteral("FullScreenCustomShapeButton"));
         ctx.Check(customShapeButton && customShapeButton->menu() == nullptr,
-                  QStringLiteral("自定义图形按钮直接开面板，不再挂子菜单"),
+                  QStringLiteral("The custom shape button opens the panel directly, no submenu"),
                   QStringLiteral("button=%1").arg(customShapeButton ? 1 : 0));
     }
 
@@ -106,24 +110,27 @@ void selftest::RunFullScreenTests(Context& ctx)
     }
     window.View()->setFocus();
     SendKey(&window, Qt::Key_1);
-    ctx.Check(HitCount(QStringLiteral("ShapeAction_line")) == 1, QStringLiteral("全屏期数字键 1 插入直线"),
+    ctx.Check(HitCount(QStringLiteral("ShapeAction_line")) == 1,
+              QStringLiteral("Digit 1 inserts a line while full screen"),
               QStringLiteral("hits=%1").arg(HitCount(QStringLiteral("ShapeAction_line"))));
-    ctx.Check(HitCount(QStringLiteral("ShapeAction_ellipse")) == 0, QStringLiteral("数字键只触发对应按钮"));
+    ctx.Check(HitCount(QStringLiteral("ShapeAction_ellipse")) == 0,
+              QStringLiteral("Digits trigger only their own buttons"));
     // 输入框聚焦时数字键让位：描线宽度输入框拿到焦点后不该再切图形。
     if (QSpinBox* widthSpin = window.findChild<QSpinBox*>(QStringLiteral("FullScreenStrokeWidthSpin"))) {
         widthSpin->setFocus();
         QApplication::processEvents();
         SendKey(&window, Qt::Key_2);
-        ctx.Check(HitCount(QStringLiteral("ShapePreset_lineArrow")) == 0, QStringLiteral("输入框聚焦时数字键让位"));
+        ctx.Check(HitCount(QStringLiteral("ShapePreset_lineArrow")) == 0,
+                  QStringLiteral("A focused text field swallows the digits"));
         window.View()->setFocus();
     }
 
     fullScreenAct->trigger();
     QApplication::processEvents();
-    ctx.Check(!window.isFullScreen(), QStringLiteral("再次触发退出全屏"));
-    ctx.Check(!window.menuBar()->isHidden(), QStringLiteral("退出后恢复菜单栏"));
-    ctx.Check(mainBar && !mainBar->isHidden(), QStringLiteral("退出后恢复主工具栏"));
-    ctx.Check(!window.View()->actions().contains(fullScreenAct), QStringLiteral("退出后摘掉临时键位"));
+    ctx.Check(!window.isFullScreen(), QStringLiteral("Triggering again leaves full screen"));
+    ctx.Check(!window.menuBar()->isHidden(), QStringLiteral("The menu bar returns"));
+    ctx.Check(mainBar && !mainBar->isHidden(), QStringLiteral("The main toolbar returns"));
+    ctx.Check(!window.actions().contains(fullScreenAct), QStringLiteral("The temporary shortcuts are removed"));
 
     // 需求 15-3：退出后两张卡要回到停靠形态与原来的停靠侧。
 

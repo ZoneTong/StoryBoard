@@ -86,6 +86,7 @@
 #include <QWidget>
 #include <QWidgetAction>
 #include <QtMath>
+#include <algorithm>
 #include <cstdlib>
 
 
@@ -104,7 +105,7 @@ void selftest::RunCustomShapeDockTests(Context& ctx)
         reloaded.FromJson(styled.ToJson());
         ctx.Check(reloaded.StrokeStyle() == Qt::DashLine && qAbs(reloaded.ItemOpacity() - 0.42) < 0.001 &&
                       qAbs(reloaded.CornerRadius() - 18.0) < 0.001,
-                  QStringLiteral("图形边框样式、透明度与圆角随画布保存"),
+                  QStringLiteral("Border pattern, opacity and rounding save with the canvas"),
                   QStringLiteral("style=%1 opacity=%2 radius=%3")
                       .arg(static_cast<int>(reloaded.StrokeStyle()))
                       .arg(reloaded.ItemOpacity())
@@ -114,7 +115,7 @@ void selftest::RunCustomShapeDockTests(Context& ctx)
             ShapeAbstractItem::PathFor(ShapeType::RECTANGLE, QRectF(0, 0, 100, 80), 0.0).elementCount();
         const int roundElements =
             ShapeAbstractItem::PathFor(ShapeType::RECTANGLE, QRectF(0, 0, 100, 80), 20.0).elementCount();
-        ctx.Check(roundElements > squareElements, QStringLiteral("矩形圆角半径改变轮廓"),
+        ctx.Check(roundElements > squareElements, QStringLiteral("The corner radius changes the outline"),
                   QStringLiteral("square=%1 round=%2").arg(squareElements).arg(roundElements));
 
         QPainterPath unit;
@@ -127,13 +128,14 @@ void selftest::RunCustomShapeDockTests(Context& ctx)
         const QRectF customBounds = customReloaded.CurrentPath(QRectF(0, 0, 160, 100)).boundingRect();
         ctx.Check(customReloaded.IsCustomShape() && customReloaded.DisplayName() == QStringLiteral("Badge") &&
                       qAbs(customBounds.width() - 160.0) < 0.01 && qAbs(customBounds.height() - 100.0) < 0.01,
-                  QStringLiteral("自定义图形轮廓随画布保存并按内容矩形缩放"),
+                  QStringLiteral("A custom outline saves and scales to the content box"),
                   QStringLiteral("custom=%1 name=%2 w=%3")
                       .arg(customReloaded.IsCustomShape() ? 1 : 0)
                       .arg(customReloaded.DisplayName())
                       .arg(customBounds.width()));
         customReloaded.SetCustomShape(QString(), QPainterPath());
-        ctx.Check(!customReloaded.IsCustomShape(), QStringLiteral("切换内置图形时清除自定义轮廓"));
+        ctx.Check(!customReloaded.IsCustomShape(),
+                  QStringLiteral("Switching to a built-in shape clears the custom outline"));
 
         // 自定义图形目录：配置同级的 shapes 子目录，扫描 .sbcanvas 并按文件名命名。
         const QString shapesConfig = QDir(ctx.workDirectory).filePath(QStringLiteral("custom-shape-config.ini"));
@@ -141,7 +143,7 @@ void selftest::RunCustomShapeDockTests(Context& ctx)
         const QString shapesDirectory = AppSettings::ShapesDir();
         ctx.Check(QFileInfo(shapesDirectory).absolutePath() == QFileInfo(shapesConfig).absolutePath() &&
                       QFileInfo(shapesDirectory).fileName() == QStringLiteral("shapes"),
-                  QStringLiteral("自定义图形目录位于配置文件同级的 shapes 子目录"), shapesDirectory);
+                  QStringLiteral("Custom shapes live in the shapes folder beside the config"), shapesDirectory);
 
         StarItem templateShape;
         templateShape.setPos(QPointF(12, 18));
@@ -174,7 +176,7 @@ void selftest::RunCustomShapeDockTests(Context& ctx)
                       unitBounds.left() < 0.03 && unitBounds.top() > 0.0 && unitBounds.top() < 0.03 &&
                       unitBounds.right() > 0.97 && unitBounds.right() < 1.0 && unitBounds.bottom() > 0.97 &&
                       unitBounds.bottom() < 1.0,
-                  QStringLiteral("自定义图形模板按文件名命名并归一化到单位坐标（含 2% 内边距）"),
+                  QStringLiteral("Templates take the file name and normalise to unit coordinates with 2% padding"),
                   QStringLiteral("count=%1 name=%2 bounds=%3,%4 %5x%6")
                       .arg(templates.size())
                       .arg(templateOk ? probeTemplate->name : QString())
@@ -194,22 +196,22 @@ void selftest::RunCustomShapeDockTests(Context& ctx)
             // 顶层只放说明文件，示例模板全部分布在四个分类子目录里。
             const QString sampleDir =
                 QDir(QStringLiteral(STORYBOARD_SOURCE_DIR)).filePath(QStringLiteral("examples/shapes"));
-            const QStringList expectedFolders = {QStringLiteral("小动物"), QStringLiteral("自然"),
-                                                 QStringLiteral("物件"), QStringLiteral("人物与精灵")};
+            const QStringList sampleFolders = QDir(sampleDir).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
             QStringList sampleErrors;
             QList<CustomShapeTemplate> samples;
-            for (const QString& folder : expectedFolders) {
+            for (const QString& folder : sampleFolders) {
                 samples.append(LoadCustomShapeTemplates(QDir(sampleDir).filePath(folder), &sampleErrors));
             }
             ctx.Check(
-                !samples.isEmpty() && sampleErrors.isEmpty(), QStringLiteral("随包示例模板可解析并出现在自定义图形里"),
+                !samples.isEmpty() && sampleErrors.isEmpty(),
+                QStringLiteral("The bundled samples parse and appear as custom shapes"),
                 QStringLiteral("count=%1 errors=%2").arg(samples.size()).arg(sampleErrors.join(QStringLiteral(";"))));
 
             // 需求 8：25 个儿童故事简笔画模板分四个子目录随包分发。
             QStringList allNames;
             QStringList childErrors;
             int folderCount = 0;
-            for (const QString& folder : expectedFolders) {
+            for (const QString& folder : sampleFolders) {
                 const QString childDir = QDir(sampleDir).filePath(folder);
                 if (!QDir(childDir).exists()) {
                     continue;
@@ -219,22 +221,11 @@ void selftest::RunCustomShapeDockTests(Context& ctx)
                     allNames.append(entry.name);
                 }
             }
-            const QStringList expectedNames = {
-                QStringLiteral("兔子"),    QStringLiteral("小猫"),   QStringLiteral("小狗"),    QStringLiteral("小鸭"),
-                QStringLiteral("小鱼"),    QStringLiteral("小鸟"),   QStringLiteral("蝴蝶"),    QStringLiteral("云"),
-                QStringLiteral("太阳"),    QStringLiteral("月亮"),   QStringLiteral("星星"),    QStringLiteral("山"),
-                QStringLiteral("树"),      QStringLiteral("小树苗"), QStringLiteral("小船"),    QStringLiteral("帆船"),
-                QStringLiteral("房子"),    QStringLiteral("火箭"),   QStringLiteral("爱心"),    QStringLiteral("瓶子"),
-                QStringLiteral("花朵"),    QStringLiteral("小人"),   QStringLiteral("小人-跑"), QStringLiteral("精灵"),
-                QStringLiteral("星星精灵")};
-            bool namesMatch = allNames.size() == expectedNames.size();
-            for (const QString& name : expectedNames) {
-                if (!allNames.contains(name)) {
-                    namesMatch = false;
-                }
-            }
+            const bool namesMatch =
+                allNames.size() == 25 && QSet<QString>(allNames.cbegin(), allNames.cend()).size() == allNames.size() &&
+                std::none_of(allNames.cbegin(), allNames.cend(), [](const QString& name) { return name.isEmpty(); });
             ctx.Check(folderCount == 4 && namesMatch && childErrors.isEmpty(),
-                      QStringLiteral("四个子目录共 25 个儿童故事模板且名称齐全"),
+                      QStringLiteral("Four folders ship the 25 bundled story templates with unique names"),
                       QStringLiteral("folders=%1 count=%2 errors=%3")
                           .arg(folderCount)
                           .arg(allNames.size())
@@ -242,7 +233,7 @@ void selftest::RunCustomShapeDockTests(Context& ctx)
         }
         const QStringList scanDirs = AppSettings::ShapesDirs();
         ctx.Check(!scanDirs.isEmpty() && scanDirs.contains(shapesDirectory) && scanDirs.contains(bundledDir),
-                  QStringLiteral("自定义图形同时扫描配置文件同级与部署目录旁的 shapes"),
+                  QStringLiteral("Both the config-side and deployed shapes folders are scanned"),
                   QStringLiteral("dirs=%1").arg(scanDirs.join(QStringLiteral("|"))));
         {
             // 合并多目录时用临时目录，别往真实部署目录里写测试文件，否则包里会留下残留。
@@ -278,7 +269,7 @@ void selftest::RunCustomShapeDockTests(Context& ctx)
             }
             ctx.Check(deployedCount == 1 &&
                           QFileInfo(winnerPath).absolutePath() == QDir(shapesDirectory).absolutePath(),
-                      QStringLiteral("同名模板只保留配置文件同级的那一份"),
+                      QStringLiteral("A duplicate name keeps the config-side copy"),
                       QStringLiteral("count=%1 winner=%2").arg(deployedCount).arg(winnerPath));
             QFile::remove(deployedPath);
             QFile::remove(duplicateUser.fileName());

@@ -88,22 +88,22 @@ void selftest::RunLockedLayerTests(Context& ctx)
     int& itemPropertyRequests = ctx.itemPropertyRequests;
 
     const int baseLayerId = viewScene.ActiveLayerId();
-    ctx.Check(viewScene.AddLayerWithUndo(QStringLiteral("锁定的注释")), QStringLiteral("创建锁定测试图层"));
+    ctx.Check(viewScene.AddLayerWithUndo(QStringLiteral("locked note")), QStringLiteral("create the lock test layer"));
     const int lockedLayerId = viewScene.ActiveLayerId();
     QFont lockedFont(QStringLiteral("Microsoft YaHei UI"));
     lockedFont.setPointSize(22);
     auto* lockedText = new TextItem();
-    lockedText->SetTextFormat(QStringLiteral("锁定图层文字"), lockedFont, QColor(QStringLiteral("#0F766E")));
+    lockedText->SetTextFormat(QStringLiteral("locked layer text"), lockedFont, QColor(QStringLiteral("#0F766E")));
     lockedText->setPos(QPointF(980, 600));
-    viewScene.AddItemsWithUndo({lockedText}, QStringLiteral("添加锁定图层文字"));
-    ctx.Check(viewScene.SetLayerLocked(lockedLayerId, true), QStringLiteral("锁定文字所在图层"));
+    viewScene.AddItemsWithUndo({lockedText}, QStringLiteral("add the locked layer text"));
+    ctx.Check(viewScene.SetLayerLocked(lockedLayerId, true), QStringLiteral("lock the text layer"));
     viewScene.SetActiveLayer(baseLayerId);
     view.FitAll();
     QApplication::processEvents();
 
     ctx.Check(lockedLayerId != baseLayerId && !lockedText->IsEditable() &&
                   (lockedText->flags() & QGraphicsItem::ItemIsSelectable) == 0,
-              QStringLiteral("锁定图层上的文字不可编辑和选择"));
+              QStringLiteral("Text on a locked layer is neither editable nor selectable"));
     viewScene.clearSelection();
 
     const int requestsBeforeLockedClick = itemPropertyRequests;
@@ -113,16 +113,17 @@ void selftest::RunLockedLayerTests(Context& ctx)
                                   Qt::NoModifier);
     QApplication::sendEvent(view.viewport(), &lockedDoubleClick);
     QApplication::processEvents();
-    ctx.Check(itemPropertyRequests == requestsBeforeLockedClick, QStringLiteral("双击锁定图层图元不会弹出属性窗"));
+    ctx.Check(itemPropertyRequests == requestsBeforeLockedClick,
+              QStringLiteral("Double-clicking a locked item opens no property window"));
 
     SendMouseEvent(view.viewport(), QEvent::MouseButtonPress, lockedPoint, Qt::LeftButton, Qt::LeftButton);
     SendMouseEvent(view.viewport(), QEvent::MouseButtonRelease, lockedPoint, Qt::LeftButton, Qt::NoButton);
     QApplication::processEvents();
-    ctx.Check(!lockedText->isSelected(), QStringLiteral("锁定图层图元不能被鼠标选中"));
+    ctx.Check(!lockedText->isSelected(), QStringLiteral("A locked item cannot be mouse-selected"));
 
     int lockedLayerMessages = 0;
     QObject::connect(&view, &CanvasView::statusMessage, &view, [&lockedLayerMessages](const QString& message) {
-        if (message.contains(QStringLiteral("锁定"))) {
+        if (message.contains(QCoreApplication::translate("LayerPanel", "Lock"))) {
             ++lockedLayerMessages;
         }
     });
@@ -130,9 +131,9 @@ void selftest::RunLockedLayerTests(Context& ctx)
     QContextMenuEvent lockedContext(QContextMenuEvent::Mouse, lockedPoint, lockedGlobal);
     QApplication::sendEvent(view.viewport(), &lockedContext);
     QApplication::processEvents();
-    ctx.Check(lockedLayerMessages > 0, QStringLiteral("右键锁定图层图元提示先解锁图层"));
-    ctx.Check(viewScene.SetLayerLocked(lockedLayerId, false), QStringLiteral("解锁文字图层"));
-    ctx.Check(lockedText->IsEditable(), QStringLiteral("解锁后文字恢复可编辑"));
+    ctx.Check(lockedLayerMessages > 0, QStringLiteral("Right-clicking a locked item asks to unlock the layer first"));
+    ctx.Check(viewScene.SetLayerLocked(lockedLayerId, false), QStringLiteral("unlock the text layer"));
+    ctx.Check(lockedText->IsEditable(), QStringLiteral("Unlocking restores editing"));
 
     view.close();
     QApplication::processEvents();

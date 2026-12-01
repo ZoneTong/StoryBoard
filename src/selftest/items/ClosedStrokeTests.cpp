@@ -80,16 +80,17 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         CurveItem* curve = MakeCurve(SquarePoints(QPointF(100.0, 100.0), 100.0, true));
         const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
         ctx.Check(result.item != nullptr && result.reason == QStringLiteral("ok"),
-                  QStringLiteral("闭合笔画转换成多边形"), ClosedStroke::Describe(result));
-        ctx.Check(result.parts == 1 && result.rings == 1, QStringLiteral("闭合方框只拆出一块、一个环"),
+                  QStringLiteral("A closed stroke turns into a polygon"), ClosedStroke::Describe(result));
+        ctx.Check(result.parts == 1 && result.rings == 1, QStringLiteral("A closed box yields one piece and one ring"),
                   ClosedStroke::Describe(result));
-        ctx.Check(qAbs(result.area - 10000.0) < 500.0, QStringLiteral("闭合方框面积接近一笔宽内域"),
+        ctx.Check(qAbs(result.area - 10000.0) < 500.0,
+                  QStringLiteral("Its area matches the inner domain of one stroke width"),
                   QString::number(result.area, 'f', 1));
         if (result.item) {
             ctx.Check(result.item->LayerCount() == 1 && result.item->HasFillAreaLayer(),
-                      QStringLiteral("转换结果是单层有面积多边形"));
+                      QStringLiteral("The result is a single-layer polygon with area"));
             ctx.Check(result.item->fillStyle() == FillStyle::SOLID && result.item->StrokeWidth() > 0.0,
-                      QStringLiteral("转换结果套用工具栏填充与描线"));
+                      QStringLiteral("It takes the toolbar fill and stroke"));
             delete result.item;
         }
         delete curve;
@@ -100,7 +101,7 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         CurveItem* curve = MakeCurve(SquarePoints(QPointF(0.0, 0.0), 100.0, false));
         const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
         ctx.Check(result.item == nullptr && result.reason == QStringLiteral("notClosed"),
-                  QStringLiteral("未闭合笔画不转换"), ClosedStroke::Describe(result));
+                  QStringLiteral("An open stroke does not convert"), ClosedStroke::Describe(result));
         delete curve;
     }
 
@@ -111,9 +112,10 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         CurveItem* curve = MakeCurve(points);
         const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
         ctx.Check(result.item != nullptr && result.reason == QStringLiteral("ok") && result.crossed,
-                  QStringLiteral("收笔穿过来路也算闭合"), ClosedStroke::Describe(result));
+                  QStringLiteral("Release crossing the path counts as closed"), ClosedStroke::Describe(result));
         // 交点把右下角切掉一块三角形，面积比整块方框小但仍是同一量级。
-        ctx.Check(result.area > 6000.0 && result.area < 9500.0, QStringLiteral("回穿闭合按交点截断面积"),
+        ctx.Check(result.area > 6000.0 && result.area < 9500.0,
+                  QStringLiteral("A crossing closure cuts the area at the intersection"),
                   ClosedStroke::Describe(result));
         if (result.item) {
             delete result.item;
@@ -133,7 +135,8 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         points.append(points.constFirst());
         CurveItem* curve = MakeCurve(points, 3.0);
         const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
-        ctx.Check(result.item != nullptr, QStringLiteral("密点闭合笔画转成多边形"), ClosedStroke::Describe(result));
+        ctx.Check(result.item != nullptr, QStringLiteral("A dense closed stroke becomes a polygon"),
+                  ClosedStroke::Describe(result));
         if (result.item) {
             CanvasScene scene;
             scene.SetMode(ToolMode::EDIT);
@@ -144,7 +147,7 @@ void selftest::RunClosedStrokeTests(Context& ctx)
             polygon->setSelected(true);
             const CanvasItemHandles handles(polygon);
             const HandleSpecList specs = polygon->CustomHandles();
-            ctx.Check(specs.size() >= 3 && specs.size() <= 32, QStringLiteral("密点多边形的旋钮数量受控"),
+            ctx.Check(specs.size() >= 3 && specs.size() <= 32, QStringLiteral("Dense polygon knobs stay capped"),
                       QStringLiteral("knobs=%1").arg(specs.size()));
 
             qreal minDistance = 1e9;
@@ -153,7 +156,7 @@ void selftest::RunClosedStrokeTests(Context& ctx)
                     minDistance = qMin(minDistance, QLineF(specs.at(i).position, specs.at(j).position).length());
                 }
             }
-            ctx.Check(minDistance >= 12.0, QStringLiteral("顶点旋钮之间留出可抓的间距"),
+            ctx.Check(minDistance >= 12.0, QStringLiteral("Knobs keep a grabbable spacing"),
                       QStringLiteral("minDist=%1 knobs=%2").arg(minDistance, 0, 'f', 1).arg(specs.size()));
 
             int unreachable = 0;
@@ -172,9 +175,9 @@ void selftest::RunClosedStrokeTests(Context& ctx)
                     ++stuck;
                 }
             }
-            ctx.Check(unreachable == 0, QStringLiteral("每个顶点旋钮都点得到"),
+            ctx.Check(unreachable == 0, QStringLiteral("Every knob can be hit"),
                       QStringLiteral("unreachable=%1/%2").arg(unreachable).arg(specs.size()));
-            ctx.Check(stuck == 0, QStringLiteral("每个顶点旋钮拖动都生效"),
+            ctx.Check(stuck == 0, QStringLiteral("Every knob drag works"),
                       QStringLiteral("stuck=%1/%2").arg(stuck).arg(specs.size()));
 
             // 顶点常落在外接框的边上，正压在外框缩放手柄中心时也必须先认顶点方块。
@@ -192,7 +195,7 @@ void selftest::RunClosedStrokeTests(Context& ctx)
                     }
                 }
             }
-            ctx.Check(wrongPicked == 0, QStringLiteral("与缩放手柄重叠的顶点旋钮仍优先"),
+            ctx.Check(wrongPicked == 0, QStringLiteral("Vertex knobs win over resize handles"),
                       QStringLiteral("overlapped=%1 wrong=%2").arg(overlapped).arg(wrongPicked));
             delete polygon;
         }
@@ -207,7 +210,7 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         const ClosedStroke::Result result = ClosedStroke::Convert(*curve, style);
         ctx.Check(result.item != nullptr && result.reason == QStringLiteral("ok") &&
                       result.item->fillStyle() == FillStyle::NONE,
-                  QStringLiteral("填充为无时闭合笔画仍转成多边形"), ClosedStroke::Describe(result));
+                  QStringLiteral("With fill none the closed stroke still converts"), ClosedStroke::Describe(result));
         if (result.item) {
             delete result.item;
         }
@@ -220,7 +223,7 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         CurveItem* curve = MakeCurve(points);
         const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
         ctx.Check(result.item != nullptr && result.reason == QStringLiteral("ok") && result.crossed,
-                  QStringLiteral("首尾相隔很远但中途自交也判多边形"), ClosedStroke::Describe(result));
+                  QStringLiteral("Far apart ends with a self-cross still convert"), ClosedStroke::Describe(result));
         if (result.item) {
             delete result.item;
         }
@@ -233,7 +236,8 @@ void selftest::RunClosedStrokeTests(Context& ctx)
                                 QPointF(0.0, 50.0)};
         CurveItem* curve = MakeCurve(points);
         const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
-        ctx.Check(result.item != nullptr && result.crossed, QStringLiteral("首尾靠拢但自交时仍按交点闭合"),
+        ctx.Check(result.item != nullptr && result.crossed,
+                  QStringLiteral("Near ends that self-cross close at the intersection"),
                   ClosedStroke::Describe(result));
         if (result.item) {
             delete result.item;
@@ -242,14 +246,14 @@ void selftest::RunClosedStrokeTests(Context& ctx)
     }
 
     // 只差一点：首尾相距 8px 已经不算靠拢，又没有交叉，不闭合。
-    // 口径是"靠拢或交叉"，不靠放宽间距门槛来接住缺口笔画。
+    // 口径是"near or crossing"，不靠放宽间距门槛来接住缺口笔画。
     {
         QVector<QPointF> points{QPointF(0.0, 0.0), QPointF(100.0, 0.0), QPointF(100.0, 100.0), QPointF(0.0, 100.0),
                                 QPointF(8.0, 2.0)};
         CurveItem* curve = MakeCurve(points);
         const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
         ctx.Check(result.item == nullptr && result.reason == QStringLiteral("notClosed"),
-                  QStringLiteral("首尾留缺口又不交叉的笔画不闭合"), ClosedStroke::Describe(result));
+                  QStringLiteral("A gap without a cross is not closed"), ClosedStroke::Describe(result));
         delete curve;
     }
 
@@ -261,8 +265,10 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         CurveItem* curve = MakeCurve(points);
         const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
         ctx.Check(result.item != nullptr && result.reason == QStringLiteral("ok") && result.crossed,
-                  QStringLiteral("长尾巴回穿也在交点处闭合"), ClosedStroke::Describe(result));
-        ctx.Check(result.area > 5000.0, QStringLiteral("长尾巴闭合仍取围出的面积"), ClosedStroke::Describe(result));
+                  QStringLiteral("A long tail crossing back closes at the intersection"),
+                  ClosedStroke::Describe(result));
+        ctx.Check(result.area > 5000.0, QStringLiteral("That closure still takes the enclosed area"),
+                  ClosedStroke::Describe(result));
         if (result.item) {
             delete result.item;
         }
@@ -277,8 +283,9 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         CurveItem* curve = MakeCurve(points);
         const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
         ctx.Check(result.item != nullptr && result.reason == QStringLiteral("ok"),
-                  QStringLiteral("圈内小圈仍能转换成多边形"), ClosedStroke::Describe(result));
-        ctx.Check(result.rings == 1 && result.area > 9500.0, QStringLiteral("多边形只留外轮廓，内圈不扣洞也不画出来"),
+                  QStringLiteral("A small inner loop still converts"), ClosedStroke::Describe(result));
+        ctx.Check(result.rings == 1 && result.area > 9500.0,
+                  QStringLiteral("Only the outer ring is kept; the inner loop is neither a hole nor drawn"),
                   ClosedStroke::Describe(result));
         if (result.item) {
             delete result.item;
@@ -291,7 +298,7 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         CurveItem* curve = MakeCurve(SquarePoints(QPointF(0.0, 0.0), 2.0, true), 1.0);
         const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
         ctx.Check(result.item == nullptr && result.reason == QStringLiteral("tinyArea"),
-                  QStringLiteral("面积过小的闭合笔画不转换"), ClosedStroke::Describe(result));
+                  QStringLiteral("Too small a closed stroke does not convert"), ClosedStroke::Describe(result));
         delete curve;
     }
     {
@@ -300,7 +307,8 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         style.strokeWidth = 1.0;
         const ClosedStroke::Result result = ClosedStroke::Convert(*curve, style);
         ctx.Check(result.item == nullptr && result.reason == QStringLiteral("boundsTooSmall"),
-                  QStringLiteral("外接框小于图元最小尺寸时不转换"), ClosedStroke::Describe(result));
+                  QStringLiteral("A bound below the minimum item size does not convert"),
+                  ClosedStroke::Describe(result));
         delete curve;
     }
 
@@ -309,7 +317,7 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         auto* curve = new CurveItem();
         const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
         ctx.Check(result.item == nullptr && result.reason == QStringLiteral("degeneratePath"),
-                  QStringLiteral("空笔迹不转换"), ClosedStroke::Describe(result));
+                  QStringLiteral("An empty stroke does not convert"), ClosedStroke::Describe(result));
         delete curve;
     }
 
@@ -323,9 +331,9 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         layer.filled = true;
         layer.role = PolygonItem::LayerRole::FILLED_AREA;
         auto* polygon = new PolygonItem({layer}, FillStyle::SOLID, Qt::SolidLine);
-        ctx.Check(polygon->IsVertexEditable(), QStringLiteral("单层纯折线多边形开放顶点编辑"));
+        ctx.Check(polygon->IsVertexEditable(), QStringLiteral("A single-layer polyline polygon allows vertex editing"));
         const QList<QPointF> handles = HandleScenePoints(*polygon);
-        ctx.Check(handles.size() == 4, QStringLiteral("方框多边形有四个顶点旋钮"), QString::number(handles.size()));
+        ctx.Check(handles.size() == 4, QStringLiteral("A box polygon has four knobs"), QString::number(handles.size()));
 
         CanvasScene scene;
         scene.SetMode(ToolMode::EDIT);
@@ -339,7 +347,7 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         const QPointF targetScene = handles.at(2) + QPointF(30.0, 25.0);
         const bool moved = polygon->ApplyCustomHandleDrag(target, targetScene);
         const PolygonPathState after = polygon->PathState();
-        ctx.Check(began && moved && after != before, QStringLiteral("拖动顶点改写多边形路径"));
+        ctx.Check(began && moved && after != before, QStringLiteral("A vertex drag rewrites the path"));
 
         const QList<QPointF> movedHandles = HandleScenePoints(*polygon);
         bool othersFixed = movedHandles.size() == 4;
@@ -349,8 +357,9 @@ void selftest::RunClosedStrokeTests(Context& ctx)
             }
             othersFixed = QLineF(movedHandles.at(i), handles.at(i)).length() < 0.5;
         }
-        ctx.Check(othersFixed, QStringLiteral("拖动一个顶点时其余顶点不动"));
-        ctx.Check(QLineF(movedHandles.at(2), targetScene).length() < 0.5, QStringLiteral("拖动后顶点落在指针位置"),
+        ctx.Check(othersFixed, QStringLiteral("Other vertices stay put"));
+        ctx.Check(QLineF(movedHandles.at(2), targetScene).length() < 0.5,
+                  QStringLiteral("The vertex lands under the pointer"),
                   QStringLiteral("moved=%1,%2 target=%3,%4")
                       .arg(movedHandles.at(2).x())
                       .arg(movedHandles.at(2).y())
@@ -361,11 +370,11 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         undo.undo();
         const QList<QPointF> undoHandles = HandleScenePoints(*polygon);
         ctx.Check(undoHandles.size() == 4 && QLineF(undoHandles.at(2), handles.at(2)).length() < 0.5,
-                  QStringLiteral("撤销顶点拖动回到原几何"));
+                  QStringLiteral("Undo restores the geometry"));
         undo.redo();
         const QList<QPointF> redoHandles = HandleScenePoints(*polygon);
         ctx.Check(redoHandles.size() == 4 && QLineF(redoHandles.at(2), targetScene).length() < 0.5,
-                  QStringLiteral("重做顶点拖动恢复移动结果"));
+                  QStringLiteral("Redo restores the moved vertex"));
         undo.endMacro();
     }
 
@@ -380,8 +389,8 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         CanvasScene loaded;
         QString error;
         const bool restored = loaded.FromJson(json, &error);
-        ctx.Check(restored, QStringLiteral("含空正文文字的画布仍能打开"), error);
-        ctx.Check(loaded.CanvasItemCount() == 0, QStringLiteral("载入时跳过空正文文字图元"),
+        ctx.Check(restored, QStringLiteral("A canvas with empty text still opens"), error);
+        ctx.Check(loaded.CanvasItemCount() == 0, QStringLiteral("Empty text items are skipped on load"),
                   QString::number(loaded.CanvasItemCount()));
     }
 
@@ -392,13 +401,13 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         QUndoStack undo;
         scene.SetUndoStack(&undo);
         auto* text = new TextItem();
-        text->SetTextFormat(QStringLiteral("保留正文"), text->TextFont(), QColor(30, 41, 59));
+        text->SetTextFormat(QStringLiteral("keep the body"), text->TextFont(), QColor(30, 41, 59));
         scene.AddItemsWithUndo({text}, QStringLiteral("Add text"));
         const int countBefore = scene.CanvasItemCount();
         scene.RemoveItemsWithUndo({text});
-        ctx.Check(scene.CanvasItemCount() == countBefore - 1, QStringLiteral("清空正文按删除图元处理"));
+        ctx.Check(scene.CanvasItemCount() == countBefore - 1, QStringLiteral("Clearing the body deletes the item"));
         undo.undo();
-        ctx.Check(scene.CanvasItemCount() == countBefore && text->TextContent() == QStringLiteral("保留正文"),
-                  QStringLiteral("撤销删除恢复正文原样"), text->TextContent());
+        ctx.Check(scene.CanvasItemCount() == countBefore && text->TextContent() == QStringLiteral("keep the body"),
+                  QStringLiteral("Undo restores the body"), text->TextContent());
     }
 }

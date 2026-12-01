@@ -16,6 +16,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QColor>
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -31,7 +32,11 @@
 
 namespace {
 
-// 功能键只看绑定键是否正常工作；副键组合只要不与任何功能冲突即可，不整组断言。
+QString MWText(const char* source)
+{
+    return QCoreApplication::translate("MainWindow", source);
+}
+
 QAction* FindActionByObjectName(QWidget* window, const QString& objectName)
 {
     return window->findChild<QAction*>(objectName);
@@ -66,7 +71,7 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
         source->setSelected(true);
 
         const QJsonArray clipboard = sourceScene.ClipboardItems();
-        ctx.Check(clipboard.size() == 1, QStringLiteral("复制序列化选中的可编辑图元"),
+        ctx.Check(clipboard.size() == 1, QStringLiteral("Copy serialises the editable selection"),
                   QString::number(clipboard.size()));
 
         CanvasScene pasteScene;
@@ -76,8 +81,8 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
         pasteScene.SetUndoStack(&pasteUndo);
 
         const int pasted = pasteScene.PasteClipboardItems(clipboard);
-        ctx.Check(pasted == 1 && pasteScene.CanvasItemCount() == 1, QStringLiteral("粘贴把剪贴板图元重建到画布"),
-                  QString::number(pasted));
+        ctx.Check(pasted == 1 && pasteScene.CanvasItemCount() == 1,
+                  QStringLiteral("Paste rebuilds clipboard items onto the canvas"), QString::number(pasted));
 
         CanvasItem* copy = nullptr;
         for (CanvasItem* item : pasteScene.CanvasItems()) {
@@ -88,12 +93,13 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
         const bool insideCanvas = pasteScene.CanvasRect().contains(pastedCenter);
         const bool movedAwayFromSource =
             copy && (pastedCenter - source->sceneBoundingRect().center()).manhattanLength() > 1.0;
-        ctx.Check(copy && insideCanvas && movedAwayFromSource, QStringLiteral("粘贴副本落在画布内并离开源图元位置"),
+        ctx.Check(copy && insideCanvas && movedAwayFromSource,
+                  QStringLiteral("The pasted copy lands on canvas away from the source"),
                   QStringLiteral("%1,%2").arg(pastedCenter.x()).arg(pastedCenter.y()));
-        ctx.Check(copy && copy->GroupId() == 0, QStringLiteral("粘贴副本不带原分组关系"));
+        ctx.Check(copy && copy->GroupId() == 0, QStringLiteral("The pasted copy drops the original grouping"));
         ctx.Check(copy && copy->Uid() != source->Uid() && !copy->Uid().isEmpty(),
-                  QStringLiteral("粘贴副本重新签发图元身份"));
-        ctx.Check(pasteUndo.count() == 1, QStringLiteral("粘贴只产生一条撤销记录"));
+                  QStringLiteral("The pasted copy gets a fresh item identity"));
+        ctx.Check(pasteUndo.count() == 1, QStringLiteral("Paste lands one undo record"));
 
         // 方向键微调：编辑模式按偏移移动选中图元，撤销可还原。
         if (copy) {
@@ -101,12 +107,12 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
             const QPointF before = copy->pos();
             const int nudged = pasteScene.NudgeSelected(QPointF(5.0, 0.0));
             ctx.Check(nudged == 1 && copy->pos() == before + QPointF(5.0, 0.0),
-                      QStringLiteral("方向键微调移动选中图元"),
+                      QStringLiteral("Arrow keys nudge the selected item"),
                       QStringLiteral("%1,%2").arg(copy->pos().x()).arg(copy->pos().y()));
-            ctx.Check(pasteUndo.count() == 2, QStringLiteral("微调只产生一条几何撤销记录"));
+            ctx.Check(pasteUndo.count() == 2, QStringLiteral("The nudge lands one geometry record"));
             pasteUndo.undo();
             QApplication::processEvents();
-            ctx.Check(copy->pos() == before, QStringLiteral("撤销微调恢复图元位置"));
+            ctx.Check(copy->pos() == before, QStringLiteral("Undo restores the position"));
         }
     }
 
@@ -123,7 +129,7 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
         ctx.Check(MainWindowEditActionsController::CanPaste(&textMime) &&
                       MainWindowEditActionsController::CanPaste(&excalidrawMime) &&
                       !MainWindowEditActionsController::CanPaste(&plainMime),
-                  QStringLiteral("粘贴识别 text/plain 与 Excalidraw MIME"));
+                  QStringLiteral("Paste recognises text/plain and the Excalidraw MIME"));
 
         MainWindow clipboardWindow;
         clipboardWindow.View()->SetMode(ToolMode::EDIT);
@@ -132,7 +138,8 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
         QApplication::clipboard()->setMimeData(clipboardMime);
         QApplication::processEvents();
         QAction* pasteAction = FindActionByObjectName(&clipboardWindow, QStringLiteral("PasteItemsAction"));
-        ctx.Check(pasteAction && pasteAction->isEnabled(), QStringLiteral("外部复制 Excalidraw 后粘贴动作自动启用"));
+        ctx.Check(pasteAction && pasteAction->isEnabled(),
+                  QStringLiteral("Copying Excalidraw elsewhere enables the paste action"));
         CanvasScene* scene = clipboardWindow.findChild<CanvasScene*>();
         const int beforePaste = scene ? scene->CanvasItemCount() : -1;
         if (pasteAction) {
@@ -140,7 +147,7 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
             QApplication::processEvents();
         }
         ctx.Check(scene && scene->CanvasItemCount() == beforePaste + 1,
-                  QStringLiteral("粘贴动作把 Excalidraw 元素落到画布"),
+                  QStringLiteral("The paste action lands the Excalidraw elements on canvas"),
                   QStringLiteral("before=%1 after=%2").arg(beforePaste).arg(scene ? scene->CanvasItemCount() : -1));
         QApplication::clipboard()->clear();
     }
@@ -194,12 +201,13 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
         }
         ctx.Check(scene && fillStyles.count(QStringLiteral("solid")) == 1 &&
                       fillStyles.count(QStringLiteral("hachure")) == 1,
-                  QStringLiteral("粘贴保留 Excalidraw 矩形的纯色与斜线填充"), fillStyles.join(QLatin1Char(',')));
+                  QStringLiteral("Paste keeps the solid and hatch fills of the Excalidraw rectangle"),
+                  fillStyles.join(QLatin1Char(',')));
         ctx.Check(!solidUid.isEmpty() && arrowTarget == solidUid,
-                  QStringLiteral("粘贴后箭头绑定改写为粘贴图元的新 uid"),
+                  QStringLiteral("Paste rebinds arrows to the new item uids"),
                   QStringLiteral("target=%1 solidUid=%2").arg(arrowTarget, solidUid));
         ctx.Check(!solidUid.isEmpty() && textContainer == solidUid,
-                  QStringLiteral("粘贴后容器文字改写到粘贴图元的新 uid"),
+                  QStringLiteral("Paste repoints container text at the new uids"),
                   QStringLiteral("container=%1 solidUid=%2").arg(textContainer, solidUid));
         QApplication::clipboard()->clear();
     }
@@ -208,12 +216,12 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
     // 统一并入当前活动层；容器文字在 ElementsToItems 阶段完成折行。
     {
         const QByteArray frameJson = R"({"type":"excalidraw/clipboard","elements":[
-            {"id":"frame-1","type":"frame","x":0,"y":0,"width":320,"height":200,"name":"框 A","frameId":null},
+            {"id":"frame-1","type":"frame","x":0,"y":0,"width":320,"height":200,"name":"Frame A","frameId":null},
             {"id":"in-frame","type":"rectangle","x":10,"y":10,"width":120,"height":80,"frameId":"frame-1",
              "backgroundColor":"#a5d8ff","fillStyle":"solid","strokeColor":"#1e1e1e","strokeWidth":2},
             {"id":"frame-text","type":"text","x":20,"y":20,"width":200,"height":30,
-             "text":"容器里一段很长的文字，粘贴后必须按容器宽度重新折行",
-             "originalText":"容器里一段很长的文字，粘贴后必须按容器宽度重新折行","fontSize":20,"fontFamily":2,
+             "text":"A long run of text inside a container must rewrap to the container width after paste",
+             "originalText":"A long run of text inside a container must rewrap to the container width after paste","fontSize":20,"fontFamily":2,
              "textAlign":"center","verticalAlign":"middle","containerId":"in-frame",
              "strokeColor":"#1e1e1e","backgroundColor":"transparent","fillStyle":"solid"}]})";
 
@@ -247,11 +255,12 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
             }
         }
         ctx.Check(
-            layersOk, QStringLiteral("粘贴 Excalidraw frame 内容并入当前活动层，不撞同号图层"),
+            layersOk,
+            QStringLiteral("Pasted Excalidraw frame content joins the active layer without clashing layer numbers"),
             QStringLiteral("active=%1 count=%2").arg(activeLayer).arg(frameScene ? frameScene->CanvasItemCount() : -1));
         ctx.Check(
             !containerUid.isEmpty() && boxWidth > 0.0 && textSize.width() <= boxWidth + 0.5,
-            QStringLiteral("粘贴后的容器文字按容器宽度重新折行"),
+            QStringLiteral("The pasted container text wraps to the container width"),
             QStringLiteral("container=%1 textW=%2 boxW=%3").arg(containerUid).arg(textSize.width()).arg(boxWidth));
         QApplication::clipboard()->clear();
     }
@@ -270,7 +279,7 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
         otherMime.setUrls({QUrl::fromLocalFile(QStringLiteral("C:/tmp/demo.txt"))});
         ctx.Check(io.AcceptsDropUrls(&canvasMime) && io.AcceptsDropUrls(&excalidrawMime) &&
                       io.AcceptsDropUrls(&imageMime) && !io.AcceptsDropUrls(&otherMime),
-                  QStringLiteral("拖放接受 .excalidraw / .sbcanvas / 图片，拒绝其他文件"));
+                  QStringLiteral("Drag and drop takes .excalidraw / .sbcanvas / images and rejects other files"));
     }
 
     // 画板自身纯色 / 斜线填充导出到 Excalidraw：元素要带对 fillStyle 与背景色。
@@ -302,7 +311,8 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
         }
         ctx.Check(exported.size() == 2 && exported.at(0).contains(QStringLiteral("solid")) &&
                       exported.at(1).contains(QStringLiteral("hachure")),
-                  QStringLiteral("画板填充导出写进 Excalidraw 元素"), exported.join(QLatin1String(" | ")));
+                  QStringLiteral("Board fills export into the Excalidraw element"),
+                  exported.join(QLatin1String(" | ")));
     }
 
     // .excalidraw 场景导入（不是剪贴板）也要保留纯色 / 斜线填充。
@@ -326,7 +336,7 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
         }
         ctx.Check(importedStyles.count(QStringLiteral("solid")) == 1 &&
                       importedStyles.count(QStringLiteral("hachure")) == 1,
-                  QStringLiteral("导入 .excalidraw 场景保留纯色 / 斜线填充"),
+                  QStringLiteral("Importing an .excalidraw scene keeps solid / hatch fills"),
                   importedStyles.join(QLatin1Char(',')) + QLatin1Char('|') + warnings.join(QLatin1String(" / ")));
     }
 
@@ -358,21 +368,21 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
         }
         const qreal span = pasted ? qMax(pasted->ContentSize().width(), pasted->ContentSize().height()) + 2.0 : 0.0;
         ctx.Check(line && knots.size() == 2 && maxAbs <= span,
-                  QStringLiteral("粘贴倾斜直线后笔迹与图元框重合（不会画到框外）"),
+                  QStringLiteral("A pasted slanted line matches its item frame (nothing paints outside)"),
                   QStringLiteral("knots=%1 maxAbs=%2 span=%3").arg(knots.size()).arg(maxAbs).arg(span));
     }
 
     // 导出 Excalidraw 入口已对外开放，与导入侧对称；复制仍写 Excalidraw 剪贴板。
     {
         MainWindow exportWindow;
-        QAction* exportAction = FindActionByText(&exportWindow, QStringLiteral("导出 Excalidraw…"));
+        QAction* exportAction = FindActionByText(&exportWindow, MWText("Export Excalidraw…"));
         bool inAnyMenu = false;
         for (QMenu* menu : exportWindow.findChildren<QMenu*>()) {
             if (menu->actions().contains(exportAction)) {
                 inAnyMenu = true;
             }
         }
-        ctx.Check(exportAction && inAnyMenu, QStringLiteral("导出 Excalidraw 动作已挂进文件菜单"),
+        ctx.Check(exportAction && inAnyMenu, QStringLiteral("The export Excalidraw action sits in the file menu"),
                   QStringLiteral("action=%1 menu=%2").arg(exportAction ? 1 : 0).arg(inAnyMenu ? 1 : 0));
 
         exportWindow.View()->SetMode(ToolMode::EDIT);
@@ -393,7 +403,7 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
         const QMimeData* copiedMime = QApplication::clipboard()->mimeData();
         ctx.Check(
             copiedMime && copiedMime->hasFormat(QStringLiteral("application/vnd.excalidraw+json")),
-            QStringLiteral("复制仍写出 Excalidraw 剪贴板（可粘到 excalidraw.com）"),
+            QStringLiteral("Copy still writes the Excalidraw clipboard (pasteable at excalidraw.com)"),
             QStringLiteral("mime=%1").arg(copiedMime ? copiedMime->formats().join(QStringLiteral(";")) : QString()));
         QApplication::clipboard()->clear();
     }
@@ -406,55 +416,55 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
         QAction* cutAction = FindActionByObjectName(&shortcutWindow, QStringLiteral("CutItemsAction"));
         QAction* pasteAction = FindActionByObjectName(&shortcutWindow, QStringLiteral("PasteItemsAction"));
         ctx.Check(copyAction && copyAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+C")),
-                  QStringLiteral("复制绑定 Ctrl+C"));
+                  QStringLiteral("Copy binds Ctrl+C"));
         ctx.Check(cutAction && cutAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+X")),
-                  QStringLiteral("剪切绑定 Ctrl+X"));
+                  QStringLiteral("Cut binds Ctrl+X"));
         ctx.Check(pasteAction && pasteAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+V")),
-                  QStringLiteral("粘贴绑定 Ctrl+V"));
+                  QStringLiteral("Paste binds Ctrl+V"));
 
-        ctx.Check(FindActionByText(&shortcutWindow, QStringLiteral("查看模式")) &&
-                      FindActionByText(&shortcutWindow, QStringLiteral("查看模式"))->shortcut() ==
+        ctx.Check(FindActionByText(&shortcutWindow, MWText("View mode")) &&
+                      FindActionByText(&shortcutWindow, MWText("View mode"))->shortcut() ==
                           QKeySequence(QStringLiteral("H")),
-                  QStringLiteral("概览/手型模式绑定 H"));
-        ctx.Check(FindActionByText(&shortcutWindow, QStringLiteral("编辑模式")) &&
-                      FindActionByText(&shortcutWindow, QStringLiteral("编辑模式"))->shortcut() ==
+                  QStringLiteral("Overview / hand mode binds H"));
+        ctx.Check(FindActionByText(&shortcutWindow, MWText("Edit mode")) &&
+                      FindActionByText(&shortcutWindow, MWText("Edit mode"))->shortcut() ==
                           QKeySequence(QStringLiteral("V")),
-                  QStringLiteral("选择/编辑模式绑定 V（PS / Figma 指针工具）"));
-        ctx.Check(FindActionByText(&shortcutWindow, QStringLiteral("画笔模式")) &&
-                      FindActionByText(&shortcutWindow, QStringLiteral("画笔模式"))->shortcut() ==
+                  QStringLiteral("Select / edit mode binds V (the PS / Figma pointer tool)"));
+        ctx.Check(FindActionByText(&shortcutWindow, MWText("Brush mode")) &&
+                      FindActionByText(&shortcutWindow, MWText("Brush mode"))->shortcut() ==
                           QKeySequence(QStringLiteral("B")),
-                  QStringLiteral("画笔模式绑定 B"));
-        ctx.Check(FindActionByText(&shortcutWindow, QStringLiteral("插入文字…")) &&
-                      FindActionByText(&shortcutWindow, QStringLiteral("插入文字…"))->shortcut() ==
+                  QStringLiteral("Brush mode binds B"));
+        ctx.Check(FindActionByText(&shortcutWindow, MWText("Insert text…")) &&
+                      FindActionByText(&shortcutWindow, MWText("Insert text…"))->shortcut() ==
                           QKeySequence(QStringLiteral("T")),
-                  QStringLiteral("插入文字绑定 T"));
+                  QStringLiteral("Insert text binds T"));
 
-        QAction* insertAction = FindActionByText(&shortcutWindow, QStringLiteral("插入图片…"));
+        QAction* insertAction = FindActionByText(&shortcutWindow, MWText("Insert images…"));
         ctx.Check(insertAction && insertAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+I")),
-                  QStringLiteral("插入图片绑定 Ctrl+I"));
+                  QStringLiteral("Insert images binds Ctrl+I"));
 
-        QAction* redoAction = FindActionByText(&shortcutWindow, QStringLiteral("重做"));
+        QAction* redoAction = FindActionByText(&shortcutWindow, MWText("Redo"));
         ctx.Check(redoAction && redoAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+Y")),
-                  QStringLiteral("重做绑定 Ctrl+Y"));
+                  QStringLiteral("Redo binds Ctrl+Y"));
 
-        QAction* zoomInAction = FindActionByText(&shortcutWindow, QStringLiteral("放大"));
+        QAction* zoomInAction = FindActionByText(&shortcutWindow, MWText("Zoom in"));
         ctx.Check(zoomInAction && zoomInAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+=")),
-                  QStringLiteral("放大绑定 Ctrl+="));
+                  QStringLiteral("Zoom in binds Ctrl+="));
 
-        QAction* deleteAction = FindActionByText(&shortcutWindow, QStringLiteral("删除选中图元"));
+        QAction* deleteAction = FindActionByText(&shortcutWindow, MWText("Delete selected items"));
         ctx.Check(deleteAction && deleteAction->shortcut() == QKeySequence(QStringLiteral("Delete")),
-                  QStringLiteral("删除绑定 Delete"));
+                  QStringLiteral("Delete binds Delete"));
 
-        QAction* fitAction = FindActionByText(&shortcutWindow, QStringLiteral("回到全景视图"));
+        QAction* fitAction = FindActionByText(&shortcutWindow, MWText("Back to overview"));
         ctx.Check(fitAction && fitAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+0")),
-                  QStringLiteral("回到全景绑定 Ctrl+0"));
+                  QStringLiteral("Back to overview binds Ctrl+0"));
 
-        QAction* quitAction = FindActionByText(&shortcutWindow, QStringLiteral("退出"));
+        QAction* quitAction = FindActionByText(&shortcutWindow, MWText("Quit"));
         ctx.Check(quitAction && quitAction->shortcut() == QKeySequence(QStringLiteral("Alt+F4")),
-                  QStringLiteral("退出绑定 Alt+F4"));
+                  QStringLiteral("Quit binds Alt+F4"));
 
-        QAction* gridAction = FindActionByText(&shortcutWindow, QStringLiteral("辅助网格"));
+        QAction* gridAction = FindActionByText(&shortcutWindow, MWText("Helper grid"));
         ctx.Check(gridAction && gridAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+'")),
-                  QStringLiteral("网格开关绑定 Ctrl+'"));
+                  QStringLiteral("The grid toggle binds Ctrl+'"));
     }
 }

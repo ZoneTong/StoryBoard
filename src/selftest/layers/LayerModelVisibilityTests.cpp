@@ -94,117 +94,117 @@ void selftest::RunLayerModelTests(Context& ctx)
     ctx.Check(layerScene.Layers().size() == 2 &&
                   layerScene.Layers().constFirst().id == CanvasScene::BackgroundLayerId &&
                   layerScene.LayerIndex(CanvasScene::BackgroundLayerId) == 0,
-              QStringLiteral("默认包含背景第 0 层"));
-    ctx.Check(layerScene.ActiveLayerId() == layerScene.Layers().at(1).id, QStringLiteral("默认激活底层用户图层"));
+              QStringLiteral("background layer 0 included by default"));
+    ctx.Check(layerScene.ActiveLayerId() == layerScene.Layers().at(1).id, QStringLiteral("lowest user layer active by default"));
 
 
     auto* lower = MakeLineItem(QPointF(20, 20), QPointF(180, 120), QColor(QStringLiteral("#DC2626")));
-    layerScene.AddItemsWithUndo({lower}, QStringLiteral("添加底层图元"));
+    layerScene.AddItemsWithUndo({lower}, QStringLiteral("add item to the lowest layer"));
     ctx.Check(lower->LayerId() == layerScene.ActiveLayerId() && lower->ZOrder() == 1,
-              QStringLiteral("新图元进入当前图层并从 height 1 开始"),
+              QStringLiteral("A new item joins the active layer at height 1"),
               QStringLiteral("layer=%1 height=%2").arg(lower->LayerId()).arg(lower->ZOrder()));
 
     auto* upper = MakeLineItem(QPointF(40, 40), QPointF(200, 160), QColor(QStringLiteral("#2563EB")));
-    layerScene.AddItemsWithUndo({upper}, QStringLiteral("添加同层图元"));
+    layerScene.AddItemsWithUndo({upper}, QStringLiteral("add a second item to the same layer"));
     ctx.Check(upper->ZOrder() == 2 && upper->zValue() > lower->zValue(),
-              QStringLiteral("同层新图元 height 递增且覆盖旧图元"));
+              QStringLiteral("A newer item in the same layer takes the next height and covers the older one"));
 
-    ctx.Check(layerScene.AddLayerWithUndo(QStringLiteral("顶层")), QStringLiteral("新建图层进入撤销栈"));
+    ctx.Check(layerScene.AddLayerWithUndo(QStringLiteral("top layer")), QStringLiteral("Adding a layer lands one undo record"));
     const int topLayerId = layerScene.ActiveLayerId();
     ctx.Check(layerScene.UserLayerCount() == 2 && topLayerId > CanvasScene::BackgroundLayerId,
-              QStringLiteral("新图层位于最上层并成为当前图层"));
+              QStringLiteral("The new layer sits on top and becomes active"));
 
     auto* topLine = MakeLineItem(QPointF(60, 60), QPointF(220, 180), QColor(QStringLiteral("#059669")));
-    layerScene.AddItemsWithUndo({topLine}, QStringLiteral("添加上层图元"));
-    ctx.Check(topLine->LayerId() == topLayerId && topLine->ZOrder() == 1, QStringLiteral("上层图元使用新图层"));
-    ctx.Check(topLine->zValue() > upper->zValue(), QStringLiteral("高图层的低 height 图元仍覆盖低图层图元"));
+    layerScene.AddItemsWithUndo({topLine}, QStringLiteral("add item on the upper layer"));
+    ctx.Check(topLine->LayerId() == topLayerId && topLine->ZOrder() == 1, QStringLiteral("The upper item uses the new layer"));
+    ctx.Check(topLine->zValue() > upper->zValue(), QStringLiteral("A lower height on a higher layer still covers a lower layer item"));
 
-    ctx.Check(layerScene.MoveLayerWithUndo(topLayerId, -1), QStringLiteral("图层下移一层"));
-    ctx.Check(topLine->zValue() < lower->zValue(), QStringLiteral("图层下移后绘制顺序同步降低"));
+    ctx.Check(layerScene.MoveLayerWithUndo(topLayerId, -1), QStringLiteral("move layer down one step"));
+    ctx.Check(topLine->zValue() < lower->zValue(), QStringLiteral("Moving a layer down lowers its paint order"));
     layerUndo.undo();
-    ctx.Check(topLine->zValue() > upper->zValue(), QStringLiteral("撤销图层下移恢复绘制顺序"));
+    ctx.Check(topLine->zValue() > upper->zValue(), QStringLiteral("Undo restores the paint order"));
     layerUndo.redo();
-    ctx.Check(topLine->zValue() < lower->zValue(), QStringLiteral("重做图层下移"));
+    ctx.Check(topLine->zValue() < lower->zValue(), QStringLiteral("redo the layer move"));
     layerUndo.undo();
 
-    ctx.Check(!layerScene.MoveLayerWithUndo(CanvasScene::BackgroundLayerId, 1), QStringLiteral("背景第 0 层不能上移"));
+    ctx.Check(!layerScene.MoveLayerWithUndo(CanvasScene::BackgroundLayerId, 1), QStringLiteral("Background layer 0 cannot move up"));
 
     QString layerError;
     ctx.Check(!layerScene.RemoveLayerWithUndo(topLayerId, &layerError) && !layerError.isEmpty(),
-              QStringLiteral("非空图层不可直接删除"));
+              QStringLiteral("A non-empty layer cannot be deleted directly"));
 
-    ctx.Check(layerScene.AddLayerWithUndo(QStringLiteral("临时空层")), QStringLiteral("新建临时图层"));
+    ctx.Check(layerScene.AddLayerWithUndo(QStringLiteral("temp empty layer")), QStringLiteral("create a temporary layer"));
     const int temporaryLayerId = layerScene.ActiveLayerId();
-    ctx.Check(layerScene.RemoveLayerWithUndo(temporaryLayerId), QStringLiteral("空图层可以删除"));
+    ctx.Check(layerScene.RemoveLayerWithUndo(temporaryLayerId), QStringLiteral("An empty layer can be deleted"));
     ctx.Check(!layerScene.HasLayer(temporaryLayerId) && layerScene.UserLayerCount() == 2,
-              QStringLiteral("删除空图层后图层数量减少"));
+              QStringLiteral("Layer count drops after deleting an empty layer"));
     layerUndo.undo();
     ctx.Check(layerScene.HasLayer(temporaryLayerId) && layerScene.ActiveLayerId() == temporaryLayerId,
-              QStringLiteral("撤销删除图层"));
+              QStringLiteral("undo the layer delete"));
     layerUndo.redo();
-    ctx.Check(!layerScene.HasLayer(temporaryLayerId), QStringLiteral("重做删除图层"));
+    ctx.Check(!layerScene.HasLayer(temporaryLayerId), QStringLiteral("redo the layer delete"));
 
-    ctx.Check(layerScene.AdjustItemHeight(upper, 1), QStringLiteral("图元高度 +1 进入撤销栈"));
+    ctx.Check(layerScene.AdjustItemHeight(upper, 1), QStringLiteral("Raising an item height lands one undo record"));
     ctx.Check(upper->ZOrder() == 3 && upper->zValue() > lower->zValue(),
-              QStringLiteral("height +1 后图元位于同层更高处"));
+              QStringLiteral("After +1 the item sits higher in the layer"));
     layerUndo.undo();
-    ctx.Check(upper->ZOrder() == 2, QStringLiteral("撤销 height +1"));
+    ctx.Check(upper->ZOrder() == 2, QStringLiteral("undo the +1 height change"));
     layerUndo.redo();
-    ctx.Check(upper->ZOrder() == 3, QStringLiteral("重做 height +1"));
+    ctx.Check(upper->ZOrder() == 3, QStringLiteral("redo the +1 height change"));
     layerUndo.undo();
 
-    ctx.Check(layerScene.AdjustItemHeight(lower, 1), QStringLiteral("height +1 遇到同高图元时交换"));
+    ctx.Check(layerScene.AdjustItemHeight(lower, 1), QStringLiteral("+1 swaps with an item already at the target height"));
     ctx.Check(lower->ZOrder() == 2 && upper->ZOrder() == 1 && lower->zValue() > upper->zValue(),
-              QStringLiteral("height +1 跨过同层相邻图元"));
+              QStringLiteral("+1 steps over the neighbouring item"));
     layerUndo.undo();
     ctx.Check(lower->ZOrder() == 1 && upper->ZOrder() == 2 && lower->zValue() < upper->zValue(),
-              QStringLiteral("撤销 height 交换"));
+              QStringLiteral("undo the height swap"));
     layerUndo.redo();
-    ctx.Check(lower->ZOrder() == 2 && upper->ZOrder() == 1, QStringLiteral("重做 height 交换"));
+    ctx.Check(lower->ZOrder() == 2 && upper->ZOrder() == 1, QStringLiteral("redo the height swap"));
     layerUndo.undo();
 
-    ctx.Check(layerScene.AdjustItemHeight(upper, -1), QStringLiteral("图元高度 -1 进入撤销栈"));
+    ctx.Check(layerScene.AdjustItemHeight(upper, -1), QStringLiteral("Lowering an item height lands one undo record"));
     ctx.Check(upper->ZOrder() == 1 && lower->ZOrder() == 2 && upper->zValue() < lower->zValue(),
-              QStringLiteral("height -1 后图元位于同层更低处"));
+              QStringLiteral("After -1 the item sits lower in the layer"));
     layerUndo.undo();
-    ctx.Check(upper->ZOrder() == 2 && lower->ZOrder() == 1, QStringLiteral("撤销 height -1"));
+    ctx.Check(upper->ZOrder() == 2 && lower->ZOrder() == 1, QStringLiteral("undo the -1 height change"));
 
-    ctx.Check(layerScene.AdjustItemHeight(lower, -1) && lower->ZOrder() == 0, QStringLiteral("height 可以降到 0"));
-    ctx.Check(!layerScene.AdjustItemHeight(lower, -1) && lower->ZOrder() == 0, QStringLiteral("height 不会低于 0"));
+    ctx.Check(layerScene.AdjustItemHeight(lower, -1) && lower->ZOrder() == 0, QStringLiteral("Height can drop to 0"));
+    ctx.Check(!layerScene.AdjustItemHeight(lower, -1) && lower->ZOrder() == 0, QStringLiteral("Height never goes below 0"));
     layerUndo.undo();
-    ctx.Check(lower->ZOrder() == 1, QStringLiteral("撤销 height 降到 0"));
+    ctx.Check(lower->ZOrder() == 1, QStringLiteral("undo the drop to height 0"));
 
     // 需求 24：height 合法值包含 0；编辑面板的高度行必须原样显示 0，不能夹成 1，
     // 也不能因为层内存在 height 空洞而把上限收紧（行实现见 HeightValueRow）。
     lower->SetZOrder(0);
-    ctx.Check(lower->ZOrder() == 0, QStringLiteral("height 0 可以原样保留"));
+    ctx.Check(lower->ZOrder() == 0, QStringLiteral("Height 0 is kept as is"));
     lower->SetZOrder(1);
 
-    ctx.Check(layerScene.MoveItemToAdjacentLayer(lower, 1), QStringLiteral("图元移到上一层图层"));
+    ctx.Check(layerScene.MoveItemToAdjacentLayer(lower, 1), QStringLiteral("move the item one layer up"));
     ctx.Check(lower->LayerId() == topLayerId && lower->zValue() > topLine->zValue(),
-              QStringLiteral("跨图层移动后覆盖目标层图元"));
+              QStringLiteral("After the cross-layer move the item covers the target layer item"));
     layerUndo.undo();
     ctx.Check(lower->LayerId() == layerScene.Layers().at(1).id && lower->ZOrder() == 1,
-              QStringLiteral("撤销图元跨图层移动"));
+              QStringLiteral("undo the cross-layer move"));
     layerUndo.redo();
-    ctx.Check(lower->LayerId() == topLayerId, QStringLiteral("重做图元跨图层移动"));
+    ctx.Check(lower->LayerId() == topLayerId, QStringLiteral("redo the cross-layer move"));
     layerUndo.undo();
 
     const QJsonObject layerRoot = layerScene.ToJson();
     ctx.Check(layerRoot.value(QStringLiteral("version")).toInt() == 2 &&
                   layerRoot.value(QStringLiteral("layers")).toArray().size() == 3 &&
                   layerRoot.value(QStringLiteral("activeLayer")).toInt() == layerScene.ActiveLayerId(),
-              QStringLiteral("画布保存图层与当前图层"));
+              QStringLiteral("canvas saves layers and the active layer"));
     const QByteArray layerBytes = QJsonDocument(layerRoot).toJson(QJsonDocument::Compact);
     ctx.Check(layerBytes.contains("\"layer\":") && layerBytes.contains("\"height\":"),
-              QStringLiteral("画布保存图元 layer 与 height"));
+              QStringLiteral("canvas saves the item layer and height"));
 
     CanvasScene layerLoaded;
     QString layerLoadError;
-    ctx.Check(layerLoaded.FromJson(layerRoot, &layerLoadError), QStringLiteral("图层画布反序列化"), layerLoadError);
+    ctx.Check(layerLoaded.FromJson(layerRoot, &layerLoadError), QStringLiteral("deserialize the layer canvas"), layerLoadError);
     ctx.Check(layerLoaded.Layers() == layerScene.Layers() && layerLoaded.ActiveLayerId() == layerScene.ActiveLayerId(),
-              QStringLiteral("图层顺序与当前图层恢复"));
-    ctx.Check(layerLoaded.CanvasItemCount() == 3, QStringLiteral("图层画布图元数量一致"));
+              QStringLiteral("Layer order and active layer are restored"));
+    ctx.Check(layerLoaded.CanvasItemCount() == 3, QStringLiteral("Item count matches after loading"));
     bool layerRoundTrip = layerLoaded.CanvasItemCount() == layerScene.CanvasItemCount();
     for (const CanvasLayer& entry : layerScene.Layers()) {
         if (layerLoaded.LayerItemCount(entry.id) != layerScene.LayerItemCount(entry.id)) {
@@ -212,7 +212,7 @@ void selftest::RunLayerModelTests(Context& ctx)
             break;
         }
     }
-    ctx.Check(layerRoundTrip, QStringLiteral("图层内图元归属恢复"));
+    ctx.Check(layerRoundTrip, QStringLiteral("Item layer membership is restored"));
 
     QJsonObject missingLayersRoot = layerRoot;
     missingLayersRoot.remove(QStringLiteral("layers"));
@@ -220,7 +220,7 @@ void selftest::RunLayerModelTests(Context& ctx)
     CanvasScene missingLayersScene;
     QString missingLayersError;
     ctx.Check(!missingLayersScene.FromJson(missingLayersRoot, &missingLayersError),
-              QStringLiteral("缺少图层数组的画布被拒绝"));
+              QStringLiteral("A canvas without a layer array is rejected"));
 
     // ---------------------------------------------------------------
 
@@ -242,77 +242,77 @@ void selftest::RunLayerVisibilityLockTests(Context& ctx)
     layerScene.SetMode(ToolMode::EDIT);
     ctx.Check(layerScene.IsItemEditable(topLine) && layerScene.IsItemEditable(lower) &&
                   layerScene.IsItemEditable(upper),
-              QStringLiteral("编辑模式下可见且未锁定图层的图元都可编辑"));
+              QStringLiteral("In edit mode every item on a visible unlocked layer is editable"));
     ctx.Check((topLine->flags() & QGraphicsItem::ItemIsSelectable) != 0 &&
                   (lower->flags() & QGraphicsItem::ItemIsSelectable) != 0 &&
                   (upper->flags() & QGraphicsItem::ItemIsSelectable) != 0,
-              QStringLiteral("可见且未锁定图层的图元都可选中"));
+              QStringLiteral("Items on a visible unlocked layer can be selected"));
 
     layerScene.SelectAllItems();
     ctx.Check(topLine->isSelected() && lower->isSelected() && upper->isSelected(),
-              QStringLiteral("全选包含所有可见且未锁定图层的图元"));
+              QStringLiteral("Select-all covers every item on visible unlocked layers"));
     layerScene.clearSelection();
 
     ctx.Check(layerScene.SetLayerLocked(lowerLayerId, true) && layerScene.IsLayerLocked(lowerLayerId),
-              QStringLiteral("锁定图层"));
+              QStringLiteral("lock the layer"));
     ctx.Check(!layerScene.IsItemEditable(lower) && (lower->flags() & QGraphicsItem::ItemIsSelectable) == 0,
-              QStringLiteral("锁定图层上的图元不可编辑也不可选中"));
-    ctx.Check(layerScene.IsItemEditable(topLine), QStringLiteral("锁定一个图层不影响其他图层编辑"));
-    ctx.Check(layerScene.IsLayerLocked(CanvasScene::BackgroundLayerId), QStringLiteral("背景层默认锁定"));
+              QStringLiteral("Items on a locked layer are neither editable nor selectable"));
+    ctx.Check(layerScene.IsItemEditable(topLine), QStringLiteral("Locking one layer leaves other layers editable"));
+    ctx.Check(layerScene.IsLayerLocked(CanvasScene::BackgroundLayerId), QStringLiteral("The background layer is locked by default"));
     ctx.Check(!layerScene.SetLayerLocked(CanvasScene::BackgroundLayerId, false) &&
                   layerScene.IsLayerLocked(CanvasScene::BackgroundLayerId),
-              QStringLiteral("背景层锁定状态不可更改"));
+              QStringLiteral("The background lock cannot be changed"));
     ctx.Check(layerScene.SetLayerLocked(lowerLayerId, false) && layerScene.IsItemEditable(lower),
-              QStringLiteral("解锁图层后图元恢复可编辑"));
+              QStringLiteral("Unlocking the layer makes items editable again"));
 
     layerScene.SetActiveLayer(lowerLayerId);
     ctx.Check(layerScene.ActiveLayerId() == lowerLayerId && layerScene.IsLayerVisible(lowerLayerId),
-              QStringLiteral("切换当前图层后该图层可见"));
+              QStringLiteral("Switching the active layer makes it visible"));
     ctx.Check(layerScene.IsItemEditable(topLine) && layerScene.IsItemEditable(lower),
-              QStringLiteral("切换当前图层不改变其他可见图层的编辑权限"));
+              QStringLiteral("Switching the active layer leaves other editable layers alone"));
 
-    ctx.Check(layerScene.SetLayerVisible(topLayerId, false), QStringLiteral("隐藏非当前图层"));
-    ctx.Check(!layerScene.IsLayerVisible(topLayerId) && !topLine->isVisible(), QStringLiteral("隐藏图层后图元不可见"));
+    ctx.Check(layerScene.SetLayerVisible(topLayerId, false), QStringLiteral("hide a non-active layer"));
+    ctx.Check(!layerScene.IsLayerVisible(topLayerId) && !topLine->isVisible(), QStringLiteral("Items on a hidden layer are invisible"));
     ctx.Check(!layerScene.IsItemEditable(topLine) && !topLine->isSelected(),
-              QStringLiteral("隐藏图层上的图元不可编辑"));
-    ctx.Check(layerScene.IsItemEditable(lower), QStringLiteral("隐藏其他图层不影响当前图层编辑"));
+              QStringLiteral("Items on a hidden layer are not editable"));
+    ctx.Check(layerScene.IsItemEditable(lower), QStringLiteral("Hiding another layer does not affect the active layer"));
 
-    ctx.Check(layerScene.SetLayerVisible(topLayerId, true), QStringLiteral("显示非当前图层"));
+    ctx.Check(layerScene.SetLayerVisible(topLayerId, true), QStringLiteral("show the non-active layer"));
     ctx.Check(topLine->isVisible() && layerScene.IsItemEditable(topLine),
-              QStringLiteral("重新显示图层后图元恢复可编辑"));
+              QStringLiteral("Showing the layer again makes items editable"));
 
     layerScene.SetActiveLayer(topLayerId);
-    ctx.Check(layerScene.SetLayerVisible(topLayerId, false), QStringLiteral("隐藏当前图层"));
+    ctx.Check(layerScene.SetLayerVisible(topLayerId, false), QStringLiteral("hide the active layer"));
     ctx.Check(layerScene.ActiveLayerId() != topLayerId && !layerScene.IsLayerVisible(topLayerId) &&
                   layerScene.IsLayerVisible(layerScene.ActiveLayerId()),
-              QStringLiteral("隐藏当前图层自动切换到其他可见图层"));
-    ctx.Check(!layerScene.IsItemEditable(topLine), QStringLiteral("隐藏后原当前图层图元不可编辑"));
+              QStringLiteral("Hiding the active layer switches to another visible layer"));
+    ctx.Check(!layerScene.IsItemEditable(topLine), QStringLiteral("Items on the previously active layer become non-editable"));
 
     const QRectF hiddenContent = layerScene.ContentRect();
     ctx.Check(hiddenContent.right() < topLine->SceneContentRect().right() - 1.0,
-              QStringLiteral("隐藏图层不参与内容范围"),
+              QStringLiteral("Hidden layers stay out of the content bounds"),
               QStringLiteral("contentRight=%1 hiddenItemRight=%2")
                   .arg(hiddenContent.right())
                   .arg(topLine->SceneContentRect().right()));
 
     layerScene.SetActiveLayer(topLayerId);
     ctx.Check(layerScene.IsLayerVisible(topLayerId) && topLine->isVisible() && layerScene.IsItemEditable(topLine),
-              QStringLiteral("选中隐藏图层时自动显示并允许编辑"));
+              QStringLiteral("Selecting a hidden layer shows it and allows edits"));
 
     CanvasBackground visibilityBackground;
     visibilityBackground.type = BackgroundType::COLOR;
     visibilityBackground.color = QColor(QStringLiteral("#FEF3C7"));
     layerScene.SetCanvasBackground(visibilityBackground);
-    ctx.Check(layerScene.SetLayerVisible(CanvasScene::BackgroundLayerId, false), QStringLiteral("隐藏背景层"));
+    ctx.Check(layerScene.SetLayerVisible(CanvasScene::BackgroundLayerId, false), QStringLiteral("hide the background layer"));
     const QImage noBackgroundImage = layerScene.RenderImage(layerScene.CanvasRect(), 1.0);
-    ctx.Check(noBackgroundImage.pixelColor(5, 5).alpha() == 0, QStringLiteral("隐藏背景层后导出为透明底"));
-    ctx.Check(layerScene.SetLayerVisible(CanvasScene::BackgroundLayerId, true), QStringLiteral("显示背景层"));
+    ctx.Check(noBackgroundImage.pixelColor(5, 5).alpha() == 0, QStringLiteral("A hidden background exports with a transparent base"));
+    ctx.Check(layerScene.SetLayerVisible(CanvasScene::BackgroundLayerId, true), QStringLiteral("show the background layer"));
     const QImage backgroundImage = layerScene.RenderImage(layerScene.CanvasRect(), 1.0);
     ctx.Check(backgroundImage.pixelColor(5, 5) == visibilityBackground.color,
-              QStringLiteral("显示背景层后恢复背景颜色"));
+              QStringLiteral("Showing the background restores its color"));
 
-    ctx.Check(layerScene.SetLayerVisible(lowerLayerId, false), QStringLiteral("隐藏带图元的下层"));
-    ctx.Check(layerScene.SetLayerVisible(CanvasScene::BackgroundLayerId, false), QStringLiteral("画布保存前隐藏背景"));
+    ctx.Check(layerScene.SetLayerVisible(lowerLayerId, false), QStringLiteral("hide the lower layer holding items"));
+    ctx.Check(layerScene.SetLayerVisible(CanvasScene::BackgroundLayerId, false), QStringLiteral("hide the background before saving"));
     const QJsonObject visibilityRoot = layerScene.ToJson();
     const QJsonArray visibilityLayers = visibilityRoot.value(QStringLiteral("layers")).toArray();
     bool lowerHiddenInJson = false;
@@ -327,16 +327,16 @@ void selftest::RunLayerVisibilityLockTests(Context& ctx)
             backgroundHiddenInJson = !layerJson.value(QStringLiteral("visible")).toBool(true);
         }
     }
-    ctx.Check(lowerHiddenInJson && backgroundHiddenInJson, QStringLiteral("画布保存图层显示/隐藏状态"));
+    ctx.Check(lowerHiddenInJson && backgroundHiddenInJson, QStringLiteral("canvas saves layer visibility"));
 
     CanvasScene visibilityLoaded;
     QString visibilityLoadError;
     ctx.Check(visibilityLoaded.FromJson(visibilityRoot, &visibilityLoadError),
-              QStringLiteral("图层显示状态画布反序列化"), visibilityLoadError);
+              QStringLiteral("deserialize layer visibility"), visibilityLoadError);
     ctx.Check(!visibilityLoaded.IsLayerVisible(lowerLayerId) &&
                   !visibilityLoaded.IsLayerVisible(CanvasScene::BackgroundLayerId) &&
                   visibilityLoaded.IsLayerVisible(topLayerId),
-              QStringLiteral("画布恢复图层显示/隐藏状态"));
+              QStringLiteral("Visibility is restored after loading"));
 
     QJsonObject hiddenActiveRoot = visibilityRoot;
     QJsonArray hiddenActiveLayers = hiddenActiveRoot.value(QStringLiteral("layers")).toArray();
@@ -351,9 +351,9 @@ void selftest::RunLayerVisibilityLockTests(Context& ctx)
     CanvasScene hiddenActiveScene;
     QString hiddenActiveError;
     ctx.Check(hiddenActiveScene.FromJson(hiddenActiveRoot, &hiddenActiveError),
-              QStringLiteral("载入当前图层被隐藏的画布"), hiddenActiveError);
+              QStringLiteral("load a canvas whose active layer is hidden"), hiddenActiveError);
     ctx.Check(hiddenActiveScene.ActiveLayerId() == topLayerId && hiddenActiveScene.IsLayerVisible(topLayerId),
-              QStringLiteral("载入时自动显示当前图层"));
+              QStringLiteral("Loading auto-shows the active layer"));
 
     // A hidden layer must also be absent from actual rendering.
     CanvasScene hiddenPaintScene;
@@ -367,41 +367,41 @@ void selftest::RunLayerVisibilityLockTests(Context& ctx)
     redImage->SetStyle(QColor(Qt::transparent), redColor, 1.0);
     redImage->SetContentSize(QSizeF(80, 80));
     redImage->setPos(QPointF(10, 10));
-    hiddenPaintScene.AddItemsWithUndo({redImage}, QStringLiteral("添加红色图元"));
+    hiddenPaintScene.AddItemsWithUndo({redImage}, QStringLiteral("add a red item"));
 
-    ctx.Check(hiddenPaintScene.AddLayerWithUndo(QStringLiteral("蓝色层")), QStringLiteral("隐藏渲染测试新建上层"));
+    ctx.Check(hiddenPaintScene.AddLayerWithUndo(QStringLiteral("blue layer")), QStringLiteral("new upper layer for the hidden render test"));
     auto* blueImage = ShapeFactory::Create(ShapeType::RECTANGLE);
     blueImage->SetStyle(QColor(Qt::transparent), blueColor, 1.0);
     blueImage->SetContentSize(QSizeF(80, 80));
     blueImage->setPos(QPointF(20, 20));
-    hiddenPaintScene.AddItemsWithUndo({blueImage}, QStringLiteral("添加蓝色图元"));
+    hiddenPaintScene.AddItemsWithUndo({blueImage}, QStringLiteral("add a blue item"));
     const int hiddenBlueLayerId = hiddenPaintScene.ActiveLayerId();
 
-    ctx.Check(hiddenPaintScene.SetLayerVisible(hiddenBlueLayerId, false), QStringLiteral("隐藏蓝色图层"));
-    ctx.Check(hiddenPaintScene.ActiveLayerId() != hiddenBlueLayerId, QStringLiteral("隐藏当前图层后自动切换编辑图层"));
+    ctx.Check(hiddenPaintScene.SetLayerVisible(hiddenBlueLayerId, false), QStringLiteral("hide the blue layer"));
+    ctx.Check(hiddenPaintScene.ActiveLayerId() != hiddenBlueLayerId, QStringLiteral("Hiding the active layer switches the edit layer"));
     const QImage paintedHidden = hiddenPaintScene.RenderImage(hiddenPaintScene.CanvasRect(), 1.0);
     ctx.Check(paintedHidden.pixelColor(30, 30) == QColor(QStringLiteral("#DC2626")),
-              QStringLiteral("隐藏图层图元不参与渲染"));
+              QStringLiteral("Items on a hidden layer are not rendered"));
     ctx.Check(hiddenPaintScene.ContentRect().right() < blueImage->SceneContentRect().right() - 1.0,
-              QStringLiteral("隐藏图层图元不参与内容外接矩形"));
+              QStringLiteral("Items on a hidden layer stay out of the content bounds"));
 
-    ctx.Check(hiddenPaintScene.SetLayerVisible(hiddenBlueLayerId, true), QStringLiteral("显示蓝色图层"));
+    ctx.Check(hiddenPaintScene.SetLayerVisible(hiddenBlueLayerId, true), QStringLiteral("show the blue layer"));
     const QImage paintedShown = hiddenPaintScene.RenderImage(hiddenPaintScene.CanvasRect(), 1.0);
     ctx.Check(paintedShown.pixelColor(30, 30) == QColor(QStringLiteral("#2563EB")),
-              QStringLiteral("显示图层后图元重新参与渲染"));
+              QStringLiteral("Showing the layer renders its items again"));
     ctx.Check(hiddenPaintScene.IsItemEditable(blueImage) && hiddenPaintScene.IsItemEditable(redImage),
-              QStringLiteral("显示非当前图层后其图元同样可编辑"));
-    ctx.Check(hiddenPaintScene.SetLayerLocked(hiddenBlueLayerId, true), QStringLiteral("锁定蓝色图层"));
+              QStringLiteral("Items on a shown non-active layer are editable too"));
+    ctx.Check(hiddenPaintScene.SetLayerLocked(hiddenBlueLayerId, true), QStringLiteral("lock the blue layer"));
     ctx.Check(!hiddenPaintScene.IsItemEditable(blueImage) && hiddenPaintScene.IsItemEditable(redImage),
-              QStringLiteral("锁定蓝色图层后仅该层图元不可编辑"));
-    ctx.Check(hiddenPaintScene.SetLayerLocked(hiddenBlueLayerId, false), QStringLiteral("解锁蓝色图层"));
-    ctx.Check(hiddenPaintScene.IsItemEditable(blueImage), QStringLiteral("解锁后图元恢复可编辑"));
+              QStringLiteral("Locking the blue layer only blocks that layer"));
+    ctx.Check(hiddenPaintScene.SetLayerLocked(hiddenBlueLayerId, false), QStringLiteral("unlock the blue layer"));
+    ctx.Check(hiddenPaintScene.IsItemEditable(blueImage), QStringLiteral("Unlocking makes items editable"));
 
     CanvasScene singleLayerScene;
     singleLayerScene.SetMode(ToolMode::EDIT);
     const int singleLayerId = singleLayerScene.ActiveLayerId();
     ctx.Check(!singleLayerScene.SetLayerVisible(singleLayerId, false) && singleLayerScene.IsLayerVisible(singleLayerId),
-              QStringLiteral("最后一个可编辑图层不能被隐藏"));
+              QStringLiteral("The last editable layer cannot be hidden"));
 
     // ---------------------------------------------------------------
 }

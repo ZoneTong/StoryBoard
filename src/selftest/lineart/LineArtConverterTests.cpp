@@ -104,9 +104,9 @@ void selftest::RunLineArtConverterTests(Context& ctx)
     }
 
     const LineArtConverter::Result traced = LineArtConverter::Extract(artwork);
-    ctx.Check(traced.ok, QStringLiteral("图片线稿化提取成功"), traced.error);
+    ctx.Check(traced.ok, QStringLiteral("Outline extraction from an image succeeds"), traced.error);
     ctx.Check(traced.outlines.size() >= 3 && traced.outlines.size() <= 8,
-              QStringLiteral("线稿化把每一块颜色描成一条轮廓"),
+              QStringLiteral("Tracing draws one outline per colour patch"),
               QStringLiteral("outlines=%1 regions=%2").arg(traced.outlines.size()).arg(traced.regionCount));
 
     bool closedLoops = !traced.outlines.isEmpty();
@@ -126,9 +126,9 @@ void selftest::RunLineArtConverterTests(Context& ctx)
             redBlockFound = true;
         }
     }
-    ctx.Check(closedLoops, QStringLiteral("线稿轮廓都是闭合回路"));
-    ctx.Check(insideImage, QStringLiteral("线稿轮廓落在图片范围内"));
-    ctx.Check(redBlockFound, QStringLiteral("线稿曲线颜色取自对应色块"));
+    ctx.Check(closedLoops, QStringLiteral("Every outline is a closed loop"));
+    ctx.Check(insideImage, QStringLiteral("Outlines stay inside the image"));
+    ctx.Check(redBlockFound, QStringLiteral("The curve takes the patch colour"));
 
     CanvasScene lineArtScene;
     QUndoStack lineArtUndo;
@@ -141,11 +141,11 @@ void selftest::RunLineArtConverterTests(Context& ctx)
         stroke->SetStrokePoints(outline.points, outline.color, LineArtConverter::Options().strokeWidth, 0.0, true);
         lineArtItems.append(stroke);
     }
-    ctx.Check(!lineArtItems.isEmpty(), QStringLiteral("线稿轮廓生成曲线图元"));
+    ctx.Check(!lineArtItems.isEmpty(), QStringLiteral("Outlines become curve items"));
     if (!lineArtItems.isEmpty()) {
-        lineArtScene.AddItemsWithUndo(lineArtItems, QStringLiteral("导入图片线稿化"));
-        ctx.Check(lineArtScene.CanvasItemCount() == lineArtItems.size(), QStringLiteral("线稿曲线加入画布"));
-        ctx.Check(lineArtUndo.count() == 1, QStringLiteral("线稿化整体只占一条撤销记录"));
+        lineArtScene.AddItemsWithUndo(lineArtItems, QStringLiteral("Import outline image"));
+        ctx.Check(lineArtScene.CanvasItemCount() == lineArtItems.size(), QStringLiteral("The curves join the canvas"));
+        ctx.Check(lineArtUndo.count() == 1, QStringLiteral("The whole trace lands one undo record"));
 
         int thinStrokes = 0;
         for (CanvasItem* item : lineArtItems) {
@@ -153,7 +153,7 @@ void selftest::RunLineArtConverterTests(Context& ctx)
                 ++thinStrokes;
             }
         }
-        ctx.Check(thinStrokes == lineArtItems.size(), QStringLiteral("线稿曲线线宽都是 1"),
+        ctx.Check(thinStrokes == lineArtItems.size(), QStringLiteral("Every curve is 1 px wide"),
                   QStringLiteral("thin=%1 total=%2").arg(thinStrokes).arg(lineArtItems.size()));
 
         int linearStrokes = 0;
@@ -162,7 +162,8 @@ void selftest::RunLineArtConverterTests(Context& ctx)
                 ++linearStrokes;
             }
         }
-        ctx.Check(linearStrokes == lineArtItems.size(), QStringLiteral("线稿曲线按折线绘制，方角不会被磨圆"));
+        ctx.Check(linearStrokes == lineArtItems.size(),
+                  QStringLiteral("Outlines draw as polylines, corners stay square"));
 
         bool linearPersisted = false;
         if (auto* firstStroke = dynamic_cast<CurveItem*>(lineArtItems.constFirst())) {
@@ -170,7 +171,7 @@ void selftest::RunLineArtConverterTests(Context& ctx)
             reloadedStroke.FromJson(firstStroke->ToJson());
             linearPersisted = reloadedStroke.IsPolyline() && qFuzzyCompare(reloadedStroke.StrokeWidth(), 1.0);
         }
-        ctx.Check(linearPersisted, QStringLiteral("折线线稿曲线可以存取还原"));
+        ctx.Check(linearPersisted, QStringLiteral("Polyline outlines save and restore"));
 
         const QImage rendered = lineArtScene.RenderImage(QRectF(0.0, 0.0, 240.0, 160.0), 2.0);
         int inkPixels = 0;
@@ -181,10 +182,11 @@ void selftest::RunLineArtConverterTests(Context& ctx)
                 }
             }
         }
-        ctx.Check(inkPixels > 1000, QStringLiteral("线稿曲线在画布上可见"), QStringLiteral("ink=%1").arg(inkPixels));
+        ctx.Check(inkPixels > 1000, QStringLiteral("The curves are visible on the canvas"),
+                  QStringLiteral("ink=%1").arg(inkPixels));
 
         const QString lineArtPath = QDir(ctx.workDirectory).filePath(QStringLiteral("lineart.png"));
-        ctx.Check(rendered.save(lineArtPath), QStringLiteral("线稿渲染结果可保存为 PNG"), lineArtPath);
+        ctx.Check(rendered.save(lineArtPath), QStringLiteral("The traced render saves as PNG"), lineArtPath);
     }
     lineArtScene.SetUndoStack(nullptr);
 
@@ -192,7 +194,7 @@ void selftest::RunLineArtConverterTests(Context& ctx)
     QImage flat(64, 64, QImage::Format_RGB32);
     flat.fill(Qt::white);
     const LineArtConverter::Result flatResult = LineArtConverter::Extract(flat);
-    ctx.Check(!flatResult.ok && !flatResult.error.isEmpty(), QStringLiteral("纯色图片不会生成空线稿"),
+    ctx.Check(!flatResult.ok && !flatResult.error.isEmpty(), QStringLiteral("A solid image yields no empty trace"),
               flatResult.error);
 
     // 相邻且颜色接近的两块，应该在合并参数打开时并成一条轮廓；参数为 0 时各自一条。
@@ -212,9 +214,11 @@ void selftest::RunLineArtConverterTests(Context& ctx)
     LineArtConverter::Options mergeOptions;
     mergeOptions.adjacentMergeDistance = 48.0;
     const LineArtConverter::Result mergeResult = LineArtConverter::Extract(twin, mergeOptions);
-    ctx.Check(splitResult.ok && splitResult.outlines.size() == 2, QStringLiteral("关闭相邻合并时两块近似色各自成轮廓"),
+    ctx.Check(splitResult.ok && splitResult.outlines.size() == 2,
+              QStringLiteral("With merging off, two close colours get separate outlines"),
               QStringLiteral("outlines=%1").arg(splitResult.outlines.size()));
-    ctx.Check(mergeResult.ok && mergeResult.outlines.size() == 1, QStringLiteral("相邻近似色块合并成一条轮廓"),
+    ctx.Check(mergeResult.ok && mergeResult.outlines.size() == 1,
+              QStringLiteral("Adjacent close colours merge into one outline"),
               QStringLiteral("outlines=%1 regions=%2").arg(mergeResult.outlines.size()).arg(mergeResult.regionCount));
     if (mergeResult.outlines.size() == 1 && splitResult.outlines.size() == 2) {
         qreal splitSpan = 0.0;
@@ -229,7 +233,7 @@ void selftest::RunLineArtConverterTests(Context& ctx)
         for (const QPointF& point : mergeResult.outlines.constFirst().points) {
             mergedMaxX = qMax(mergedMaxX, point.x());
         }
-        ctx.Check(mergedMaxX > splitSpan / 2.0, QStringLiteral("合并后的轮廓覆盖原来两个色块的位置"),
+        ctx.Check(mergedMaxX > splitSpan / 2.0, QStringLiteral("The merged outline covers both patches"),
                   QStringLiteral("mergedMaxX=%1").arg(mergedMaxX));
     }
 
@@ -243,7 +247,7 @@ void selftest::RunLineArtConverterTests(Context& ctx)
         painter.fillRect(QRect(160, 40, 120, 120), QColor(60, 90, 200));
     }
     const LineArtConverter::Result farResult = LineArtConverter::Extract(farTwin, mergeOptions);
-    ctx.Check(farResult.ok && farResult.outlines.size() == 2, QStringLiteral("颜色差得远的相邻色块不会被合并"),
+    ctx.Check(farResult.ok && farResult.outlines.size() == 2, QStringLiteral("Distant colours never merge"),
               QStringLiteral("outlines=%1").arg(farResult.outlines.size()));
 
     // 渐变底色的图：色块很多，结果必须有界，不能把画布塞满。
@@ -275,7 +279,7 @@ void selftest::RunLineArtConverterTests(Context& ctx)
     }
     const LineArtConverter::Result manyResult = LineArtConverter::Extract(manyBlocks);
     ctx.Check(manyResult.ok && !manyResult.truncated && manyResult.outlines.size() >= 1200,
-              QStringLiteral("色块超过 1200 块时不再截断"),
+              QStringLiteral("Beyond 1200 patches nothing is truncated"),
               QStringLiteral("outlines=%1 regions=%2 truncated=%3")
                   .arg(manyResult.outlines.size())
                   .arg(manyResult.regionCount)
@@ -283,7 +287,7 @@ void selftest::RunLineArtConverterTests(Context& ctx)
 
     const LineArtConverter::Result gradientResult = LineArtConverter::Extract(gradient);
     ctx.Check(gradientResult.ok && !gradientResult.truncated && !gradientResult.outlines.isEmpty(),
-              QStringLiteral("渐变底色的图片线稿不再按数量截断"),
+              QStringLiteral("A gradient image is no longer truncated by count"),
               QStringLiteral("outlines=%1 regions=%2 truncated=%3")
                   .arg(gradientResult.outlines.size())
                   .arg(gradientResult.regionCount)
@@ -297,7 +301,7 @@ void selftest::RunLineArtConverterTests(Context& ctx)
             stroke->SetStrokePoints(outline.points, outline.color, LineArtConverter::Options().strokeWidth, 0.0, true);
             gradientItems.append(stroke);
         }
-        gradientScene.AddItemsWithUndo(gradientItems, QStringLiteral("导入图片线稿化"));
+        gradientScene.AddItemsWithUndo(gradientItems, QStringLiteral("Import outline image"));
         const QImage rendered = gradientScene.RenderImage(QRectF(0.0, 0.0, 400.0, 300.0), 1.5);
         rendered.save(QDir(ctx.workDirectory).filePath(QStringLiteral("lineart-gradient.png")));
     }
@@ -313,7 +317,7 @@ void selftest::RunLineArtConverterTests(Context& ctx)
             painter.fillRect(QRect(136, 72, 72, 64), QColor(60, 90, 200));
         }
         const QString sourcePath = QDir(ctx.workDirectory).filePath(QStringLiteral("outline-group-source.png"));
-        ctx.Check(source.save(sourcePath), QStringLiteral("线稿分组用例的源图片可写出"), sourcePath);
+        ctx.Check(source.save(sourcePath), QStringLiteral("The grouping test can write its source image"), sourcePath);
 
         MainWindow window;
         CanvasScene* scene = window.Scene();
@@ -340,13 +344,14 @@ void selftest::RunLineArtConverterTests(Context& ctx)
                 newGroups.append(groupId);
             }
         }
-        ctx.Check(added >= 2, QStringLiteral("导入线稿生成多个曲线图元"), QStringLiteral("items=%1").arg(added));
-        ctx.Check(newGroups.size() == 1, QStringLiteral("导入线稿默认只生成一个图元分组"),
+        ctx.Check(added >= 2, QStringLiteral("Importing a trace creates several curve items"),
+                  QStringLiteral("items=%1").arg(added));
+        ctx.Check(newGroups.size() == 1, QStringLiteral("It creates exactly one group"),
                   QStringLiteral("groups=%1").arg(newGroups.size()));
         const int groupId = newGroups.size() == 1 ? newGroups.constFirst() : 0;
         ctx.Check(groupId > 0 && scene->GroupName(groupId) == QFileInfo(sourcePath).fileName() &&
                       scene->AllLeafItems(groupId).size() == added,
-                  QStringLiteral("线稿组名取源图片文件名且包含本次全部轮廓"),
+                  QStringLiteral("The group takes the file name and holds every outline"),
                   groupId > 0 ? scene->GroupName(groupId) : QStringLiteral("no group"));
 
         QString logText;
@@ -356,14 +361,15 @@ void selftest::RunLineArtConverterTests(Context& ctx)
         ctx.Check(logText.contains(QStringLiteral("Import outline image")) &&
                       logText.contains(QFileInfo(sourcePath).fileName()) &&
                       logText.contains(QStringLiteral("items=%1").arg(added)),
-                  QStringLiteral("导入线稿的日志记录源图片文件名"), logText);
-        ctx.Check(undoStack && undoStack->count() == undoBefore + 1, QStringLiteral("导入线稿与建组合成一条撤销记录"));
+                  QStringLiteral("The log records the source file name"), logText);
+        ctx.Check(undoStack && undoStack->count() == undoBefore + 1,
+                  QStringLiteral("Import and grouping land one record"));
         if (undoStack) {
             undoStack->undo();
         }
         ctx.Check(scene->CanvasItemCount() == countBefore && newGroups.size() == 1 &&
                       !scene->GroupIds().contains(newGroups.constFirst()),
-                  QStringLiteral("撤销一次即可同时移除线稿图元与新分组"));
+                  QStringLiteral("One undo removes both the curves and the new group"));
         QFile::remove(outlineLog);
         LogService::SetLevel(LogLevel::LOG_WARNING);
     }

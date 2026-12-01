@@ -1,6 +1,7 @@
 #include "io/ExcalidrawFormat.h"
 #include "items/properties/FillAttributes.h"
 #include "items/properties/TextAttributes.h"
+#include "scene/SceneConstants.h"
 #include "selftest/core/SelfTestContext.h"
 #include "selftest/core/SelftestEntries.h"
 #include "selftest/core/SelftestHelpers.h"
@@ -49,13 +50,15 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         const QJsonObject clipboard = Scene(QJsonArray{});
         QJsonObject edited = clipboard;
         edited.insert(QStringLiteral("type"), QStringLiteral("excalidraw/clipboard"));
-        ctx.Check(Excalidraw::IsScene(clipboard), QStringLiteral("Excalidraw 场景按 type=excalidraw 识别"),
+        ctx.Check(Excalidraw::IsScene(clipboard),
+                  QStringLiteral("An Excalidraw scene is recognised by type=excalidraw"),
                   QStringLiteral("type=%1").arg(clipboard.value(QStringLiteral("type")).toString()));
-        ctx.Check(Excalidraw::IsClipboard(edited), QStringLiteral("Excalidraw 剪贴板按 type=excalidraw/clipboard 识别"),
+        ctx.Check(Excalidraw::IsClipboard(edited),
+                  QStringLiteral("An Excalidraw clipboard is recognised by type=excalidraw/clipboard"),
                   QStringLiteral("type=%1").arg(edited.value(QStringLiteral("type")).toString()));
         QJsonObject plain;
         ctx.Check(!Excalidraw::IsScene(plain) && !Excalidraw::IsClipboard(plain),
-                  QStringLiteral("普通 JSON 不会被当成 Excalidraw 内容"), QStringLiteral("empty object"));
+                  QStringLiteral("Plain JSON is not taken as Excalidraw content"), QStringLiteral("empty object"));
     }
 
     // 导入：形状 / 文字 / 箭头 / 多段折线 / 不支持类型。
@@ -66,7 +69,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
     elements.append(Element(QStringLiteral("diamond"), 300, 20, 80, 60));
     {
         QJsonObject text = Element(QStringLiteral("text"), 10, 200, 100, 40);
-        text.insert(QStringLiteral("text"), QStringLiteral("你好"));
+        text.insert(QStringLiteral("text"), QStringLiteral("Hello"));
         text.insert(QStringLiteral("fontSize"), 20.0);
         elements.append(text);
     }
@@ -92,7 +95,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
     elements.append(Element(QStringLiteral("image"), 500, 400, 40, 40));
 
     const QJsonArray items = Excalidraw::ElementsToItems(elements, &warnings);
-    ctx.Check(items.size() == 7, QStringLiteral("Excalidraw 元素的导入条数正确（画片图跳过）"),
+    ctx.Check(items.size() == 7, QStringLiteral("The right number of elements is imported (image elements skipped)"),
               QStringLiteral("count=%1 warnings=%2").arg(items.size()).arg(warnings.join(QStringLiteral(";"))));
 
     auto typeAt = [&items](int index) { return items.at(index).toObject().value(QStringLiteral("kind")).toString(); };
@@ -100,9 +103,9 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         return items.at(index).toObject().value(QStringLiteral("shapeType")).toString();
     };
     ctx.Check(typeAt(0) == QStringLiteral("shape") && shapeTypeAt(0) == QStringLiteral("rectangle"),
-              QStringLiteral("矩形导入为画板矩形"), QStringLiteral("type=%1").arg(typeAt(0)));
+              QStringLiteral("A rectangle imports as a board rectangle"), QStringLiteral("type=%1").arg(typeAt(0)));
     ctx.Check(shapeTypeAt(1) == QStringLiteral("ellipse") && shapeTypeAt(2) == QStringLiteral("diamond"),
-              QStringLiteral("椭圆与菱形都按原生类型导入"),
+              QStringLiteral("Ellipse and diamond keep their native types"),
               QStringLiteral("ellipse=%1 diamond=%2").arg(shapeTypeAt(1), shapeTypeAt(2)));
     // 菱形已是独立类型：外接框原样保留（宽即水平对角线），不再做平行四边形换算。
     {
@@ -111,19 +114,19 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
                       qAbs(diamond.value(QStringLiteral("h")).toDouble() - 60.0) < 0.01 &&
                       qAbs(diamond.value(QStringLiteral("rotation")).toDouble()) < 0.01 &&
                       !diamond.contains(QStringLiteral("parallelogramAngle")),
-                  QStringLiteral("Excalidraw 菱形按原框导入独立菱形类型"),
+                  QStringLiteral("An Excalidraw diamond imports as its own diamond type in the original frame"),
                   QStringLiteral("w=%1 h=%2 rotation=%3")
                       .arg(diamond.value(QStringLiteral("w")).toDouble())
                       .arg(diamond.value(QStringLiteral("h")).toDouble())
                       .arg(diamond.value(QStringLiteral("rotation")).toDouble()));
     }
     ctx.Check(typeAt(3) == QStringLiteral("text") &&
-                  items.at(3).toObject().value(QStringLiteral("text")).toString() == QStringLiteral("你好"),
-              QStringLiteral("文字内容原样带入"),
+                  items.at(3).toObject().value(QStringLiteral("text")).toString() == QStringLiteral("Hello"),
+              QStringLiteral("Text content is carried over verbatim"),
               QStringLiteral("text=%1").arg(items.at(3).toObject().value(QStringLiteral("text")).toString()));
     ctx.Check(items.at(3).toObject().value(QStringLiteral("fontSize")).toDouble() > 14.0 &&
                   items.at(3).toObject().value(QStringLiteral("fontSize")).toDouble() < 16.0,
-              QStringLiteral("文字字号按 pt≈px/1.333 换算"),
+              QStringLiteral("Text size converts at pt≈px/1.333"),
               QStringLiteral("fontSize=%1").arg(items.at(3).toObject().value(QStringLiteral("fontSize")).toDouble()));
 
     // 文字框必须容得下首行基线与最后一行字形：Excalidraw 的外框没有画板内边距，
@@ -137,7 +140,8 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         const qreal needed = 12.0 + metrics.ascent() + (lines - 1) * metrics.lineSpacing() + metrics.descent();
         const qreal stored =
             qMax(text.value(QStringLiteral("h")).toDouble(), text.value(QStringLiteral("baseHeight")).toDouble());
-        ctx.Check(stored >= needed - 0.5, QStringLiteral("导入的文字框容得下整行字形（不会被裁掉下半截）"),
+        ctx.Check(stored >= needed - 0.5,
+                  QStringLiteral("The imported text box fits the whole glyph row (no clipped descenders)"),
                   QStringLiteral("stored=%1 needed=%2").arg(stored).arg(needed));
     }
     // 两点箭头 → 直线图元（kind=straightline）+ 末端实心三角；起点无箭头。
@@ -147,7 +151,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
             line.value(QStringLiteral("kind")).toString() == QStringLiteral("straightline") &&
                 line.value(QStringLiteral("endArrow")).toString() == QStringLiteral("triangle") &&
                 line.value(QStringLiteral("startArrow")).toString() == QStringLiteral("none"),
-            QStringLiteral("两点箭头导入为直线图元并保留三角箭头"),
+            QStringLiteral("A two-point arrow imports as a line item keeping its triangle head"),
             QStringLiteral("kind=%1 end=%2")
                 .arg(line.value(QStringLiteral("kind")).toString(), line.value(QStringLiteral("endArrow")).toString()));
     }
@@ -163,12 +167,14 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         }
         const qreal span =
             qMax(line.value(QStringLiteral("w")).toDouble(), line.value(QStringLiteral("h")).toDouble()) + 2.0;
-        ctx.Check(!segments.isEmpty() && maxAbs <= span, QStringLiteral("直线段保存为图元本地坐标，粘贴后不会飞出画布"),
-                  QStringLiteral("maxAbs=%1 span=%2 w=%3 h=%4")
-                      .arg(maxAbs)
-                      .arg(span)
-                      .arg(line.value(QStringLiteral("w")).toDouble())
-                      .arg(line.value(QStringLiteral("h")).toDouble()));
+        ctx.Check(
+            !segments.isEmpty() && maxAbs <= span,
+            QStringLiteral("The line segment is stored in item-local coordinates and stays on canvas after paste"),
+            QStringLiteral("maxAbs=%1 span=%2 w=%3 h=%4")
+                .arg(maxAbs)
+                .arg(span)
+                .arg(line.value(QStringLiteral("w")).toDouble())
+                .arg(line.value(QStringLiteral("h")).toDouble()));
     }
     // 多段箭头 → 直线图元 + 折线段。
     {
@@ -176,7 +182,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         ctx.Check(curve.value(QStringLiteral("kind")).toString() == QStringLiteral("straightline") &&
                       curve.value(QStringLiteral("endArrow")).toString() == QStringLiteral("dot") &&
                       curve.value(QStringLiteral("segments")).toArray().size() == 2,
-                  QStringLiteral("多段箭头导入为描线图元并保留拐点与圆点箭头"),
+                  QStringLiteral("A multi-segment arrow imports as a polyline keeping its bends and dot head"),
                   QStringLiteral("kind=%1 segs=%2")
                       .arg(curve.value(QStringLiteral("kind")).toString())
                       .arg(curve.value(QStringLiteral("segments")).toArray().size()));
@@ -184,10 +190,10 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
     {
         const QJsonObject freehand = items.at(6).toObject();
         ctx.Check(freehand.value(QStringLiteral("kind")).toString() == QStringLiteral("freehand"),
-                  QStringLiteral("freedraw 导入为手绘曲线"),
+                  QStringLiteral("freedraw imports as a freehand curve"),
                   QStringLiteral("kind=%1").arg(freehand.value(QStringLiteral("kind")).toString()));
     }
-    ctx.Check(!warnings.isEmpty(), QStringLiteral("不支持的元素会留下降级说明"),
+    ctx.Check(!warnings.isEmpty(), QStringLiteral("Unsupported elements leave a downgrade note"),
               QStringLiteral("count=%1").arg(warnings.size()));
 
     // 完整场景导入：画布尺寸覆盖元素包围盒，背景取 viewBackgroundColor。
@@ -203,14 +209,14 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
                       canvas.value(QStringLiteral("width")).toDouble() >= 400.0 &&
                       canvas.value(QStringLiteral("height")).toDouble() >= 300.0 &&
                       document.value(QStringLiteral("items")).toArray().size() == 1,
-                  QStringLiteral("场景导入生成合法画板文档（画布按包围盒扩展）"),
+                  QStringLiteral("A scene import yields a valid board document (canvas grows to the bounding box)"),
                   QStringLiteral("w=%1 h=%2 items=%3")
                       .arg(canvas.value(QStringLiteral("width")).toDouble())
                       .arg(canvas.value(QStringLiteral("height")).toDouble())
                       .arg(document.value(QStringLiteral("items")).toArray().size()));
         ctx.Check(document.value(QStringLiteral("background")).toObject().value(QStringLiteral("color")).toString() ==
                       QStringLiteral("#ffffff"),
-                  QStringLiteral("场景背景色带入画板背景"),
+                  QStringLiteral("The scene background color becomes the board background"),
                   document.value(QStringLiteral("background")).toObject().value(QStringLiteral("color")).toString());
     }
 
@@ -239,7 +245,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         text.insert(QStringLiteral("y"), 120.0);
         text.insert(QStringLiteral("w"), 100.0);
         text.insert(QStringLiteral("h"), 30.0);
-        text.insert(QStringLiteral("text"), QStringLiteral("导出"));
+        text.insert(QStringLiteral("text"), QStringLiteral("Export"));
         text.insert(QStringLiteral("fontSize"), 15.0);
         text.insert(QStringLiteral("color"), QStringLiteral("#ff1e293b"));
         // 元素级超链接与锁定只做格式往返，不参与画板交互。
@@ -263,7 +269,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         const QJsonArray exportedElements = exported.value(QStringLiteral("elements")).toArray();
         ctx.Check(exported.value(QStringLiteral("type")).toString() == QStringLiteral("excalidraw") &&
                       exported.value(QStringLiteral("version")).toInt() == 2 && exportedElements.size() == 3,
-                  QStringLiteral("导出生成 type/version 正确的场景"),
+                  QStringLiteral("Export produces a scene with the right type/version"),
                   QStringLiteral("type=%1 v=%2 n=%3")
                       .arg(exported.value(QStringLiteral("type")).toString())
                       .arg(exported.value(QStringLiteral("version")).toInt())
@@ -272,30 +278,30 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         ctx.Check(exported.value(QStringLiteral("appState")).toObject().value(QStringLiteral("gridSize")).toInt() ==
                           64 &&
                       exported.value(QStringLiteral("files")).isObject(),
-                  QStringLiteral("导出场景 appState.gridSize=64 且带 files"),
+                  QStringLiteral("The exported scene has appState.gridSize=64 and carries files"),
                   exported.value(QStringLiteral("appState")).toObject().value(QStringLiteral("gridSize")).toString());
         const QJsonObject exportedLine = exportedElements.at(1).toObject();
         ctx.Check(exportedLine.value(QStringLiteral("type")).toString() == QStringLiteral("arrow") &&
                       exportedLine.value(QStringLiteral("endArrowhead")).toString() == QStringLiteral("arrow") &&
                       exportedLine.value(QStringLiteral("points")).toArray().size() == 2,
-                  QStringLiteral("直线箭头导出为 arrow 且末端开口箭头"),
+                  QStringLiteral("A line arrow exports as an arrow with an open end head"),
                   exportedLine.value(QStringLiteral("type")).toString());
         const QJsonObject exportedText = exportedElements.at(2).toObject();
         ctx.Check(exportedText.value(QStringLiteral("type")).toString() == QStringLiteral("text") &&
                       exportedText.value(QStringLiteral("fontSize")).toDouble() > 19.0 &&
                       exportedText.value(QStringLiteral("fontSize")).toDouble() < 21.0,
-                  QStringLiteral("文字导出为 text 且字号按 px≈pt*1.333 换算"),
+                  QStringLiteral("Text exports as text with size at px≈pt*1.333"),
                   QStringLiteral("fontSize=%1").arg(exportedText.value(QStringLiteral("fontSize")).toDouble()));
         ctx.Check(exportedElements.at(0).toObject().value(QStringLiteral("type")).toString() ==
                       QStringLiteral("rectangle"),
-                  QStringLiteral("矩形导出为 rectangle"), QStringLiteral("ok"));
+                  QStringLiteral("A rectangle exports as rectangle"), QStringLiteral("ok"));
         const QJsonObject exportedShape = exportedElements.at(0).toObject();
         ctx.Check(exportedShape.value(QStringLiteral("link")).toString() ==
                           QStringLiteral("https://example.com/storyboard") &&
                       exportedShape.value(QStringLiteral("locked")).toBool(true) &&
                       exportedLine.value(QStringLiteral("link")).isNull() &&
                       !exportedLine.value(QStringLiteral("locked")).toBool(),
-                  QStringLiteral("link / locked 导出为元素级字段，未设置时保持 null/false"),
+                  QStringLiteral("link / locked export as element-level fields, staying null/false when unset"),
                   QStringLiteral("link=%1 locked=%2")
                       .arg(exportedShape.value(QStringLiteral("link")).toString())
                       .arg(exportedShape.value(QStringLiteral("locked")).toBool()));
@@ -304,13 +310,13 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         const QJsonObject roundTrip = Excalidraw::SceneToStoryBoard(exported, nullptr);
         ctx.Check(roundTrip.value(QStringLiteral("format")).toString() == QStringLiteral("StoryBoardCanvas") &&
                       roundTrip.value(QStringLiteral("items")).toArray().size() == 3,
-                  QStringLiteral("导出结果可再次导入（往返 3 个图元）"),
+                  QStringLiteral("The export imports back (3 items round-trip)"),
                   QStringLiteral("items=%1").arg(roundTrip.value(QStringLiteral("items")).toArray().size()));
         const QJsonObject roundTripShape = roundTrip.value(QStringLiteral("items")).toArray().at(0).toObject();
         ctx.Check(roundTripShape.value(QStringLiteral("link")).toString() ==
                           QStringLiteral("https://example.com/storyboard") &&
                       roundTripShape.value(QStringLiteral("locked")).toBool(true),
-                  QStringLiteral("link / locked 经导出再导入仍保留"),
+                  QStringLiteral("link / locked survive the export-import round trip"),
                   QStringLiteral("link=%1 locked=%2")
                       .arg(roundTripShape.value(QStringLiteral("link")).toString())
                       .arg(roundTripShape.value(QStringLiteral("locked")).toBool()));
@@ -320,7 +326,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
     {
         QJsonObject frameElement = Element(QStringLiteral("frame"), 0, 0, 300, 200);
         frameElement.insert(QStringLiteral("id"), QStringLiteral("f1"));
-        frameElement.insert(QStringLiteral("name"), QStringLiteral("分镜一"));
+        frameElement.insert(QStringLiteral("name"), QStringLiteral("Frame one"));
         QJsonObject inside = Element(QStringLiteral("rectangle"), 10, 10, 100, 40);
         inside.insert(QStringLiteral("frameId"), QStringLiteral("f1"));
         QJsonObject outside = Element(QStringLiteral("rectangle"), 400, 10, 100, 40);
@@ -329,12 +335,13 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
             Excalidraw::ElementsToItems(QJsonArray{frameElement, inside, outside}, nullptr, &layers);
         const bool layerNamesOk =
             layers.size() == 2 &&
-            layers.at(0).toObject().value(QStringLiteral("name")).toString() == QStringLiteral("图层 1") &&
-            layers.at(1).toObject().value(QStringLiteral("name")).toString() == QStringLiteral("分镜一");
+            layers.at(0).toObject().value(QStringLiteral("name")).toString() ==
+                scene_constants::DefaultLayerName(scene_constants::FIRST_USER_LAYER_ID) &&
+            layers.at(1).toObject().value(QStringLiteral("name")).toString() == QStringLiteral("Frame one");
         ctx.Check(framedItems.size() == 2 && layerNamesOk &&
                       framedItems.at(0).toObject().value(QStringLiteral("layer")).toInt() == 2 &&
                       framedItems.at(1).toObject().value(QStringLiteral("layer")).toInt() == 1,
-                  QStringLiteral("frame 建一层，frameId 命中的元素归该层"),
+                  QStringLiteral("A frame creates one layer and elements matching its frameId join it"),
                   QStringLiteral("items=%1 layers=%2 in=%3 out=%4")
                       .arg(framedItems.size())
                       .arg(layers.size())
@@ -370,7 +377,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
                       custom.value(QStringLiteral("strokeAlpha")).toInt() == 200 &&
                       reimportedItem.value(QStringLiteral("fillStyle")).toString() == QStringLiteral("cross_hatch") &&
                       reimportedFill.alpha() == 128 && reimportedStroke.alpha() == 200,
-                  QStringLiteral("填充样式与透明度经 customData 原样往返"),
+                  QStringLiteral("Fill style and opacity round-trip through customData"),
                   QStringLiteral("style=%1 fillAlpha=%2 strokeAlpha=%3 back=%4/%5")
                       .arg(custom.value(QStringLiteral("fillStyle")).toString())
                       .arg(custom.value(QStringLiteral("fillAlpha")).toInt())
@@ -389,7 +396,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         QJsonObject fadedText = Element(QStringLiteral("text"), 0, 100, 80, 30);
         fadedText.insert(QStringLiteral("strokeStyle"), QStringLiteral("dotted"));
         fadedText.insert(QStringLiteral("opacity"), 35);
-        fadedText.insert(QStringLiteral("text"), QStringLiteral("淡"));
+        fadedText.insert(QStringLiteral("text"), QStringLiteral("Pale"));
         fadedText.insert(QStringLiteral("fontSize"), 20.0);
         fadedText.insert(QStringLiteral("fontFamily"), 3);
         fadedText.insert(QStringLiteral("textAlign"), QStringLiteral("center"));
@@ -398,17 +405,17 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         const QJsonObject textItem = imported.value(QStringLiteral("items")).toArray().at(1).toObject();
         ctx.Check(lineItem.value(QStringLiteral("strokeStyle")).toInt() == 2 &&
                       qAbs(lineItem.value(QStringLiteral("opacity")).toDouble() - 0.4) < 0.01,
-                  QStringLiteral("导入 dashed 线与 40% 透明度"),
+                  QStringLiteral("Import a dashed line at 40% opacity"),
                   QStringLiteral("style=%1 opacity=%2")
                       .arg(lineItem.value(QStringLiteral("strokeStyle")).toInt())
                       .arg(lineItem.value(QStringLiteral("opacity")).toDouble()));
         ctx.Check(textItem.value(QStringLiteral("opacity")).toDouble() > 0.3 &&
                       textItem.value(QStringLiteral("opacity")).toDouble() < 0.4,
-                  QStringLiteral("导入文字透明度"),
+                  QStringLiteral("Import text opacity"),
                   QStringLiteral("opacity=%1").arg(textItem.value(QStringLiteral("opacity")).toDouble()));
         ctx.Check(textItem.value(QStringLiteral("fontFamily")).toString().contains(QStringLiteral("Cascadia")) &&
                       textItem.value(QStringLiteral("x")).toDouble() > 0.0,
-                  QStringLiteral("导入文字字体编号与居中对齐位移"),
+                  QStringLiteral("Import text font index and the centred offset"),
                   QStringLiteral("family=%1 x=%2")
                       .arg(textItem.value(QStringLiteral("fontFamily")).toString())
                       .arg(textItem.value(QStringLiteral("x")).toDouble()));
@@ -432,12 +439,12 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         ctx.Check(element.value(QStringLiteral("strokeStyle")).toString() == QStringLiteral("dashed") &&
                       roundness.value(QStringLiteral("type")).toInt() == 3 &&
                       qAbs(roundness.value(QStringLiteral("value")).toDouble() - 12.0) < 0.01,
-                  QStringLiteral("导出虚线笔型与合法圆形圆角"),
+                  QStringLiteral("Export the dashed pattern and valid rounded corners"),
                   QStringLiteral("style=%1 roundness=%2")
                       .arg(element.value(QStringLiteral("strokeStyle")).toString())
                       .arg(roundness.value(QStringLiteral("value")).toDouble()));
         ctx.Check(element.contains(QStringLiteral("index")) && element.value(QStringLiteral("created")).toInt() > 0,
-                  QStringLiteral("导出补齐 index / created 规范字段"),
+                  QStringLiteral("Export fills in the index / created fields"),
                   QStringLiteral("index=%1 created=%2")
                       .arg(element.value(QStringLiteral("index")).toString())
                       .arg(element.value(QStringLiteral("created")).toInt()));
@@ -445,7 +452,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         QJsonObject textDoc;
         QJsonObject exportTextItem;
         exportTextItem.insert(QStringLiteral("kind"), QStringLiteral("text"));
-        exportTextItem.insert(QStringLiteral("text"), QStringLiteral("字"));
+        exportTextItem.insert(QStringLiteral("text"), QStringLiteral("Glyph"));
         exportTextItem.insert(QStringLiteral("fontFamily"), QStringLiteral("Virgil"));
         exportTextItem.insert(QStringLiteral("fontSize"), 12.0);
         textDoc.insert(QStringLiteral("format"), QStringLiteral("StoryBoardCanvas"));
@@ -455,7 +462,8 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
                                             .toArray()
                                             .at(0)
                                             .toObject();
-        ctx.Check(textElement.value(QStringLiteral("fontFamily")).toInt() == 2, QStringLiteral("导出文字字体编号"),
+        ctx.Check(textElement.value(QStringLiteral("fontFamily")).toInt() == 2,
+                  QStringLiteral("Export the text font index"),
                   QStringLiteral("fontFamily=%1").arg(textElement.value(QStringLiteral("fontFamily")).toInt()));
     }
 
@@ -491,7 +499,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         ctx.Check(exportedGroupIds.size() == 2 && exportedGroupIds.at(0).toString() == QStringLiteral("5") &&
                       exportedGroupIds.at(1).toString() == QStringLiteral("6") && importedGroupOk &&
                       !importedParentsJson.isEmpty(),
-                  QStringLiteral("分组按内层在前的 groupIds 导出并可导回组链"),
+                  QStringLiteral("Groups export with inner-first groupIds and the chain imports back"),
                   QStringLiteral("ids=%1 importedGroup=%2 parents=%3")
                       .arg(exportedGroupIds.size())
                       .arg(importedGroupOk ? QStringLiteral("yes") : QStringLiteral("no"))
@@ -517,7 +525,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
                 importedItems.at(1).toObject().value(QStringLiteral("fillStyle")).toString() ==
                     QStringLiteral("cross_hatch") &&
                 importedItems.at(2).toObject().value(QStringLiteral("fillStyle")).toString() == QStringLiteral("dots"),
-            QStringLiteral("导入 Excalidraw 填充样式按最接近档落位"),
+            QStringLiteral("An imported Excalidraw fill style snaps to the nearest preset"),
             QStringLiteral("styles=%1/%2/%3")
                 .arg(importedItems.at(0).toObject().value(QStringLiteral("fillStyle")).toString(),
                      importedItems.at(1).toObject().value(QStringLiteral("fillStyle")).toString(),
@@ -553,7 +561,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
                                           .toString();
         ctx.Check(reverseStyle == QStringLiteral("hachure") && gridStyle == QStringLiteral("cross-hatch") &&
                       brickStyle == QStringLiteral("zigzag") && reverseCustom == QStringLiteral("reverse_hatch"),
-                  QStringLiteral("导出画板专属填充样式并保留原值"),
+                  QStringLiteral("Board-specific fill styles export keeping their value"),
                   QStringLiteral("styles=%1/%2/%3 custom=%4").arg(reverseStyle, gridStyle, brickStyle, reverseCustom));
     }
 
@@ -599,7 +607,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         ctx.Check(kindsOk && crossHatch == static_cast<int>(FillStyle::CROSS_HATCH) &&
                       hachure == static_cast<int>(FillStyle::HACHURE) && solid == static_cast<int>(FillStyle::SOLID) &&
                       layerFill.contains(QStringLiteral("ffc9c9")),
-                  QStringLiteral("可填充折线按闭合多边形导入并还原填充样式"),
+                  QStringLiteral("A fillable polyline imports as a closed polygon and restores its fill style"),
                   QStringLiteral("kinds=%1 styles=%2/%3/%4 fill=%5")
                       .arg(kindsOk ? QStringLiteral("ok") : QStringLiteral("bad"))
                       .arg(crossHatch)
@@ -660,7 +668,8 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         const bool inkOk = inkElement.value(QStringLiteral("type")).toString() == QStringLiteral("freedraw") &&
                            inkElement.value(QStringLiteral("simulatePressure")).toBool(false) &&
                            !inkElement.contains(QStringLiteral("startArrowhead"));
-        ctx.Check(polygonOk && inkOk, QStringLiteral("多边形导成闭合折线、自由笔画导成 freedraw"),
+        ctx.Check(polygonOk && inkOk,
+                  QStringLiteral("Polygons export as closed polylines and freehand strokes as freedraw"),
                   QStringLiteral("polygon=%1 ink=%2")
                       .arg(polygonElement.value(QStringLiteral("type")).toString(),
                            inkElement.value(QStringLiteral("type")).toString()));
@@ -673,7 +682,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
             reimported.size() == 2 &&
                 reimported.at(0).toObject().value(QStringLiteral("kind")).toString() == QStringLiteral("polygon") &&
                 reimported.at(1).toObject().value(QStringLiteral("kind")).toString() == QStringLiteral("freehand"),
-            QStringLiteral("多边形与自由笔画导出后可原样导入"),
+            QStringLiteral("Polygons and freehand strokes import back unchanged"),
             QStringLiteral("kinds=%1/%2")
                 .arg(reimported.at(0).toObject().value(QStringLiteral("kind")).toString(),
                      reimported.at(1).toObject().value(QStringLiteral("kind")).toString()));
@@ -690,7 +699,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         layeredShape.insert(QStringLiteral("layer"), 2);
         QJsonObject layer;
         layer.insert(QStringLiteral("id"), 2);
-        layer.insert(QStringLiteral("name"), QStringLiteral("第二层"));
+        layer.insert(QStringLiteral("name"), QStringLiteral("Second layer"));
         layer.insert(QStringLiteral("visible"), true);
         layer.insert(QStringLiteral("locked"), false);
         QJsonObject document;
@@ -706,9 +715,9 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         ctx.Check(shapeElement.value(QStringLiteral("frameId")).toString() ==
                           frameElement.value(QStringLiteral("id")).toString() &&
                       frameElement.value(QStringLiteral("type")).toString() == QStringLiteral("frame") &&
-                      frameElement.value(QStringLiteral("name")).toString() == QStringLiteral("第二层") &&
+                      frameElement.value(QStringLiteral("name")).toString() == QStringLiteral("Second layer") &&
                       reimportedItem.value(QStringLiteral("layer")).toInt() == 2,
-                  QStringLiteral("图层导出为 frame 并可导回"),
+                  QStringLiteral("Layers export as frames and import back"),
                   QStringLiteral("frameId=%1 name=%2 layer=%3")
                       .arg(shapeElement.value(QStringLiteral("frameId")).toString(),
                            frameElement.value(QStringLiteral("name")).toString())
@@ -731,7 +740,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         const QJsonObject element = clipboard.value(QStringLiteral("elements")).toArray().at(0).toObject();
         ctx.Check(Excalidraw::IsClipboard(clipboard) &&
                       element.value(QStringLiteral("type")).toString() == QStringLiteral("rectangle"),
-                  QStringLiteral("复制产出 Excalidraw 剪贴板 JSON"),
+                  QStringLiteral("Copy produces Excalidraw clipboard JSON"),
                   QStringLiteral("type=%1 elementType=%2")
                       .arg(clipboard.value(QStringLiteral("type")).toString(),
                            element.value(QStringLiteral("type")).toString()));
@@ -747,7 +756,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         const QJsonObject lineItem = imported.value(QStringLiteral("items")).toArray().at(0).toObject();
         ctx.Check(lineItem.value(QStringLiteral("startArrow")).toString() == QStringLiteral("dot") &&
                       lineItem.value(QStringLiteral("endArrow")).toString() == QStringLiteral("hollow-triangle"),
-                  QStringLiteral("导入 circle 与 triangle_outline 箭头头"),
+                  QStringLiteral("Import circle and triangle_outline arrow heads"),
                   QStringLiteral("start=%1 end=%2")
                       .arg(lineItem.value(QStringLiteral("startArrow")).toString(),
                            lineItem.value(QStringLiteral("endArrow")).toString()));
@@ -800,7 +809,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         document.insert(QStringLiteral("groupParents"), parents);
         QJsonObject layer;
         layer.insert(QStringLiteral("id"), 2);
-        layer.insert(QStringLiteral("name"), QStringLiteral("上层"));
+        layer.insert(QStringLiteral("name"), QStringLiteral("Upper layer"));
         document.insert(QStringLiteral("layers"), QJsonArray{layer});
 
         const QJsonObject scene = Excalidraw::StoryBoardToScene(document, nullptr);
@@ -813,7 +822,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
                       qAbs(backRect.value(QStringLiteral("cornerRadius")).toDouble() - 16.0) < 0.01 &&
                       backRect.value(QStringLiteral("group")).toInt() == 5 &&
                       backRect.value(QStringLiteral("fillStyle")).toString() == QStringLiteral("dots"),
-                  QStringLiteral("端到端：虚线/圆角/分组/填充样式往返"),
+                  QStringLiteral("End to end: dash / rounding / groups / fill style round-trip"),
                   QStringLiteral("count=%1 group=%2 fill=%3")
                       .arg(items.size())
                       .arg(backRect.value(QStringLiteral("group")).toInt())
@@ -822,11 +831,11 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
             backPicture.value(QStringLiteral("shapeType")).toString() == QStringLiteral("rectangle") &&
                 backPicture.value(QStringLiteral("fillImage")).toObject().value(QStringLiteral("data")).toString() ==
                     QStringLiteral("QUJD"),
-            QStringLiteral("端到端：图片往返"),
+            QStringLiteral("End to end: image round-trip"),
             QStringLiteral("shape=%1").arg(backPicture.value(QStringLiteral("shapeType")).toString()));
         ctx.Check(backLine.value(QStringLiteral("endArrow")).toString() == QStringLiteral("hollow-triangle") &&
                       backLine.value(QStringLiteral("strokeStyle")).toInt() == 2,
-                  QStringLiteral("端到端：箭头头与虚线往返"),
+                  QStringLiteral("End to end: arrow heads and dashes round-trip"),
                   QStringLiteral("end=%1 style=%2")
                       .arg(backLine.value(QStringLiteral("endArrow")).toString())
                       .arg(backLine.value(QStringLiteral("strokeStyle")).toInt()));
@@ -835,8 +844,8 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         for (const QJsonValue& layerValue : layers) {
             layerNames.append(layerValue.toObject().value(QStringLiteral("name")).toString());
         }
-        ctx.Check(layerNames.contains(QStringLiteral("上层")), QStringLiteral("端到端：图层名往返"),
-                  layerNames.join(QLatin1Char('|')));
+        ctx.Check(layerNames.contains(QStringLiteral("Upper layer")),
+                  QStringLiteral("End to end: layer names round-trip"), layerNames.join(QLatin1Char('|')));
     }
 
     // 图元身份：导入沿用 Excalidraw 元素 id，导出写回同一个 id，绑定关系才能往返。
@@ -850,7 +859,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         ctx.Check(
             item.value(QStringLiteral("uid")).toString() == QStringLiteral("shape-1") &&
                 element.value(QStringLiteral("id")).toString() == QStringLiteral("shape-1"),
-            QStringLiteral("Excalidraw 元素 id 与图元 uid 双向沿用"),
+            QStringLiteral("Excalidraw element ids reuse the item uid both ways"),
             QStringLiteral("uid=%1 id=%2")
                 .arg(item.value(QStringLiteral("uid")).toString(), element.value(QStringLiteral("id")).toString()));
     }
@@ -870,7 +879,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         arrow.insert(QStringLiteral("endBinding"), QJsonValue::Null);
         QJsonObject text = Element(QStringLiteral("text"), 0, 0, 100, 100);
         text.insert(QStringLiteral("id"), QStringLiteral("text-1"));
-        text.insert(QStringLiteral("text"), QStringLiteral("框内文字"));
+        text.insert(QStringLiteral("text"), QStringLiteral("Text in a frame"));
         text.insert(QStringLiteral("fontSize"), 20);
         text.insert(QStringLiteral("containerId"), QStringLiteral("box-1"));
         text.insert(QStringLiteral("textAlign"), QStringLiteral("center"));
@@ -885,7 +894,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
             lineItem.value(QStringLiteral("startBinding")).toObject().value(QStringLiteral("elementId")).toString() ==
                     QStringLiteral("box-1") &&
                 textItem.value(QStringLiteral("containerId")).toString() == QStringLiteral("box-1"),
-            QStringLiteral("导入保留箭头端点绑定与文字容器"),
+            QStringLiteral("Import keeps arrow endpoint bindings and text containers"),
             QStringLiteral("binding=%1 container=%2")
                 .arg(lineItem.value(QStringLiteral("startBinding"))
                          .toObject()
@@ -912,7 +921,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
                 backText.value(QStringLiteral("autoResize")).toBool(true) == false &&
                 qAbs(backText.value(QStringLiteral("width")).toDouble() - 100.0) < 0.01 &&
                 boundList.contains(QStringLiteral("arrow-1")) && boundList.contains(QStringLiteral("text-1")),
-            QStringLiteral("导出写回端点绑定、容器关系与 boundElements"),
+            QStringLiteral("Export writes back endpoint bindings, container links and boundElements"),
             QStringLiteral("gap=%1 bound=%2")
                 .arg(backArrow.value(QStringLiteral("startBinding")).toObject().value(QStringLiteral("gap")).toDouble())
                 .arg(boundList.join(QLatin1Char('|'))));
@@ -944,7 +953,8 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         document.insert(QStringLiteral("items"), QJsonArray{dangling});
         const QJsonObject scene = Excalidraw::StoryBoardToScene(document, nullptr);
         const QJsonObject element = scene.value(QStringLiteral("elements")).toArray().at(0).toObject();
-        ctx.Check(element.value(QStringLiteral("startBinding")).isNull(), QStringLiteral("目标已删除时不导出悬空绑定"),
+        ctx.Check(element.value(QStringLiteral("startBinding")).isNull(),
+                  QStringLiteral("No dangling binding is exported when the target is gone"),
                   QStringLiteral("binding=%1")
                       .arg(QString::fromUtf8(QJsonDocument(element.value(QStringLiteral("startBinding")).toObject())
                                                  .toJson(QJsonDocument::Compact))));
@@ -970,7 +980,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
                       keptItem.value(QStringLiteral("kind")).toString() == QStringLiteral("shape") &&
                       keptItem.value(QStringLiteral("shapeType")).toString() == QStringLiteral("rectangle") &&
                       keptFill.value(QStringLiteral("data")).toString() == QStringLiteral("QUJD"),
-                  QStringLiteral("位图保留选项：不勾选跳过并提示，勾选后落成矩形图片填充"),
+                  QStringLiteral("Bitmap keep option: off skips with a notice, on lands as a rectangle image fill"),
                   QStringLiteral("skipped=%1 kind=%2 data=%3")
                       .arg(skipped.isEmpty() ? QStringLiteral("empty") : QStringLiteral("value"))
                       .arg(keptItem.value(QStringLiteral("kind")).toString())
@@ -989,7 +999,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
                     QStringLiteral("data:image/png;base64,QUJD") &&
                 reimportedItem.value(QStringLiteral("fillImage")).toObject().value(QStringLiteral("data")).toString() ==
                     QStringLiteral("QUJD"),
-            QStringLiteral("图片导出为 image 元素 + files 并往返保真"),
+            QStringLiteral("Images export as image elements plus files and round-trip faithfully"),
             QStringLiteral("fileId=%1 type=%2")
                 .arg(fileId)
                 .arg(exportedImage.value(QStringLiteral("type")).toString()));
@@ -1012,7 +1022,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         const qreal proportionalCorner = roundItems.at(0).toObject().value(QStringLiteral("cornerRadius")).toDouble();
         const qreal pixelCorner = roundItems.at(1).toObject().value(QStringLiteral("cornerRadius")).toDouble();
         ctx.Check(qAbs(proportionalCorner - 50.0) < 0.01 && qAbs(pixelCorner - 12.0) < 0.01,
-                  QStringLiteral("roundness type2 按最大边百分比换算、type3 按像素"),
+                  QStringLiteral("roundness type2 converts by percentage of the longest side, type3 by pixels"),
                   QStringLiteral("proportional=%1 pixel=%2").arg(proportionalCorner).arg(pixelCorner));
     }
 
@@ -1026,7 +1036,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         const qreal width = canvas.value(QStringLiteral("width")).toDouble();
         const qreal height = canvas.value(QStringLiteral("height")).toDouble();
         ctx.Check(originX <= -260.0 && originY <= -180.0 && originX + width >= -80.0 && originY + height >= -40.0,
-                  QStringLiteral("导入负坐标元素时画布原点跟着挪，元素不会落在画布外"),
+                  QStringLiteral("Negative-coordinate imports shift the origin so elements stay on canvas"),
                   QStringLiteral("origin=(%1,%2) size=(%3,%4)").arg(originX).arg(originY).arg(width).arg(height));
     }
 
@@ -1037,7 +1047,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         arrow.insert(QStringLiteral("points"), QJsonArray{QJsonArray{0.0, 0.0}, QJsonArray{100.0, 0.0}});
         const QJsonArray arrowItems = Excalidraw::ElementsToItems(QJsonArray{arrow});
         const qreal rotation = arrowItems.at(0).toObject().value(QStringLiteral("rotation")).toDouble();
-        ctx.Check(qAbs(rotation - 30.0) < 0.1, QStringLiteral("旋转箭头导入时保留 angle"),
+        ctx.Check(qAbs(rotation - 30.0) < 0.1, QStringLiteral("A rotated arrow keeps its angle when imported"),
                   QStringLiteral("rotation=%1").arg(rotation));
     }
 
@@ -1048,8 +1058,8 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         QJsonObject text = Element(QStringLiteral("text"), 0, 0, 320, 24);
         text.insert(QStringLiteral("id"), QStringLiteral("text-2"));
         text.insert(QStringLiteral("text"),
-                    QStringLiteral(
-                        "这一段很长的容器文字需要在导入与粘贴时按容器宽度重新折行，不能按 Excalidraw 的单行宽度截断"));
+                    QStringLiteral("This long container text must rewrap to the container width on import and paste, "
+                                   "not truncate at the Excalidraw single-line width"));
         text.insert(QStringLiteral("fontSize"), 20.0);
         text.insert(QStringLiteral("containerId"), QStringLiteral("box-2"));
         text.insert(QStringLiteral("textAlign"), QStringLiteral("center"));
@@ -1062,7 +1072,7 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         const qreal textY = textItem.value(QStringLiteral("y")).toDouble();
         const qreal textHeight = textItem.value(QStringLiteral("h")).toDouble();
         ctx.Check(textWidth <= 120.0 && qAbs(textX) < 0.01 && qAbs((textY + textHeight / 2.0) - 40.0) < 1.0,
-                  QStringLiteral("容器文字在 ElementsToItems 阶段按容器宽度折行并居中"),
+                  QStringLiteral("Container text wraps to the container width and centres during ElementsToItems"),
                   QStringLiteral("w=%1 x=%2 y=%3 h=%4").arg(textWidth).arg(textX).arg(textY).arg(textHeight));
     }
 }

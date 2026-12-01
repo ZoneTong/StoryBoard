@@ -89,11 +89,59 @@
 void selftest::RunLayerExportPanelTests(Context& ctx)
 {
     {
+        // 默认层名不再以中文写死在数据里：行标签显示当前语言的「Layer N」，改过名的层照原名显示。
+        CanvasScene nameScene;
+        LayerPanel namePanel(&nameScene);
+        auto* nameList = namePanel.findChild<QListWidget*>();
+        const QString defaultText = QCoreApplication::translate("LayerPanel", "Layer %1").arg(1);
+        QString firstRowText;
+        if (nameList) {
+            for (int row = 0; row < nameList->count(); ++row) {
+                auto* widget = nameList->itemWidget(nameList->item(row));
+                for (auto* label : widget ? widget->findChildren<QLabel*>() : QList<QLabel*>{}) {
+                    if (label->objectName() == QStringLiteral("LayerRowLabel")) {
+                        firstRowText = label->text();
+                        break;
+                    }
+                }
+                if (!firstRowText.isEmpty()) {
+                    break;
+                }
+            }
+        }
+        ctx.Check(firstRowText.contains(defaultText),
+                  QStringLiteral("The default layer row shows the layer name in the current language"),
+                  QStringLiteral("row=%1 default=%2").arg(firstRowText, defaultText));
+        const int userLayerId = nameScene.Layers().at(1).id;
+        nameScene.RenameLayerWithUndo(userLayerId, QStringLiteral("custom layer"));
+        LayerPanel renamedPanel(&nameScene);
+        auto* renamedList = renamedPanel.findChild<QListWidget*>();
+        QString renamedText;
+        if (renamedList) {
+            for (int row = 0; row < renamedList->count(); ++row) {
+                auto* widget = renamedList->itemWidget(renamedList->item(row));
+                for (auto* label : widget ? widget->findChildren<QLabel*>() : QList<QLabel*>{}) {
+                    if (label->objectName() == QStringLiteral("LayerRowLabel")) {
+                        renamedText = label->text();
+                        break;
+                    }
+                }
+                if (renamedText.contains(QStringLiteral("custom layer"))) {
+                    break;
+                }
+                renamedText.clear();
+            }
+        }
+        ctx.Check(renamedText.contains(QStringLiteral("custom layer")),
+                  QStringLiteral("A renamed row shows the user name"), QStringLiteral("row=%1").arg(renamedText));
+    }
+    {
         // 需求 15：图层面板选中行有高亮，且重叠图元优先命中已选图层。
         CanvasScene styleScene;
         LayerPanel stylePanel(&styleScene);
         auto* layerList = stylePanel.findChild<QListWidget*>();
-        ctx.Check(layerList && layerList->count() >= 2, QStringLiteral("图层面板包含用户图层与背景行"));
+        ctx.Check(layerList && layerList->count() >= 2,
+                  QStringLiteral("The layer panel holds user layers and the background row"));
         QListWidgetItem* selectedEntry = nullptr;
         for (int row = 0; row < layerList->count(); ++row) {
             QListWidgetItem* entry = layerList->item(row);
@@ -104,13 +152,13 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
         // 高亮改由 QSS 的 selected 属性驱动，这里校验选中行确实带上了该属性。
         ctx.Check(selectedEntry && layerList->itemWidget(selectedEntry) &&
                       layerList->itemWidget(selectedEntry)->property("selected").toBool(),
-                  QStringLiteral("选中的图层行带背景高亮"));
+                  QStringLiteral("The selected row carries a highlight"));
         ctx.Check(styleScene.PreferredLayerIds().contains(styleScene.ActiveLayerId()),
-                  QStringLiteral("图层面板选中图层同步为首选命中图层"));
+                  QStringLiteral("Selecting a layer makes it the preferred hit layer"));
 
         CanvasScene overlapScene;
         overlapScene.SetMode(ToolMode::EDIT);
-        overlapScene.AddLayerWithUndo(QStringLiteral("上层"));
+        overlapScene.AddLayerWithUndo(QStringLiteral("Upper layer"));
         const int upperLayerId = overlapScene.ActiveLayerId();
         auto* lowerItem = ShapeFactory::Create(ShapeType::RECTANGLE);
         lowerItem->SetLayerId(CanvasScene::BackgroundLayerId + 1);
@@ -122,7 +170,7 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
         upperItem->SetStyle(QColor(QStringLiteral("#DC2626")), QColor(Qt::transparent), 4.0);
         upperItem->setPos(QPointF(200, 170));
         upperItem->SetContentSize(QSizeF(200, 140));
-        overlapScene.AddItemsWithUndo({lowerItem, upperItem}, QStringLiteral("重叠图元"));
+        overlapScene.AddItemsWithUndo({lowerItem, upperItem}, QStringLiteral("overlapping item"));
 
         CanvasView overlapView(&overlapScene);
         overlapView.resize(640, 460);
@@ -137,7 +185,7 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
         SendMouseEvent(overlapView.viewport(), QEvent::MouseButtonRelease, overlapPoint, Qt::LeftButton, Qt::NoButton);
         const QList<CanvasItem*> lowerSelection = overlapScene.SelectedCanvasItems();
         ctx.Check(lowerSelection.size() == 1 && lowerSelection.first() == lowerItem,
-                  QStringLiteral("重叠区域优先选中已选图层中的图元"),
+                  QStringLiteral("In the overlap the selected layer wins"),
                   QStringLiteral("selected=%1").arg(lowerSelection.size()));
 
         overlapScene.clearSelection();
@@ -146,7 +194,7 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
         SendMouseEvent(overlapView.viewport(), QEvent::MouseButtonRelease, overlapPoint, Qt::LeftButton, Qt::NoButton);
         const QList<CanvasItem*> upperSelection = overlapScene.SelectedCanvasItems();
         ctx.Check(upperSelection.size() == 1 && upperSelection.first() == upperItem,
-                  QStringLiteral("切换已选图层后优先选中该层图元"));
+                  QStringLiteral("After switching layers the other layer wins"));
 
         // 需求 16：批量高度调整只占一条撤销记录。
         overlapScene.clearSelection();
@@ -160,11 +208,12 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
         const int heightChanged = overlapScene.AdjustSelectedHeights(1);
         ctx.Check(heightChanged == 2 && lowerItem->ZOrder() == lowerHeightBefore + 1 &&
                       upperItem->ZOrder() == upperHeightBefore + 1,
-                  QStringLiteral("快捷键批量提升选中图元高度"));
-        ctx.Check(heightUndo.index() == heightIndexBefore + 1, QStringLiteral("批量高度调整只生成一条撤销记录"));
+                  QStringLiteral("A shortcut raises every selected item height"));
+        ctx.Check(heightUndo.index() == heightIndexBefore + 1,
+                  QStringLiteral("The batch height change lands one undo record"));
         heightUndo.undo();
         ctx.Check(lowerItem->ZOrder() == lowerHeightBefore && upperItem->ZOrder() == upperHeightBefore,
-                  QStringLiteral("批量高度调整可整体撤销"));
+                  QStringLiteral("The batch can be undone as a whole"));
         overlapScene.SetUndoStack(nullptr);
     }
 
@@ -176,7 +225,7 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
         exportBackground.color = QColor(Qt::white);
         layerExportScene.SetCanvasBackground(exportBackground);
 
-        layerExportScene.AddLayerWithUndo(QStringLiteral("红色层"));
+        layerExportScene.AddLayerWithUndo(QStringLiteral("Red layer"));
         const int redLayer = layerExportScene.ActiveLayerId();
         auto* red = ShapeFactory::Create(ShapeType::RECTANGLE);
         red->SetLayerId(redLayer);
@@ -185,7 +234,7 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
         red->SetContentSize(QSizeF(40, 40));
         layerExportScene.AttachItem(red);
 
-        layerExportScene.AddLayerWithUndo(QStringLiteral("蓝色层"));
+        layerExportScene.AddLayerWithUndo(QStringLiteral("Blue layer"));
         const int blueLayer = layerExportScene.ActiveLayerId();
         auto* blue = ShapeFactory::Create(ShapeType::RECTANGLE);
         blue->SetLayerId(blueLayer);
@@ -197,15 +246,15 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
         const QImage merged = layerExportScene.RenderImage(layerExportScene.CanvasRect(), 1.0);
         ctx.Check(merged.pixelColor(20, 20) == QColor(QStringLiteral("#DC2626")) &&
                       merged.pixelColor(110, 110) == QColor(QStringLiteral("#2563EB")),
-                  QStringLiteral("合并导出包含所有可见图层"));
+                  QStringLiteral("The merged export covers every visible layer"));
         const QImage redOnly = layerExportScene.RenderLayerImage(layerExportScene.CanvasRect(), 1.0, redLayer);
         const QImage blueOnly = layerExportScene.RenderLayerImage(layerExportScene.CanvasRect(), 1.0, blueLayer);
         ctx.Check(redOnly.pixelColor(20, 20) == QColor(QStringLiteral("#DC2626")) &&
                       redOnly.pixelColor(110, 110) == QColor(Qt::white),
-                  QStringLiteral("逐层导出只渲染指定图层（红层）"));
+                  QStringLiteral("The per-layer export renders only the red layer"));
         ctx.Check(blueOnly.pixelColor(110, 110) == QColor(QStringLiteral("#2563EB")) &&
                       blueOnly.pixelColor(20, 20) == QColor(Qt::white),
-                  QStringLiteral("逐层导出只渲染指定图层（蓝层）"));
+                  QStringLiteral("The per-layer export renders only the blue layer"));
         // 自适应尺寸的包围框按图层算：单层只框本层图元，合并模式才是全部可见图元的并集。
         const QRectF redLayerRect = layerExportScene.LayerContentRect(redLayer);
         const QRectF blueLayerRect = layerExportScene.LayerContentRect(blueLayer);
@@ -213,7 +262,7 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
         ctx.Check(!redLayerRect.isEmpty() && !blueLayerRect.isEmpty() && redLayerRect.left() < blueLayerRect.left() &&
                       qAbs(redLayerRect.united(blueLayerRect).width() - allRect.width()) < 0.5 &&
                       redLayerRect.width() < allRect.width(),
-                  QStringLiteral("图层包围框按本层图元取值，并集等于全部可见图元包围框"),
+                  QStringLiteral("The layer box comes from its own items and their union equals the visible bound"),
                   QStringLiteral("red=%1x%2 blue=%3x%4 all=%5x%6")
                       .arg(redLayerRect.width())
                       .arg(redLayerRect.height())
@@ -223,7 +272,7 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
                       .arg(allRect.height()));
         // 描线以路径为中心向外各占半宽，包围框必须把它算进去，否则导出图边缘会被切掉。
         ctx.Check(qAbs(redLayerRect.left() - 6.0) < 0.6 && qAbs(redLayerRect.width() - 48.0) < 0.6,
-                  QStringLiteral("图层包围框包含描线半宽"),
+                  QStringLiteral("The layer box includes the stroke half width"),
                   QStringLiteral("left=%1 width=%2").arg(redLayerRect.left()).arg(redLayerRect.width()));
 
         // 箭头头长是线宽的 4 倍，翅膀比描线宽得多：0°→180° 的半圆弧线两端箭头
@@ -240,7 +289,7 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
         const QRectF arrowRect = arrowScene.ContentRect();
         const qreal headLength = 40.0; // 4 × 线宽 10
         ctx.Check(arrowRect.width() > plainRect.width() + headLength * 1.5 && arrowRect.height() >= plainRect.height(),
-                  QStringLiteral("导出包围框把两端箭头算进去"),
+                  QStringLiteral("The export bound counts both arrow heads"),
                   QStringLiteral("plain=%1x%2 arrow=%3x%4")
                       .arg(plainRect.width())
                       .arg(plainRect.height())
@@ -248,7 +297,7 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
                       .arg(arrowRect.height()));
         arrowArc->SetArrowStyles(ArrowStyle::NONE, ArrowStyle::NONE);
         ctx.Check(qAbs(arrowScene.ContentRect().width() - plainRect.width()) < 0.5,
-                  QStringLiteral("去掉箭头后包围框回到描线半宽"),
+                  QStringLiteral("Without heads the bound falls back to the stroke half width"),
                   QStringLiteral("width=%1 plain=%2").arg(arrowScene.ContentRect().width()).arg(plainRect.width()));
 
         // 自适应尺寸对所有图元类型都得成立：这里混放“旋转粗描边矩形 + 文字 + 带箭头弧线”，
@@ -296,15 +345,17 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
                 break;
             }
         }
-        ctx.Check(mixedCovered, QStringLiteral("自适应尺寸覆盖图形、文字与箭头弧线的绘制轮廓"), mixedDetail);
+        ctx.Check(mixedCovered,
+                  QStringLiteral("The adaptive size covers the painted outline of shapes, text and arrows"),
+                  mixedDetail);
 
         ExportDialog exportDialog(&layerExportScene, QDir::tempPath());
         auto* modeCombo = exportDialog.findChild<QComboBox*>(QStringLiteral("ExportLayerModeCombo"));
         ctx.Check(modeCombo && modeCombo->count() == 2 && modeCombo->currentIndex() == 0,
-                  QStringLiteral("导出对话框默认合并可见图层"));
+                  QStringLiteral("The export dialog merges visible layers by default"));
         const ExportDialog::Options mergedOptions = exportDialog.options();
         ctx.Check(!mergedOptions.separateLayers && mergedOptions.filePaths.size() == 1,
-                  QStringLiteral("合并模式只输出一个文件"),
+                  QStringLiteral("Merge mode writes one file"),
                   QStringLiteral("files=%1").arg(mergedOptions.filePaths.size()));
         if (modeCombo) {
             modeCombo->setCurrentIndex(1);
@@ -323,7 +374,7 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
                 namesLookRight = false;
             }
         }
-        ctx.Check(namesLookRight, QStringLiteral("逐层模式为每个可见图层生成独立文件"),
+        ctx.Check(namesLookRight, QStringLiteral("Per-layer mode writes one file per visible layer"),
                   QStringLiteral("files=%1 visible=%2").arg(layerOptions.filePaths.size()).arg(visibleLayers));
 
         // 自适应尺寸：默认不勾，范围与比例仍按下拉；勾上后改由画布内容接管，
@@ -337,7 +388,7 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
         QCheckBox* fitCheck = fitDialog.findChild<QCheckBox*>(QStringLiteral("ExportFitViewCheck"));
         auto* fitScope = fitDialog.findChild<QComboBox*>(QStringLiteral("ExportScopeCombo"));
         ctx.Check(fitCheck && fitCheck->isEnabled() && !fitCheck->isChecked(),
-                  QStringLiteral("导出弹窗的“自适应尺寸”默认不勾选"));
+                  QStringLiteral("The export dialog leaves adaptive size off by default"));
         const ExportDialog::Options plainOptions = fitDialog.options();
         if (fitCheck) {
             fitCheck->setChecked(true);
@@ -354,7 +405,7 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
                       qAbs(fitOptions.area.top() - (contentRect.top() - fitPad)) < 0.5 &&
                       qAbs(fitWidth - qCeil(contentRect.width() + 2.0 * fitPad)) <= 1 &&
                       qAbs(fitHeight - qCeil(contentRect.height() + 2.0 * fitPad)) <= 1,
-                  QStringLiteral("勾选自适应尺寸后输出尺寸等于可见图元包围框加 2px 余量"),
+                  QStringLiteral("With adaptive size the output equals the visible bound plus 2px"),
                   QStringLiteral("fit=%1x%2 content=%3x%4 pad=%5")
                       .arg(fitWidth)
                       .arg(fitHeight)
@@ -369,7 +420,7 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
         const ExportDialog::Options rememberedOptions = rememberedDialog.options();
         ctx.Check(rememberedCheck && rememberedCheck->isChecked() && rememberedOptions.fitViewSize && rememberedScope &&
                       !rememberedScope->isEnabled(),
-                  QStringLiteral("上次勾选的自适应尺寸会被记住并回填"),
+                  QStringLiteral("The last adaptive size choice is remembered"),
                   QStringLiteral("checked=%1 scopeEnabled=%2")
                       .arg(rememberedCheck && rememberedCheck->isChecked() ? 1 : 0)
                       .arg(rememberedScope && rememberedScope->isEnabled() ? 1 : 0));
@@ -381,30 +432,31 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
         QUndoStack renameUndo;
         renameUndo.setUndoLimit(30);
         renameScene.SetUndoStack(&renameUndo);
-        renameScene.AddLayerWithUndo(QStringLiteral("初版分镜"));
+        renameScene.AddLayerWithUndo(QStringLiteral("First cut"));
         const int renameLayerId = renameScene.ActiveLayerId();
         // 建层也进了撤销栈；本段只验证重命名自己的撤销记录，先把栈清干净。
         renameUndo.clear();
         const QString beforeName = renameScene.layer(renameLayerId).name;
-        ctx.Check(renameScene.RenameLayerWithUndo(renameLayerId, QStringLiteral("终版分镜")),
-                  QStringLiteral("图层重命名成功"));
-        ctx.Check(renameScene.layer(renameLayerId).name == QStringLiteral("终版分镜"),
-                  QStringLiteral("图层重命名立即生效"));
-        ctx.Check(renameUndo.count() == 1, QStringLiteral("图层重命名生成一条撤销记录"));
+        ctx.Check(renameScene.RenameLayerWithUndo(renameLayerId, QStringLiteral("Final cut")),
+                  QStringLiteral("The layer rename succeeds"));
+        ctx.Check(renameScene.layer(renameLayerId).name == QStringLiteral("Final cut"),
+                  QStringLiteral("The layer rename takes effect at once"));
+        ctx.Check(renameUndo.count() == 1, QStringLiteral("The layer rename lands one undo record"));
         renameUndo.undo();
-        ctx.Check(renameScene.layer(renameLayerId).name == beforeName, QStringLiteral("图层重命名可撤销"));
+        ctx.Check(renameScene.layer(renameLayerId).name == beforeName,
+                  QStringLiteral("The layer rename can be undone"));
         renameUndo.redo();
-        ctx.Check(renameScene.layer(renameLayerId).name == QStringLiteral("终版分镜"),
-                  QStringLiteral("图层重命名可重做"));
-        ctx.Check(!renameScene.RenameLayerWithUndo(CanvasScene::BackgroundLayerId, QStringLiteral("不能改名")),
-                  QStringLiteral("背景图层名不可编辑"));
+        ctx.Check(renameScene.layer(renameLayerId).name == QStringLiteral("Final cut"),
+                  QStringLiteral("The layer rename can be redone"));
+        ctx.Check(!renameScene.RenameLayerWithUndo(CanvasScene::BackgroundLayerId, QStringLiteral("cannot rename")),
+                  QStringLiteral("The background layer name is read-only"));
         ctx.Check(!renameScene.RenameLayerWithUndo(renameLayerId, QStringLiteral("  ")),
-                  QStringLiteral("空图层名被拒绝"));
+                  QStringLiteral("An empty layer name is refused"));
 
         CanvasScene reloadedScene;
-        ctx.Check(reloadedScene.FromJson(renameScene.ToJson()), QStringLiteral("重命名后的画布可重新载入"));
-        ctx.Check(reloadedScene.layer(renameLayerId).name == QStringLiteral("终版分镜"),
-                  QStringLiteral("图层名持久化到画布"));
+        ctx.Check(reloadedScene.FromJson(renameScene.ToJson()), QStringLiteral("The renamed canvas reloads"));
+        ctx.Check(reloadedScene.layer(renameLayerId).name == QStringLiteral("Final cut"),
+                  QStringLiteral("The layer name is persisted in the canvas"));
 
         LayerPanel renamePanel(&renameScene);
         auto* renameList = renamePanel.findChild<QListWidget*>(QStringLiteral("LayerList"));
@@ -420,8 +472,9 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
             }
         }
         ctx.Check(renameLabel && renameLabel->property("layerId").toInt() == renameLayerId &&
-                      renameLabel->toolTip().contains(QStringLiteral("重命名")),
-                  QStringLiteral("图层面板行名提供双击重命名入口"));
+                      renameLabel->toolTip().contains(
+                          QCoreApplication::translate("LayerPanel", "Double-click to rename layer")),
+                  QStringLiteral("The row name opens rename on double-click"));
         renameScene.SetUndoStack(nullptr);
     }
 }

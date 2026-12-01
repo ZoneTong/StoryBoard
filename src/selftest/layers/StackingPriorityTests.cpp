@@ -100,12 +100,12 @@ void selftest::RunStackingPriorityTests(Context& ctx)
     auto* coveredRect = addPriorityRect(QRectF(120.0, 120.0, 240.0, 140.0), QColor(QStringLiteral("#DC2626")));
     auto* coverRect = addPriorityRect(QRectF(120.0, 120.0, 240.0, 140.0), QColor(QStringLiteral("#2563EB")));
     ctx.Check(coverRect->zValue() > coveredRect->zValue() && coverRect->ZOrder() > coveredRect->ZOrder(),
-              QStringLiteral("同层后加入的图元叠放优先级更高"));
+              QStringLiteral("A newer item on the same layer wins the stacking order"));
 
     priorityScene.SetMode(ToolMode::EDIT);
     QList<CanvasItem*> obscured = priorityScene.ObscuredItems();
     ctx.Check(obscured.size() == 1 && obscured.constFirst() == coveredRect,
-              QStringLiteral("非查看模式下完全遮盖的低优先级图元会描出轮廓"),
+              QStringLiteral("Outside view mode a fully covered lower item outlines itself"),
               QStringLiteral("count=%1").arg(obscured.size()));
 
     auto renderSceneImage = [](CanvasScene& target) {
@@ -129,30 +129,31 @@ void selftest::RunStackingPriorityTests(Context& ctx)
             }
         }
     }
-    ctx.Check(changedPixels > 0, QStringLiteral("查看模式完全遮盖，编辑模式能看到被遮盖图元的轮廓"),
+    ctx.Check(changedPixels > 0, QStringLiteral("View mode hides it fully, edit mode outlines it"),
               QStringLiteral("changed=%1").arg(changedPixels));
-    ctx.Check(priorityScene.ObscuredItems().isEmpty(), QStringLiteral("查看模式下不再描被遮盖图元的轮廓"));
+    ctx.Check(priorityScene.ObscuredItems().isEmpty(), QStringLiteral("View mode sketches no outline"));
 
     priorityScene.SetMode(ToolMode::EDIT);
-    ctx.Check(priorityScene.AdjustItemHeight(coveredRect, 1), QStringLiteral("调整被遮盖图元的 height"));
+    ctx.Check(priorityScene.AdjustItemHeight(coveredRect, 1), QStringLiteral("raise the covered item height"));
     obscured = priorityScene.ObscuredItems();
     ctx.Check(coveredRect->zValue() > coverRect->zValue() && obscured.size() == 1 && obscured.constFirst() == coverRect,
-              QStringLiteral("同层 height 更大的图元优先级更高，轮廓提示随之转移"),
+              QStringLiteral("A higher in-layer height wins and the outline moves"),
               QStringLiteral("count=%1").arg(obscured.size()));
 
-    ctx.Check(priorityScene.AddLayerWithUndo(QStringLiteral("遮挡层")), QStringLiteral("新建更高的遮挡图层"));
+    ctx.Check(priorityScene.AddLayerWithUndo(QStringLiteral("covering layer")),
+              QStringLiteral("new higher covering layer"));
     const int overlayLayerId = priorityScene.ActiveLayerId();
     auto* layerCover = addPriorityRect(QRectF(120.0, 120.0, 240.0, 140.0), QColor(QStringLiteral("#059669")));
     ctx.Check(layerCover->LayerId() == overlayLayerId && layerCover->zValue() > coveredRect->zValue(),
-              QStringLiteral("更高图层的低 height 图元优先级仍然更高"));
+              QStringLiteral("A lower height on a higher layer still wins"));
     obscured = priorityScene.ObscuredItems();
     ctx.Check(obscured.contains(coveredRect) && obscured.contains(coverRect) && !obscured.contains(layerCover),
-              QStringLiteral("轮廓提示只覆盖被更高优先级图元遮住的图元"),
+              QStringLiteral("The outline only marks items covered by a winner"),
               QStringLiteral("count=%1").arg(obscured.size()));
 
     const int coveredLayerId = coveredRect->LayerId();
-    ctx.Check(priorityScene.SetLayerVisible(coveredLayerId, false), QStringLiteral("隐藏低优先级图元所在图层"));
-    ctx.Check(priorityScene.ObscuredItems().isEmpty(), QStringLiteral("隐藏图层上的图元不参与轮廓提示"));
+    ctx.Check(priorityScene.SetLayerVisible(coveredLayerId, false), QStringLiteral("hide the losing layer"));
+    ctx.Check(priorityScene.ObscuredItems().isEmpty(), QStringLiteral("Hidden items get no outline"));
 
     CanvasScene partialScene;
     partialScene.ApplyCanvasSize(QSizeF(500, 300));
@@ -170,9 +171,10 @@ void selftest::RunStackingPriorityTests(Context& ctx)
     partialScene.SetMode(ToolMode::EDIT);
     obscured = partialScene.ObscuredItems();
     ctx.Check(obscured.size() == 1 && obscured.constFirst() == partialLower,
-              QStringLiteral("只要有任何遮挡就描出被遮图元的轮廓"), QStringLiteral("count=%1").arg(obscured.size()));
+              QStringLiteral("Any overlap outlines the covered item"), QStringLiteral("count=%1").arg(obscured.size()));
     partialScene.SetMode(ToolMode::VIEW);
-    ctx.Check(partialScene.ObscuredItems().isEmpty(), QStringLiteral("查看模式下小面积遮挡也不描轮廓"));
+    ctx.Check(partialScene.ObscuredItems().isEmpty(),
+              QStringLiteral("View mode sketches nothing even for a small overlap"));
 
     // ---------------------------------------------------------------
 }

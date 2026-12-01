@@ -40,12 +40,13 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
         AppSettings settings;
         settings.canvasesDirectory = oldDir.path();
         SettingsDialogCanvasPage page(settings);
-        ctx.Check(page.ChangeDirectoryButton() != nullptr, QStringLiteral("画布目录行有「更改…」按钮"),
+        ctx.Check(page.ChangeDirectoryButton() != nullptr,
+                  QStringLiteral("The canvas folder row offers a change button"),
                   page.ChangeDirectoryButton() ? page.ChangeDirectoryButton()->text() : QStringLiteral("(missing)"));
-        ctx.Check(page.MigrateCheck() && !page.MigrateCheck()->isEnabled(), QStringLiteral("目录未变时迁移选项不可勾"),
-                  page.CanvasDirectory());
+        ctx.Check(page.MigrateCheck() && !page.MigrateCheck()->isEnabled(),
+                  QStringLiteral("With an unchanged folder the migrate option stays disabled"), page.CanvasDirectory());
         page.SetCanvasesDirectory(newDir.path());
-        ctx.Check(page.MigrateCheck()->isEnabled(), QStringLiteral("旧目录有内容且换了地方后可勾迁移"),
+        ctx.Check(page.MigrateCheck()->isEnabled(), QStringLiteral("A non-empty old folder and a new place enable it"),
                   page.CanvasDirectory());
     }
 
@@ -59,7 +60,8 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
         const bool written = settings.canvasesDirectory == QDir::cleanPath(chosen.path());
         page.SetCanvasesDirectory(AppSettings::DefaultCanvasesDir());
         page.WriteTo(settings);
-        ctx.Check(written && settings.canvasesDirectory.isEmpty(), QStringLiteral("目录写回设置，默认目录存空串"),
+        ctx.Check(written && settings.canvasesDirectory.isEmpty(),
+                  QStringLiteral("The folder is saved, the default stores an empty string"),
                   settings.canvasesDirectory);
     }
 
@@ -81,7 +83,7 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
         const bool sourceGone = !QFileInfo::exists(fileA) && !QFileInfo::exists(nested);
         const bool conflictKept = QFileInfo::exists(conflict);
         ctx.Check(prepared && copied && sourceGone && conflictKept && outcome.failed == 1 && outcome.moved >= 2,
-                  QStringLiteral("旧目录内容整体搬迁，失败项不阻断"),
+                  QStringLiteral("The old folder moves wholesale, failures never block"),
                   QStringLiteral("moved=%1 failed=%2").arg(outcome.moved).arg(outcome.failed));
     }
 
@@ -91,19 +93,20 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
         QTemporaryDir toDir;
         MainWindow window;
         CanvasSession* session = window.Tabs() ? window.Tabs()->Current() : nullptr;
-        const QString oldPath = fromDir.filePath(QStringLiteral("图纸.sbcanvas"));
+        const QString oldPath = fromDir.filePath(QStringLiteral("drawing.sbcanvas"));
         const bool saved = session && window.Document()->SaveToFile(oldPath);
         DocumentController::SetMigrateConfirmForTest([](int) { return true; });
         window.Document()->MigrateCanvasesDirectory(fromDir.path(), toDir.path());
         DocumentController::SetMigrateConfirmForTest(nullptr);
-        const QString newPath = QFileInfo(toDir.filePath(QStringLiteral("图纸.sbcanvas"))).absoluteFilePath();
+        const QString newPath = QFileInfo(toDir.filePath(QStringLiteral("drawing.sbcanvas"))).absoluteFilePath();
         const bool fileMoved = QFileInfo::exists(newPath) && !QFileInfo::exists(oldPath);
         const bool sessionOk = session && session->FilePath() == newPath;
         const bool recentOk = window.Settings().recentCanvases.value(0) == newPath;
-        const bool labelOk =
-            window.Tabs() && window.Tabs()->Tabs()->tabText(window.Tabs()->IndexOf(session)) == QStringLiteral("图纸");
+        const bool labelOk = window.Tabs() && window.Tabs()->Tabs()->tabText(window.Tabs()->IndexOf(session)) ==
+                                                  QStringLiteral("drawing");
         ctx.Check(saved && fileMoved && sessionOk && recentOk && labelOk,
-                  QStringLiteral("搬家后会话、最近列表与标签同步到新目录"), session ? session->FilePath() : QString());
+                  QStringLiteral("The session, recents and tab follow the move"),
+                  session ? session->FilePath() : QString());
     }
 
     // 5) 取消确认 → 一个文件都不动。
@@ -117,6 +120,6 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
         window.Document()->MigrateCanvasesDirectory(fromDir.path(), toDir.path());
         DocumentController::SetMigrateConfirmForTest(nullptr);
         ctx.Check(prepared && QFileInfo::exists(file) && QDir(toDir.path()).isEmpty(),
-                  QStringLiteral("取消确认后不搬任何文件"), fromDir.path());
+                  QStringLiteral("Cancelling moves nothing"), fromDir.path());
     }
 }

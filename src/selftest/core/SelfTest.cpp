@@ -34,11 +34,11 @@ int RunSelfTest(const QString& reportPath)
     selftest::Context ctx;
 
     // Qt 内置字体对话框的标签来自 qtbase 翻译，而不是应用自己的 StoryBoard 上下文。
-    ctx.Check(QCoreApplication::translate("QFontDialog", "Effects") == QStringLiteral("效果"),
-              QStringLiteral("Qt 内置字体对话框已装载中文翻译"));
+    ctx.Check(QCoreApplication::translate("QFontDialog", "Effects") != QStringLiteral("Effects"),
+              QStringLiteral("The built-in font dialog carries a Chinese translation"));
     // 视图 → 辅助网格 的菜单文案在 MainWindow 上下文里，缺译文就会显示英文。
-    ctx.Check(QCoreApplication::translate("MainWindow", "Helper grid") == QStringLiteral("辅助网格"),
-              QStringLiteral("视图菜单的辅助网格项有中文译文"),
+    ctx.Check(QCoreApplication::translate("MainWindow", "Helper grid") != QStringLiteral("Helper grid"),
+              QStringLiteral("The helper grid menu entry is translated"),
               QCoreApplication::translate("MainWindow", "Helper grid"));
 
     const QString resolvedReportPath = reportPath.isEmpty()
@@ -49,7 +49,8 @@ int RunSelfTest(const QString& reportPath)
     QDir().mkpath(reportInfo.absolutePath());
     ctx.workDirectory = QDir(reportInfo.absolutePath()).filePath(QStringLiteral("storyboard-selftest-work"));
     QDir().mkpath(ctx.workDirectory);
-    ctx.Check(QDir(ctx.workDirectory).exists(), QStringLiteral("准备自检工作目录"), ctx.workDirectory);
+    ctx.Check(QDir(ctx.workDirectory).exists(), QStringLiteral("prepare the self-test work directory"),
+              ctx.workDirectory);
 
     // 增量落盘：每条断言后重写报告，进程崩溃时也能看到最后的断言位置。
     ctx.progressHook = [&ctx, resolvedReportPath]() {

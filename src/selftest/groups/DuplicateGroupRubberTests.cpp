@@ -83,6 +83,15 @@
 #include <cmath>
 #include <cstdlib>
 
+namespace {
+
+QString TypeName(const char* source)
+{
+    return QCoreApplication::translate("StoryBoard", source);
+}
+
+} // namespace
+
 
 void selftest::RunDuplicateItemTests(Context& ctx)
 {
@@ -98,39 +107,40 @@ void selftest::RunDuplicateItemTests(Context& ctx)
         source->SetContentSize(QSizeF(120.0, 80.0));
         source->setPos(QPointF(40.0, 50.0));
         duplicateScene.AddItemsWithUndo({source}, QStringLiteral("Add duplicate source"));
-        ctx.Check(source->CustomName() == QStringLiteral("矩形 1"), QStringLiteral("拷贝源图元使用自动名称"),
-                  source->CustomName());
+        ctx.Check(source->CustomName() == TypeName("Rectangle") + QStringLiteral(" 1"),
+                  QStringLiteral("The source copy starts with the auto name"), source->CustomName());
         source->setSelected(true);
 
         const int countBefore = duplicateScene.CanvasItemCount();
         const int undoBefore = duplicateUndo.count();
         const int duplicated = duplicateScene.DuplicateSelectedItems();
         ctx.Check(duplicated == 1 && duplicateScene.CanvasItemCount() == countBefore + 1,
-                  QStringLiteral("拷贝选中的图元"), QString::number(duplicated));
+                  QStringLiteral("copy the selected item"), QString::number(duplicated));
 
         CanvasItem* copy = nullptr;
         for (CanvasItem* item : duplicateScene.CanvasItems()) {
-            if (item != source && item->CustomName() == QStringLiteral("矩形 2")) {
+            if (item != source && item->CustomName() == TypeName("Rectangle") + QStringLiteral(" 2")) {
                 copy = item;
             }
         }
-        ctx.Check(copy != nullptr, QStringLiteral("副本名称自动接续为同类下一个编号"));
-        ctx.Check(copy && copy->pos() == source->pos() + QPointF(20.0, 20.0), QStringLiteral("副本相对源图元偏移"),
+        ctx.Check(copy != nullptr, QStringLiteral("The copy takes the next number of the same kind"));
+        ctx.Check(copy && copy->pos() == source->pos() + QPointF(20.0, 20.0),
+                  QStringLiteral("The copy is offset from the source"),
                   copy ? QStringLiteral("%1,%2").arg(copy->pos().x()).arg(copy->pos().y())
                        : QStringLiteral("<missing>"));
-        ctx.Check(!duplicateScene.IsItemNameAvailable(QStringLiteral("矩形 1"), copy) &&
-                      duplicateScene.IsItemNameAvailable(QStringLiteral("自定义名称"), copy),
-                  QStringLiteral("画布内名称唯一性可查询"));
-        ctx.Check(duplicateUndo.count() == undoBefore + 1, QStringLiteral("拷贝图元只产生一条撤销记录"));
+        ctx.Check(!duplicateScene.IsItemNameAvailable(TypeName("Rectangle") + QStringLiteral(" 1"), copy) &&
+                      duplicateScene.IsItemNameAvailable(QStringLiteral("custom name"), copy),
+                  QStringLiteral("Name uniqueness can be queried"));
+        ctx.Check(duplicateUndo.count() == undoBefore + 1, QStringLiteral("Copying lands one undo record"));
 
         duplicateUndo.undo();
         QApplication::processEvents();
-        ctx.Check(duplicateScene.CanvasItemCount() == countBefore, QStringLiteral("撤销拷贝删除副本"));
+        ctx.Check(duplicateScene.CanvasItemCount() == countBefore, QStringLiteral("Undo removes the copy"));
         duplicateUndo.redo();
         QApplication::processEvents();
         ctx.Check(duplicateScene.CanvasItemCount() == countBefore + 1 && copy && copy->scene() == &duplicateScene &&
-                      copy->CustomName() == QStringLiteral("矩形 2"),
-                  QStringLiteral("重做拷贝恢复副本和名称"));
+                      copy->CustomName() == TypeName("Rectangle") + QStringLiteral(" 2"),
+                  QStringLiteral("Redo restores the copy and its name"));
     }
 
     // 自定义名称拷贝：Hero panel / Hero panel 2 之后取 Hero panel 3，不产生重名。
@@ -159,7 +169,7 @@ void selftest::RunDuplicateItemTests(Context& ctx)
                 copy = item;
             }
         }
-        ctx.Check(duplicated == 1 && copy != nullptr, QStringLiteral("自定义名称拷贝时取下一个唯一名称"));
+        ctx.Check(duplicated == 1 && copy != nullptr, QStringLiteral("A custom-named copy takes the next free name"));
     }
 
     // 载入或旧文件里已有的重名，在补名时一并修复。
@@ -179,7 +189,8 @@ void selftest::RunDuplicateItemTests(Context& ctx)
         ctx.Check(firstName != secondName &&
                       (firstName == QStringLiteral("Same name") || firstName == QStringLiteral("Same name 2")) &&
                       (secondName == QStringLiteral("Same name") || secondName == QStringLiteral("Same name 2")),
-                  QStringLiteral("补名时修复画布内已有重名"), firstName + QStringLiteral(" / ") + secondName);
+                  QStringLiteral("Assigning names fixes existing duplicates"),
+                  firstName + QStringLiteral(" / ") + secondName);
     }
 }
 
@@ -207,20 +218,22 @@ void selftest::RunGroupTests(Context& ctx)
         const int grouped = groupScene.GroupSelectedItems();
         const int groupId = first->GroupId();
         ctx.Check(
-            grouped == 2 && groupId > 0 && second->GroupId() == groupId, QStringLiteral("同层多选图元可组合"),
+            grouped == 2 && groupId > 0 && second->GroupId() == groupId,
+            QStringLiteral("Selected items on one layer can be grouped"),
             QStringLiteral("group=%1 first=%2 second=%3").arg(grouped).arg(first->GroupId()).arg(second->GroupId()));
-        ctx.Check(groupScene.CanUngroupSelectedItems(), QStringLiteral("组合后可取消组合"));
+        ctx.Check(groupScene.CanUngroupSelectedItems(), QStringLiteral("A group can be ungrouped"));
 
         groupUndo.undo();
-        ctx.Check(first->GroupId() == 0 && second->GroupId() == 0, QStringLiteral("撤销组合恢复未分组"));
+        ctx.Check(first->GroupId() == 0 && second->GroupId() == 0, QStringLiteral("Undo returns them to ungrouped"));
         groupUndo.redo();
-        ctx.Check(first->GroupId() == groupId && second->GroupId() == groupId, QStringLiteral("重做组合恢复组标记"));
+        ctx.Check(first->GroupId() == groupId && second->GroupId() == groupId,
+                  QStringLiteral("Redo restores the group flag"));
 
         // 单个组员仍可成为唯一选中项，编辑面板仍可编辑。
         groupScene.clearSelection();
         first->setSelected(true);
         ctx.Check(groupScene.SelectedCanvasItems().size() == 1 && first->IsEditable(),
-                  QStringLiteral("组合后单个图元仍可单独选中"));
+                  QStringLiteral("A member can still be selected alone"));
 
         CanvasView groupView(&groupScene);
         groupView.resize(900, 700);
@@ -242,7 +255,7 @@ void selftest::RunGroupTests(Context& ctx)
         SendMouseEvent(groupView.viewport(), QEvent::MouseButtonRelease, dragStart, Qt::RightButton, Qt::NoButton);
         QApplication::processEvents();
         ctx.Check(groupScene.SelectedCanvasItems().size() == 2 && first->isSelected() && second->isSelected(),
-                  QStringLiteral("右键已选组员不破坏多选"));
+                  QStringLiteral("Right-clicking a selected member keeps the multi-selection"));
 
         groupScene.clearSelection();
         first->setSelected(true);
@@ -256,7 +269,7 @@ void selftest::RunGroupTests(Context& ctx)
         const QPointF firstDelta = first->pos() - firstBefore;
         const QPointF secondDelta = second->pos() - secondBefore;
         ctx.Check(QLineF(firstDelta, QPointF()).length() > 1.0 && QLineF(firstDelta, secondDelta).length() < 0.01,
-                  QStringLiteral("拖动单个组员时整组一起移动"),
+                  QStringLiteral("Dragging one member moves the whole group"),
                   QStringLiteral("first=%1,%2 second=%3,%4")
                       .arg(firstDelta.x())
                       .arg(firstDelta.y())
@@ -265,12 +278,12 @@ void selftest::RunGroupTests(Context& ctx)
 
         groupUndo.undo();
         ctx.Check(first->pos() == firstBefore && second->pos() == secondBefore,
-                  QStringLiteral("撤销整组移动恢复所有组员"));
+                  QStringLiteral("Undo restores every member"));
         groupUndo.redo();
-        ctx.Check(first->pos() != firstBefore && second->pos() != secondBefore, QStringLiteral("重做整组移动"));
+        ctx.Check(first->pos() != firstBefore && second->pos() != secondBefore, QStringLiteral("redo the group move"));
 
         CanvasScene reloadedGroups;
-        ctx.Check(reloadedGroups.FromJson(groupScene.ToJson()), QStringLiteral("分组画布可重新载入"));
+        ctx.Check(reloadedGroups.FromJson(groupScene.ToJson()), QStringLiteral("The grouped canvas reloads"));
         CanvasItem* reloadedFirst = nullptr;
         CanvasItem* reloadedSecond = nullptr;
         for (CanvasItem* item : reloadedGroups.CanvasItems()) {
@@ -283,7 +296,7 @@ void selftest::RunGroupTests(Context& ctx)
         }
         ctx.Check(reloadedFirst && reloadedSecond && reloadedFirst->GroupId() > 0 &&
                       reloadedFirst->GroupId() == reloadedSecond->GroupId(),
-                  QStringLiteral("分组关系随画布保存和载入"));
+                  QStringLiteral("Grouping is saved and loaded with the canvas"));
 
         // 只复制组内一个图元时，副本不能误加入原组。
         groupScene.clearSelection();
@@ -291,21 +304,22 @@ void selftest::RunGroupTests(Context& ctx)
         const int duplicatedGroupMember = groupScene.DuplicateSelectedItems();
         CanvasItem* groupCopy = nullptr;
         for (CanvasItem* item : groupScene.CanvasItems()) {
-            if (item != first && item != second && item->CustomName() == QStringLiteral("矩形 2")) {
+            if (item != first && item != second && item->CustomName() == TypeName("Rectangle") + QStringLiteral(" 2")) {
                 groupCopy = item;
             }
         }
         ctx.Check(duplicatedGroupMember == 1 && groupCopy && groupCopy->GroupId() == 0,
-                  QStringLiteral("只复制单个组员时副本保持未分组"));
+                  QStringLiteral("A single member copy stays ungrouped"));
 
         // 只选中一个组员也能取消整个组。
         groupScene.clearSelection();
         first->setSelected(true);
         const int ungrouped = groupScene.UngroupSelectedItems();
         ctx.Check(ungrouped == 2 && first->GroupId() == 0 && second->GroupId() == 0,
-                  QStringLiteral("取消组合会清除整个组"), QStringLiteral("ungrouped=%1").arg(ungrouped));
+                  QStringLiteral("Ungrouping clears the whole group"), QStringLiteral("ungrouped=%1").arg(ungrouped));
         groupUndo.undo();
-        ctx.Check(first->GroupId() == groupId && second->GroupId() == groupId, QStringLiteral("撤销取消组合恢复整组"));
+        ctx.Check(first->GroupId() == groupId && second->GroupId() == groupId,
+                  QStringLiteral("Undo restores the whole group"));
 
         groupView.close();
         QApplication::processEvents();
@@ -338,7 +352,7 @@ void selftest::RunRubberBandTests(Context& ctx)
         SendMouseEvent(rubberView.viewport(), QEvent::MouseMove, edgeEnd, Qt::NoButton, Qt::LeftButton);
         SendMouseEvent(rubberView.viewport(), QEvent::MouseButtonRelease, edgeEnd, Qt::LeftButton, Qt::NoButton);
         QApplication::processEvents();
-        ctx.Check(!target->isSelected(), QStringLiteral("框选只碰到图元边缘时不选中"));
+        ctx.Check(!target->isSelected(), QStringLiteral("Touching only the edge leaves the item unselected"));
 
         rubberScene.clearSelection();
         const QPoint centerEnd = rubberView.mapFromScene(center + QPointF(15.0, 15.0));
@@ -346,7 +360,8 @@ void selftest::RunRubberBandTests(Context& ctx)
         SendMouseEvent(rubberView.viewport(), QEvent::MouseMove, centerEnd, Qt::NoButton, Qt::LeftButton);
         SendMouseEvent(rubberView.viewport(), QEvent::MouseButtonRelease, centerEnd, Qt::LeftButton, Qt::NoButton);
         QApplication::processEvents();
-        ctx.Check(!target->isSelected(), QStringLiteral("框住中心但图元仍有部分在框外时不选中"));
+        ctx.Check(!target->isSelected(),
+                  QStringLiteral("Centring the box but leaving part outside keeps it unselected"));
 
         rubberScene.clearSelection();
         const QPoint fullEnd = rubberView.mapFromScene(center + QPointF(140.0, 100.0));
@@ -354,7 +369,7 @@ void selftest::RunRubberBandTests(Context& ctx)
         SendMouseEvent(rubberView.viewport(), QEvent::MouseMove, fullEnd, Qt::NoButton, Qt::LeftButton);
         SendMouseEvent(rubberView.viewport(), QEvent::MouseButtonRelease, fullEnd, Qt::LeftButton, Qt::NoButton);
         QApplication::processEvents();
-        ctx.Check(target->isSelected(), QStringLiteral("图元完整落在框内时选中"));
+        ctx.Check(target->isSelected(), QStringLiteral("An item fully inside is selected"));
 
         // 近处框选：框线离开图形只有一两个像素时，Qt 按 shape()（含描边外扩）会判「没框全」，
         // 补漏按 frameRect 再判一次必须仍然选中；这条同时守住「补漏要放在基类之后」的顺序。
@@ -369,7 +384,8 @@ void selftest::RunRubberBandTests(Context& ctx)
         SendMouseEvent(rubberView.viewport(), QEvent::MouseMove, nearEnd, Qt::NoButton, Qt::LeftButton);
         SendMouseEvent(rubberView.viewport(), QEvent::MouseButtonRelease, nearEnd, Qt::LeftButton, Qt::NoButton);
         QApplication::processEvents();
-        ctx.Check(target->isSelected(), QStringLiteral("框线紧贴图形（一两个像素余量）时也能框选选中"));
+        ctx.Check(target->isSelected(),
+                  QStringLiteral("A box hugging the shape within a pixel or two still selects it"));
 
         rubberView.close();
         QApplication::processEvents();
@@ -393,7 +409,7 @@ void selftest::RunRubberBandTests(Context& ctx)
         boxLeft->setSelected(true);
         boxRight->setSelected(true);
         const int boxGroup = boxScene.GroupSelectedItems();
-        ctx.Check(boxGroup > 0, QStringLiteral("D1 构造：两个图元成组"));
+        ctx.Check(boxGroup > 0, QStringLiteral("D1 setup: two items grouped"));
 
         CanvasView boxView(&boxScene);
         boxView.resize(800, 600);
@@ -403,9 +419,9 @@ void selftest::RunRubberBandTests(Context& ctx)
         QApplication::processEvents();
 
         CanvasGroupBoxController box(&boxView, &boxScene);
-        ctx.Check(box.Active(), QStringLiteral("选中整组时组框生效"));
+        ctx.Check(box.Active(), QStringLiteral("The group box applies when the whole group is selected"));
         const QRectF frame = box.GroupRect();
-        ctx.Check(!frame.isNull(), QStringLiteral("组框取成员外框并集"));
+        ctx.Check(!frame.isNull(), QStringLiteral("The group box is the union of member frames"));
 
         // 手柄以中心对齐：角上按中心点命中，左上一旦按左上角对齐就会偏移半个手柄。
         const struct {
@@ -419,7 +435,7 @@ void selftest::RunRubberBandTests(Context& ctx)
                 ++cornerHits;
             }
         }
-        ctx.Check(cornerHits == 4, QStringLiteral("组框四角手柄按中心对齐命中"),
+        ctx.Check(cornerHits == 4, QStringLiteral("The corner handles hit at their centres"),
                   QStringLiteral("hits=%1/4").arg(cornerHits));
 
         // 组框跟普通图元一样任意缩放：四条边手柄都在。
@@ -432,7 +448,7 @@ void selftest::RunRubberBandTests(Context& ctx)
                 ++edgeHits;
             }
         }
-        ctx.Check(edgeHits == 4, QStringLiteral("组框四条边手柄都在（可任意缩放）"),
+        ctx.Check(edgeHits == 4, QStringLiteral("All four edge handles exist (free resize)"),
                   QStringLiteral("edgeHits=%1/4").arg(edgeHits));
 
         // 拖右边手柄：只改宽，不改高。
@@ -441,7 +457,7 @@ void selftest::RunRubberBandTests(Context& ctx)
         box.EndDrag();
         const QRectF stretched = box.GroupRect();
         ctx.Check(qAbs(stretched.height() - frame.height()) < 0.5 && stretched.width() > frame.width() + 1.0,
-                  QStringLiteral("拖边手柄只动一个轴"),
+                  QStringLiteral("An edge handle moves one axis only"),
                   QStringLiteral("w=%1->%2 h=%3->%4")
                       .arg(frame.width())
                       .arg(stretched.width())
@@ -457,7 +473,7 @@ void selftest::RunRubberBandTests(Context& ctx)
         box.EndDrag();
         const QRectF freeScaled = box.GroupRect();
         ctx.Check(qAbs(freeScaled.width() / frame.width() - freeScaled.height() / frame.height()) > 0.05,
-                  QStringLiteral("不按 Shift 拖角是非等比（两轴各自跟随）"),
+                  QStringLiteral("Dragging a corner without Shift is non-proportional"),
                   QStringLiteral("sx=%1 sy=%2")
                       .arg(freeScaled.width() / frame.width())
                       .arg(freeScaled.height() / frame.height()));
@@ -471,7 +487,7 @@ void selftest::RunRubberBandTests(Context& ctx)
         box.EndDrag();
         const QRectF shiftScaled = box.GroupRect();
         ctx.Check(qAbs(shiftScaled.width() / frame.width() - shiftScaled.height() / frame.height()) < 0.01,
-                  QStringLiteral("Shift 拖角两手缩放比一致"),
+                  QStringLiteral("Shift makes both axes scale alike"),
                   QStringLiteral("sx=%1 sy=%2")
                       .arg(shiftScaled.width() / frame.width())
                       .arg(shiftScaled.height() / frame.height()));
@@ -507,16 +523,17 @@ void selftest::RunRubberBandTests(Context& ctx)
         const qreal angleAfter = QLineF(leftCenterAfter, rightCenterAfter).angle();
         const qreal angleDrift = qAbs(angleAfter - angleBefore) > 180.0 ? 360.0 - qAbs(angleAfter - angleBefore)
                                                                         : qAbs(angleAfter - angleBefore);
-        ctx.Check(qAbs(distanceAfter - distanceBefore) < 0.5, QStringLiteral("组旋转后成员中心间距不变"),
+        ctx.Check(qAbs(distanceAfter - distanceBefore) < 0.5,
+                  QStringLiteral("Rotating the group keeps member centre distances"),
                   QStringLiteral("before=%1 after=%2").arg(distanceBefore).arg(distanceAfter));
-        ctx.Check(qAbs(angleDrift - turn) < 0.5, QStringLiteral("组旋转后成员连线夹角按同一角度转过"),
+        ctx.Check(qAbs(angleDrift - turn) < 0.5, QStringLiteral("The member axis turns by the same angle"),
                   QStringLiteral("before=%1 after=%2 drift=%3").arg(angleBefore).arg(angleAfter).arg(angleDrift));
         // RotationAngle / SetRotationAngle 是角度制（与单图元旋转手柄同一口径），
         // 组旋转必须给成员加上与指针同一角度的度数，而不是把弧度塞进去。
         const qreal leftTurn = boxLeft->RotationAngle();
         const qreal rightTurn = boxRight->RotationAngle();
         ctx.Check(qAbs(leftTurn - turn) < 0.5 && qAbs(leftTurn - rightTurn) < 0.5,
-                  QStringLiteral("组旋转给每个成员加上同一个角度（角度制）"),
+                  QStringLiteral("Each member gains the same angle in degrees"),
                   QStringLiteral("left=%1 right=%2").arg(leftTurn).arg(rightTurn));
 
         // 再转 15°：角度累加到 45°，成员间距仍不变（刚体性不随多次拖动退化）。
@@ -533,7 +550,7 @@ void selftest::RunRubberBandTests(Context& ctx)
             boxRight->pos() + QPointF(boxRight->ContentSize().width() / 2.0, boxRight->ContentSize().height() / 2.0);
         ctx.Check(qAbs(boxLeft->RotationAngle() - (turn + 15.0)) < 1.0 &&
                       qAbs(QLineF(leftCenterFinal, rightCenterFinal).length() - distanceBefore) < 0.5,
-                  QStringLiteral("组旋转二次拖动角度累加、成员间距保持"),
+                  QStringLiteral("A second rotate drag accumulates and keeps distances"),
                   QStringLiteral("angle=%1 distance=%2 expected=%3")
                       .arg(boxLeft->RotationAngle())
                       .arg(QLineF(leftCenterFinal, rightCenterFinal).length())

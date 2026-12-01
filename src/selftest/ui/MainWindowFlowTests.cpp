@@ -82,6 +82,15 @@
 #include <QtMath>
 #include <cstdlib>
 
+namespace {
+
+QString MWText(const char* source)
+{
+    return QCoreApplication::translate("MainWindow", source);
+}
+
+} // namespace
+
 
 void selftest::RunMainWindowFlowTests(Context& ctx)
 {
@@ -96,13 +105,14 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
         auto* modeBar = window.findChild<QToolBar*>(QStringLiteral("ModeToolBar"));
         if (modeBar) {
             // 需求：支持中英文界面，默认系统语言，可在设置里切换。
-            ctx.Check(UiText(QStringLiteral("New canvas")) == QStringLiteral("新建画布"),
-                      QStringLiteral("中文界面下英文源串显示为中文"));
+            ctx.Check(UiText(QStringLiteral("New canvas")) == MWText("New canvas"),
+                      QStringLiteral("English source strings show in Chinese under the Chinese UI"));
             UiOverrideLanguage(UiLanguage::ENGLISH);
             ctx.Check(UiText(QStringLiteral("New canvas")) == QStringLiteral("New canvas") &&
                           UiText(QStringLiteral("Hexagon")) == QStringLiteral("Hexagon") &&
                           UiText(QStringLiteral("View mode")) == QStringLiteral("View mode"),
-                      QStringLiteral("英文界面下显示英文源串"), UiText(QStringLiteral("New canvas")));
+                      QStringLiteral("English source strings show under the English UI"),
+                      UiText(QStringLiteral("New canvas")));
             UiRetranslateWidgetTree(&window);
             QStringList englishOrder;
             for (QAction* action : modeBar->actions()) {
@@ -114,7 +124,8 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                           englishOrder.contains(QStringLiteral("Edit mode")) &&
                           englishOrder.contains(QStringLiteral("Brush mode")) &&
                           !englishOrder.contains(QStringLiteral("Text mode")),
-                      QStringLiteral("模式栏只剩查看/编辑/画笔三个模式"), englishOrder.join(QStringLiteral(" / ")));
+                      QStringLiteral("The mode bar keeps only view / edit / brush"),
+                      englishOrder.join(QStringLiteral(" / ")));
             QMenu* boolMenu = window.findChild<QMenu*>(QStringLiteral("BoolMenu"));
             QStringList boolTexts;
             if (boolMenu) {
@@ -131,7 +142,8 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                           boolTexts.contains(QStringLiteral("Subtract (S)")) &&
                           boolTexts.contains(QStringLiteral("Fragment (F)")) &&
                           boolTexts.contains(QStringLiteral("Split along line (L)")),
-                      QStringLiteral("合并图元及子功能切英文后保留快捷键后缀"), boolTexts.join(QStringLiteral(" / ")));
+                      QStringLiteral("Switching to English keeps the shortcut suffix on merge and its sub-commands"),
+                      boolTexts.join(QStringLiteral(" / ")));
             UiOverrideLanguage(UiLanguage::CHINESE);
             UiRetranslateWidgetTree(&window);
 
@@ -145,21 +157,23 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
             const QString firstShapeText =
                 shapeMenu && !shapeMenu->actions().isEmpty() ? shapeMenu->actions().at(0)->text() : QString();
             ctx.Check(firstModeText == QStringLiteral("View mode") && firstShapeText == QStringLiteral("Rectangle"),
-                      QStringLiteral("切换语言后主界面立即变为英文"),
+                      QStringLiteral("The main UI turns English right after the switch"),
                       QStringLiteral("%1 / %2").arg(firstModeText, firstShapeText));
             SetUiLanguageSetting(originalSetting);
             UiOverrideLanguage(UiLanguage::CHINESE);
             window.ApplyUiLanguage();
-            ctx.Check(modeBar->actions().at(0)->text() == QStringLiteral("查看模式"),
-                      QStringLiteral("切回中文后界面恢复中文"));
+            ctx.Check(modeBar->actions().at(0)->text() == MWText("View mode"),
+                      QStringLiteral("Switching back restores Chinese"));
 
             // 线稿化模块已改成标准 tr()：译文走各自类名的上下文，中文界面下必须仍是中文。
             {
                 LineArtDialog lineArtDialog{AppSettings()};
                 QGroupBox* group = lineArtDialog.findChild<QGroupBox*>();
-                ctx.Check(lineArtDialog.windowTitle() == QStringLiteral("图片线稿化") && group &&
-                              group->title() == QStringLiteral("图片线稿化"),
-                          QStringLiteral("线稿化对话框的 tr() 文本在中文界面显示中文"),
+                ctx.Check(lineArtDialog.windowTitle() ==
+                                  QCoreApplication::translate("LineArtDialog", "Image outline tracing") &&
+                              group &&
+                              group->title() == QCoreApplication::translate("LineArtDialog", "Image outline tracing"),
+                          QStringLiteral("Line-art dialog tr() text shows Chinese under the Chinese UI"),
                           QStringLiteral("title=%1 group=%2")
                               .arg(lineArtDialog.windowTitle(), group ? group->title() : QString()));
 
@@ -167,8 +181,8 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                 for (QAction* action : window.findChildren<QAction*>()) {
                     actionTexts.append(action->text());
                 }
-                ctx.Check(actionTexts.contains(QStringLiteral("导入图片线稿化")),
-                          QStringLiteral("主界面线稿化入口的 tr() 文本显示中文"));
+                ctx.Check(actionTexts.contains(MWText("Import outline image")),
+                          QStringLiteral("The main UI line-art entry tr() text shows Chinese"));
             }
 
             // 设置弹窗的语言下拉：选 English 后 Language() 返回 English。
@@ -179,7 +193,7 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                     const int englishIndex = combo->findData(static_cast<int>(UiLanguage::ENGLISH));
                     combo->setCurrentIndex(englishIndex);
                     ctx.Check(dialog.Language() == UiLanguage::ENGLISH,
-                              QStringLiteral("设置弹窗可以选中 English 并返回该语言"),
+                              QStringLiteral("The settings dialog can pick English and returns that language"),
                               QStringLiteral("index=%1 language=%2")
                                   .arg(englishIndex)
                                   .arg(static_cast<int>(dialog.Language())));
@@ -191,7 +205,8 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
             {
                 AppSettings defaults;
                 CanvasScene freshScene;
-                ctx.Check(!defaults.showGrid && !freshScene.ShowGrid(), QStringLiteral("初始设置默认不显示辅助网格"),
+                ctx.Check(!defaults.showGrid && !freshScene.ShowGrid(),
+                          QStringLiteral("Settings start with the helper grid off"),
                           QStringLiteral("settings=%1 scene=%2").arg(defaults.showGrid).arg(freshScene.ShowGrid()));
             }
 
@@ -199,7 +214,7 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
             {
                 const QString configPath = AppSettings::SettingsFilePath();
                 ctx.Check(configPath.endsWith(QStringLiteral("StoryBoard.ini")),
-                          QStringLiteral("配置文件是纯文本 StoryBoard.ini"), configPath);
+                          QStringLiteral("The config file is plain-text StoryBoard.ini"), configPath);
                 // 本段会真写磁盘配置：先备份原文件，结束时还原，
                 // 否则会污染同进程后续用例与用户自己的设置（画笔色、宽度等）。
                 QByteArray originalConfig;
@@ -224,7 +239,7 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                 written.lineArtAdjacentMerge = 30;
                 written.lineArtMinRegionArea = 40;
                 ctx.Check(written.Save() && QFileInfo::exists(configPath),
-                          QStringLiteral("设置参数写入 StoryBoard.ini"), configPath);
+                          QStringLiteral("Settings are written into StoryBoard.ini"), configPath);
 
                 AppSettings reloaded;
                 reloaded.Load();
@@ -236,7 +251,7 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                     reloaded.lineArtPaletteMerge == written.lineArtPaletteMerge &&
                     reloaded.lineArtAdjacentMerge == written.lineArtAdjacentMerge &&
                     reloaded.lineArtMinRegionArea == written.lineArtMinRegionArea;
-                ctx.Check(same, QStringLiteral("重新读取后各设置参数与写入时一致"),
+                ctx.Check(same, QStringLiteral("Re-reading yields the same settings"),
                           QStringLiteral("width=%1 smoothing=%2 grid=%3 levels=%4 minArea=%5")
                               .arg(reloaded.brushWidth)
                               .arg(reloaded.strokeSmoothing)
@@ -247,12 +262,12 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                 // 语言与其它设置共用一份文件，写语言不能把已保存的参数冲掉。
                 ctx.Check(AppSettings::SetLanguageSetting(QStringLiteral("en")) &&
                               AppSettings::LanguageSetting() == QStringLiteral("en"),
-                          QStringLiteral("界面语言写入同一份配置文件"));
+                          QStringLiteral("The UI language goes into the same file"));
                 AppSettings afterLanguage;
                 afterLanguage.Load();
                 ctx.Check(afterLanguage.brushWidth == 37 && afterLanguage.lineArtColorLevels == 9 &&
                               afterLanguage.lineArtMinRegionArea == 40,
-                          QStringLiteral("写语言后其它设置仍然保留"),
+                          QStringLiteral("Writing the language keeps the other settings"),
                           QStringLiteral("width=%1 levels=%2")
                               .arg(afterLanguage.brushWidth)
                               .arg(afterLanguage.lineArtColorLevels));
@@ -264,26 +279,26 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                     shortcutSettings.Load();
                     const QMap<QString, QString> originalShortcuts = shortcutSettings.shortcutOverrides;
                     shortcutSettings.shortcutOverrides.insert(QStringLiteral("Alt+F4"), QStringLiteral("Ctrl+Alt+Q"));
-                    ctx.Check(shortcutSettings.Save(), QStringLiteral("自定义快捷键写入配置文件"));
+                    ctx.Check(shortcutSettings.Save(), QStringLiteral("Custom shortcuts are written into the file"));
                     AppSettings shortcutReloaded;
                     shortcutReloaded.Load();
                     ctx.Check(shortcutReloaded.shortcutOverrides.value(QStringLiteral("Alt+F4")) ==
                                   QStringLiteral("Ctrl+Alt+Q"),
-                              QStringLiteral("自定义快捷键能重新读回"));
+                              QStringLiteral("Custom shortcuts read back"));
                     {
                         MainWindow shortcutWindow;
                         QAction* quitAction = nullptr;
                         for (QAction* action : shortcutWindow.findChildren<QAction*>()) {
-                            if (action->text() == QStringLiteral("退出")) {
+                            if (action->text() == MWText("Quit")) {
                                 quitAction = action;
                                 break;
                             }
                         }
                         ctx.Check(quitAction && quitAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+Alt+Q")),
-                                  QStringLiteral("自定义快捷键在启动时生效"),
+                                  QStringLiteral("Custom shortcuts apply at start-up"),
                                   quitAction ? quitAction->shortcut().toString() : QString());
                         ctx.Check(quitAction && quitAction->statusTip().contains(QStringLiteral("Ctrl+Alt+Q")),
-                                  QStringLiteral("改键后状态栏提示同步"),
+                                  QStringLiteral("The status bar hint follows the rebind"),
                                   quitAction ? quitAction->statusTip() : QString());
                     }
                     shortcutSettings.shortcutOverrides = originalShortcuts;
@@ -328,7 +343,7 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                     fromDialog.Load();
                     ctx.Check(dialogSeen && dialogUpdated && fromDialog.lineArtColorLevels == 8 &&
                                   fromDialog.lineArtMinRegionArea == 56,
-                              QStringLiteral("设置弹窗里的线稿化参数回写并持久化"),
+                              QStringLiteral("Line-art settings from the dialog are written back and persist"),
                               QStringLiteral("seen=%1 ok=%2 levels=%3 minArea=%4")
                                   .arg(dialogSeen)
                                   .arg(dialogUpdated)
@@ -350,7 +365,7 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                     AppSettings afterClose;
                     afterClose.Load();
                     ctx.Check(closed && !afterClose.windowGeometry.isEmpty(),
-                              QStringLiteral("关闭窗口时把窗口几何写进配置文件"),
+                              QStringLiteral("Closing writes the window geometry into the file"),
                               QStringLiteral("closed=%1 bytes=%2").arg(closed).arg(afterClose.windowGeometry.size()));
                 }
 
@@ -375,14 +390,14 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
             if (!menu) {
                 continue;
             }
-            if (menu->title() == QStringLiteral("文件(&F)")) {
+            if (menu->title() == MWText("&File")) {
                 fileMenu = menu;
-            } else if (menu->title() == QStringLiteral("画布(&C)")) {
+            } else if (menu->title() == MWText("&Canvas")) {
                 canvasMenuGone = false;
             }
         }
         // 需求：画布菜单已并入插入菜单，菜单栏不再有画布一级菜单。
-        ctx.Check(canvasMenuGone, QStringLiteral("菜单栏不再单独出现画布菜单"));
+        ctx.Check(canvasMenuGone, QStringLiteral("No standalone canvas menu remains"));
         if (fileMenu) {
             QStringList entries;
             for (QAction* action : fileMenu->actions()) {
@@ -390,20 +405,21 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                     entries.append(action->text());
                 }
             }
-            ctx.Check(!entries.contains(QStringLiteral("插入图片…")) && !entries.contains(QStringLiteral("导入图片…")),
-                      QStringLiteral("插入图片只在插入菜单出现"), entries.join(QStringLiteral(" / ")));
+            ctx.Check(!entries.contains(MWText("Insert images…")) && !entries.contains(QStringLiteral("Import image…")),
+                      QStringLiteral("Insert images appears only in the insert menu"),
+                      entries.join(QStringLiteral(" / ")));
         }
 
         // 需求：画板不再作为父菜单存在，它的设置、最近画布与画布文件夹直接并入文件菜单。
         bool boardTopLevel = false;
         for (QAction* action : window.menuBar()->actions()) {
             QMenu* menu = action ? action->menu() : nullptr;
-            if (menu && menu->title() == QStringLiteral("画板(&B)")) {
+            if (menu && menu->title() == MWText("&Board")) {
                 boardTopLevel = true;
             }
         }
         ctx.Check(!boardTopLevel && window.findChild<QMenu*>(QStringLiteral("BoardMenu")) == nullptr,
-                  QStringLiteral("菜单栏不再出现画板菜单及其子菜单对象"));
+                  QStringLiteral("No board menu or its submenus remain"));
         if (fileMenu) {
             const QList<QAction*> fileActions = fileMenu->actions();
             int settingsIndex = -1;
@@ -415,13 +431,14 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                     continue;
                 }
                 entries.append(action->text());
-                if (action->text() == QStringLiteral("设置…")) {
+                if (action->text() == MWText("Settings…")) {
                     settingsIndex = i;
-                } else if (action->text() == QStringLiteral("打开画布文件夹")) {
+                } else if (action->text() == MWText("Open canvases folder")) {
                     folderIndex = i;
                 }
             }
-            ctx.Check(settingsIndex >= 0 && folderIndex >= 0, QStringLiteral("设置与画布文件夹直接出现在文件菜单"),
+            ctx.Check(settingsIndex >= 0 && folderIndex >= 0,
+                      QStringLiteral("Settings and the canvases folder sit straight in the file menu"),
                       entries.join(QStringLiteral(" / ")));
         }
 
@@ -433,7 +450,7 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
             }
         }
         ctx.Check(insertTextAction && insertTextAction->shortcut() == QKeySequence(QStringLiteral("T")),
-                  QStringLiteral("插入文字动作绑定 T 且不在模式组里"));
+                  QStringLiteral("The insert text action binds T and stays out of the mode group"));
         QUndoStack* undoStack = window.Scene()->UndoStack();
         const int undoBefore = undoStack ? undoStack->count() : 0;
         if (insertTextAction) {
@@ -443,7 +460,7 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
             window.View()->EndTextEdit();
             QApplication::processEvents();
             ctx.Check(window.Scene()->CanvasItemCount() == 0 && (!undoStack || undoStack->count() == undoBefore),
-                      QStringLiteral("空正文内联输入不留下图元也不进撤销栈"),
+                      QStringLiteral("An empty inline text leaves no item and no undo record"),
                       QStringLiteral("count=%1 undo=%2")
                           .arg(window.Scene()->CanvasItemCount())
                           .arg(undoStack ? undoStack->count() : -1));
@@ -453,44 +470,45 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
         }
         QApplication::processEvents();
         auto* inlineEditor = window.View()->findChild<QTextEdit*>(QStringLiteral("CanvasTextEditor"));
-        ctx.Check(inlineEditor != nullptr, QStringLiteral("插入文字直接在画布上开内联输入框"));
+        ctx.Check(inlineEditor != nullptr, QStringLiteral("Insert text opens the inline editor right on the canvas"));
         if (inlineEditor) {
-            inlineEditor->setPlainText(QStringLiteral("内联正文"));
+            inlineEditor->setPlainText(QStringLiteral("Inline body"));
             QApplication::processEvents();
         }
         window.View()->EndTextEdit();
         QApplication::processEvents();
 
-        ctx.Check(window.Scene()->CanvasItemCount() == 1, QStringLiteral("主窗口插入文字端到端创建图元"));
+        ctx.Check(window.Scene()->CanvasItemCount() == 1, QStringLiteral("Inserting text end to end creates an item"));
         TextItem* createdText = nullptr;
         if (window.Scene()->CanvasItemCount() == 1) {
             createdText = dynamic_cast<TextItem*>(window.Scene()->CanvasItems().constFirst());
         }
-        ctx.Check(createdText && createdText->TextContent() == QStringLiteral("内联正文"),
-                  QStringLiteral("内联输入的正文成为图元正文"));
+        ctx.Check(createdText && createdText->TextContent() == QStringLiteral("Inline body"),
+                  QStringLiteral("The inline body becomes the item body"));
         ctx.Check(createdText && createdText->TextColor() == window.View()->BrushColor() &&
                       createdText->LayerId() == window.Scene()->ActiveLayerId() &&
                       window.Scene()->LayerHeightsUnique(createdText->LayerId()),
-                  QStringLiteral("主窗口文字使用所选颜色且高度唯一"));
-        ctx.Check(window.View()->mode() == ToolMode::EDIT, QStringLiteral("主窗口插入文字后切到编辑模式"));
+                  QStringLiteral("The text takes the chosen color at a unique height"));
+        ctx.Check(window.View()->mode() == ToolMode::EDIT, QStringLiteral("Inserting text switches to edit mode"));
 
         QAction* heightUpAction = nullptr;
         QAction* heightDownAction = nullptr;
         const QList<QAction*> windowActions = window.findChildren<QAction*>();
         for (QAction* action : windowActions) {
-            if (action->text().startsWith(QStringLiteral("高度 +1"))) {
+            if (action->text().startsWith(MWText("Height +1 (stack up)"))) {
                 heightUpAction = action;
-            } else if (action->text().startsWith(QStringLiteral("高度 -1"))) {
+            } else if (action->text().startsWith(MWText("Height -1 (stack down)"))) {
                 heightDownAction = action;
             }
         }
         ctx.Check(heightUpAction && heightUpAction->shortcut() == QKeySequence(Qt::Key_BracketRight) &&
                       heightDownAction && heightDownAction->shortcut() == QKeySequence(Qt::Key_BracketLeft),
-                  QStringLiteral("编辑菜单提供 ] / [ 高度快捷键"));
+                  QStringLiteral("The edit menu exposes the ] / [ height shortcuts"));
         // 菜单文字里不该再手写方括号：QAction 自己会把快捷键显示在右侧，写一遍就成了两份。
         ctx.Check(heightUpAction && !heightUpAction->text().contains(QLatin1Char(']')) && heightDownAction &&
                       !heightDownAction->text().contains(QLatin1Char('[')),
-                  QStringLiteral("高度菜单项文字不再自带方括号"), heightUpAction ? heightUpAction->text() : QString());
+                  QStringLiteral("The height entries carry no literal brackets"),
+                  heightUpAction ? heightUpAction->text() : QString());
 
         if (createdText) {
             createdText->setSelected(true);
@@ -499,9 +517,11 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
         if (createdText && heightUpAction && heightDownAction) {
             const int heightBeforeShortcut = createdText->ZOrder();
             heightUpAction->trigger();
-            ctx.Check(createdText->ZOrder() == heightBeforeShortcut + 1, QStringLiteral("] 快捷键提升选中图元高度"));
+            ctx.Check(createdText->ZOrder() == heightBeforeShortcut + 1,
+                      QStringLiteral("] raises the selected item height"));
             heightDownAction->trigger();
-            ctx.Check(createdText->ZOrder() == heightBeforeShortcut, QStringLiteral("[ 快捷键降低选中图元高度"));
+            ctx.Check(createdText->ZOrder() == heightBeforeShortcut,
+                      QStringLiteral("[ lowers the selected item height"));
         }
 
         // 双击只做单选：查看模式不选中，编辑模式只单选该图元，任何模式都不弹窗。
@@ -514,7 +534,8 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                                         Qt::LeftButton, Qt::NoModifier);
             QApplication::sendEvent(window.View()->viewport(), &textDoubleClick);
             QApplication::processEvents();
-            ctx.Check(QApplication::activeModalWidget() == nullptr, QStringLiteral("查看模式双击不再打开属性窗"));
+            ctx.Check(QApplication::activeModalWidget() == nullptr,
+                      QStringLiteral("View-mode double-click no longer opens the property window"));
 
             window.View()->SetMode(ToolMode::EDIT);
             QApplication::processEvents();
@@ -525,7 +546,7 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
             QApplication::sendEvent(window.View()->viewport(), &editDoubleClick);
             QApplication::processEvents();
             ctx.Check(createdText->isSelected() && window.Scene()->selectedItems().size() == 1,
-                      QStringLiteral("编辑模式双击只单选该图元"));
+                      QStringLiteral("Edit-mode double-click only selects that item"));
         }
     }
 }

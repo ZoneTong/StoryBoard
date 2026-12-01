@@ -45,18 +45,18 @@ void selftest::RunPolygonJsonTests(Context& ctx)
     loaded->FromJson(json);
     const QSizeF restored = loaded->ContentSize();
     ctx.Check(qAbs(restored.width() - 240.0) < 0.01 && qAbs(restored.height() - 180.0) < 0.01,
-              QStringLiteral("缩放过的多边形存读后保持显示尺寸"),
+              QStringLiteral("A scaled polygon keeps its display size through save and load"),
               QStringLiteral("%1x%2").arg(restored.width(), 0, 'f', 2).arg(restored.height(), 0, 'f', 2));
     // 几何轮廓按内容尺寸/设计尺寸拉伸：这一条同时证明设计尺寸仍是 100×100 的基准。
     const QRectF restoredOutline = loaded->OutlineShape().boundingRect();
     ctx.Check(qAbs(restoredOutline.width() - 240.0) < 0.01 && qAbs(restoredOutline.height() - 180.0) < 0.01,
-              QStringLiteral("多边形几何按落盘尺寸拉伸"),
+              QStringLiteral("Its geometry stretches by the stored size"),
               QStringLiteral("%1x%2").arg(restoredOutline.width(), 0, 'f', 2).arg(restoredOutline.height(), 0, 'f', 2));
 
     const QRectF afterScene = loaded->mapRectToScene(loaded->ContentRect());
     ctx.Check(qAbs(afterScene.width() - beforeScene.width()) < 0.01 &&
                   qAbs(afterScene.height() - beforeScene.height()) < 0.01,
-              QStringLiteral("多边形存读后外框尺寸不变"),
+              QStringLiteral("The frame size is unchanged"),
               QStringLiteral("%1x%2 -> %3x%4")
                   .arg(beforeScene.width(), 0, 'f', 2)
                   .arg(beforeScene.height(), 0, 'f', 2)
@@ -71,7 +71,7 @@ void selftest::RunPolygonJsonTests(Context& ctx)
     legacyItem.FromJson(legacy);
     const QRectF legacyOutline = legacyItem.OutlineShape().boundingRect();
     ctx.Check(qAbs(legacyItem.ContentSize().width() - 240.0) < 0.01 && qAbs(legacyOutline.width() - 240.0) < 0.01,
-              QStringLiteral("缺设计尺寸的旧多边形按显示尺寸对齐基准"),
+              QStringLiteral("A legacy polygon without design size aligns by display size"),
               QStringLiteral("size=%1 outline=%2")
                   .arg(legacyItem.ContentSize().width(), 0, 'f', 2)
                   .arg(legacyOutline.width(), 0, 'f', 2));

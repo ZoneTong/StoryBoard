@@ -56,9 +56,11 @@ void selftest::RunCanvasOcclusionBoundaryTests(Context& ctx)
     const QColor overlapPixel = blendImage.pixelColor(140, 90);
     const QColor lowerOnlyPixel = blendImage.pixelColor(60, 60);
     ctx.Check(
-        overlapPixel.green() > 60 && overlapPixel.blue() > 150, QStringLiteral("遮挡处完全不透，只显示上层颜色与背景"),
+        overlapPixel.green() > 60 && overlapPixel.blue() > 150,
+        QStringLiteral("The overlap is fully opaque, showing only the top color"),
         QStringLiteral("overlap=%1,%2,%3").arg(overlapPixel.red()).arg(overlapPixel.green()).arg(overlapPixel.blue()));
-    ctx.Check(lowerOnlyPixel.red() > 200 && lowerOnlyPixel.green() < 80, QStringLiteral("未被遮挡的部分仍显示下层颜色"),
+    ctx.Check(lowerOnlyPixel.red() > 200 && lowerOnlyPixel.green() < 80,
+              QStringLiteral("The uncovered part still shows the lower color"),
               QStringLiteral("lower=%1,%2,%3")
                   .arg(lowerOnlyPixel.red())
                   .arg(lowerOnlyPixel.green())
@@ -83,7 +85,7 @@ void selftest::RunCanvasOcclusionBoundaryTests(Context& ctx)
         textScene.AttachItem(rectangle);
 
         auto* text = new TextItem;
-        text->SetTextFormat(QStringLiteral("文字"), QFont(QStringLiteral("Microsoft YaHei"), 24), QColor(Qt::black));
+        text->SetTextFormat(QStringLiteral("Text"), QFont(QStringLiteral("Microsoft YaHei"), 24), QColor(Qt::black));
         text->setPos(QPointF(100, 100));
         textScene.AttachItem(text);
 
@@ -107,7 +109,7 @@ void selftest::RunCanvasOcclusionBoundaryTests(Context& ctx)
             }
         }
         ctx.Check(whiteHoles == 0 && yellowFill > 1000,
-                  QStringLiteral("文字覆盖在有填充矩形上时不在字形后留下白色孔洞"),
+                  QStringLiteral("Filled text over a rectangle leaves no white holes behind its glyphs"),
                   QStringLiteral("white=%1 yellow=%2").arg(whiteHoles).arg(yellowFill));
     }
 
@@ -136,7 +138,7 @@ void selftest::RunCanvasOcclusionBoundaryTests(Context& ctx)
             viewLowerColor = viewImage.pixelColor(viewLowerPoint);
         }
         ctx.Check(viewOverlapColor.green() > 60 && viewOverlapColor.blue() > 150,
-                  QStringLiteral("真实视图中的遮挡处同样完全不透"),
+                  QStringLiteral("The real view is equally opaque at the overlap"),
                   QStringLiteral("view=%1,%2,%3 point=%4,%5")
                       .arg(viewOverlapColor.red())
                       .arg(viewOverlapColor.green())
@@ -144,7 +146,7 @@ void selftest::RunCanvasOcclusionBoundaryTests(Context& ctx)
                       .arg(viewPoint.x())
                       .arg(viewPoint.y()));
         ctx.Check(viewLowerColor.red() > 200 && viewLowerColor.green() < 80,
-                  QStringLiteral("真实视图中未被遮挡的部分仍显示下层颜色"),
+                  QStringLiteral("The real view keeps the lower color outside the overlap"),
                   QStringLiteral("viewLower=%1,%2,%3")
                       .arg(viewLowerColor.red())
                       .arg(viewLowerColor.green())
@@ -179,7 +181,7 @@ void selftest::RunCanvasOcclusionBoundaryTests(Context& ctx)
         const QColor hollowPixel = hollowImage.pixelColor(150, 110);
         ctx.Check(
             hollowPixel.red() > 200 && hollowPixel.green() < 120,
-            QStringLiteral("无填充图形的内部不遮挡下层，下层颜色照常可见"),
+            QStringLiteral("An unfilled shape hides nothing inside"),
             QStringLiteral("pixel=%1,%2,%3").arg(hollowPixel.red()).arg(hollowPixel.green()).arg(hollowPixel.blue()));
 
         auto* pattern = ShapeFactory::Create(ShapeType::RECTANGLE);
@@ -218,7 +220,7 @@ void selftest::RunCanvasOcclusionBoundaryTests(Context& ctx)
             }
         }
         ctx.Check(lowerVisible > 0 && patternLines > 0,
-                  QStringLiteral("纹理填充不遮挡下层：空隙里透出下层颜色，线条仍然画在上层"),
+                  QStringLiteral("Hatch fill lets the lower color through while the lines stay on top"),
                   QStringLiteral("lowerVisible=%1 lines=%2").arg(lowerVisible).arg(patternLines));
 
         // 反过来：纯色填充（含半透明）压住纹理填充的下层时，下层纹理必须完全消失。
@@ -257,7 +259,8 @@ void selftest::RunCanvasOcclusionBoundaryTests(Context& ctx)
                 }
             }
         }
-        ctx.Check(textureLeaked == 0 && solidPixels > 0, QStringLiteral("纯色填充也遮挡下层纹理，重叠处只剩纯色"),
+        ctx.Check(textureLeaked == 0 && solidPixels > 0,
+                  QStringLiteral("A solid fill covers the lower hatch, leaving only the solid color"),
                   QStringLiteral("leaked=%1 solid=%2").arg(textureLeaked).arg(solidPixels));
     }
 
@@ -269,13 +272,13 @@ void selftest::RunCanvasOcclusionBoundaryTests(Context& ctx)
     const QRectF grownCanvas = initialCanvas.adjusted(-240, -160, 320, 260);
     canvasScene.SetCanvasRectWithUndo(grownCanvas);
     ctx.Check(canvasScene.CanvasRect() == grownCanvas && canvasScene.CanvasOrigin() == grownCanvas.topLeft(),
-              QStringLiteral("画板可向四边拉伸扩大"));
+              QStringLiteral("The board stretches out on all sides"));
     const QRectF shrunkCanvas(grownCanvas.left() + 120, grownCanvas.top() + 90, grownCanvas.width() - 240,
                               grownCanvas.height() - 180);
     canvasScene.SetCanvasRectWithUndo(shrunkCanvas);
-    ctx.Check(canvasScene.CanvasRect() == shrunkCanvas, QStringLiteral("画板可裁剪缩小"));
+    ctx.Check(canvasScene.CanvasRect() == shrunkCanvas, QStringLiteral("The board crops smaller"));
     canvasUndo.undo();
-    ctx.Check(canvasScene.CanvasRect() == grownCanvas, QStringLiteral("画板尺寸调整可撤销"));
+    ctx.Check(canvasScene.CanvasRect() == grownCanvas, QStringLiteral("The board resize can be undone"));
 
     CanvasView canvasView(&canvasScene);
     canvasView.resize(1200, 800);
@@ -292,30 +295,30 @@ void selftest::RunCanvasOcclusionBoundaryTests(Context& ctx)
     QApplication::processEvents();
     ctx.Check(canvasScene.CanvasRect().width() > canvasBeforeDrag.width() + 5.0 &&
                   qFuzzyCompare(canvasScene.CanvasRect().left(), canvasBeforeDrag.left()),
-              QStringLiteral("拖动右边缘手柄可扩大画板"),
+              QStringLiteral("Dragging the right edge handle grows the board"),
               QStringLiteral("before=%1x%2 after=%3x%4")
                   .arg(canvasBeforeDrag.width())
                   .arg(canvasBeforeDrag.height())
                   .arg(canvasScene.CanvasRect().width())
                   .arg(canvasScene.CanvasRect().height()));
     ctx.Check(canvasUndo.index() == commandsBeforeDrag + 1 && canvasUndo.count() == commandsBeforeDrag + 1,
-              QStringLiteral("画板边缘拖动只生成一条撤销记录"),
+              QStringLiteral("The edge drag lands one record"),
               QStringLiteral("index before=%1 after=%2").arg(commandsBeforeDrag).arg(canvasUndo.index()));
 
     const QJsonObject canvasRoot = canvasScene.ToJson();
     CanvasScene canvasLoaded;
     QString canvasError;
     ctx.Check(canvasLoaded.FromJson(canvasRoot, &canvasError) && canvasLoaded.CanvasRect() == canvasScene.CanvasRect(),
-              QStringLiteral("画板原点随画布保存"), canvasError);
+              QStringLiteral("The board origin saves with the canvas"), canvasError);
 
     // 需求 10：锁定状态随画布保存。
     CanvasScene lockScene;
     lockScene.SetMode(ToolMode::EDIT);
     const int lockLayerId = lockScene.ActiveLayerId();
-    ctx.Check(lockScene.SetLayerLocked(lockLayerId, true), QStringLiteral("锁定图层用于序列化测试"));
+    ctx.Check(lockScene.SetLayerLocked(lockLayerId, true), QStringLiteral("a locked layer for the serialisation test"));
     const QJsonObject lockRoot = lockScene.ToJson();
     CanvasScene lockLoaded;
     QString lockError;
     ctx.Check(lockLoaded.FromJson(lockRoot, &lockError) && lockLoaded.IsLayerLocked(lockLoaded.ActiveLayerId()),
-              QStringLiteral("图层锁定状态随画布保存"), lockError);
+              QStringLiteral("The layer lock saves with the canvas"), lockError);
 }

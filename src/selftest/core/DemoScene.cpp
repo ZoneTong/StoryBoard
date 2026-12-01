@@ -90,11 +90,11 @@ void Populate(CanvasScene& scene)
     background.color = QColor(QStringLiteral("#F7F3EA"));
     scene.SetCanvasBackground(background);
 
-    scene.AddLayerWithUndo(QStringLiteral("分镜框"));
+    scene.AddLayerWithUndo(QStringLiteral("Frame box"));
     const int frameLayer = scene.ActiveLayerId();
-    scene.AddLayerWithUndo(QStringLiteral("镜头画面"));
+    scene.AddLayerWithUndo(QStringLiteral("Shot view"));
     const int shotLayer = scene.ActiveLayerId();
-    scene.AddLayerWithUndo(QStringLiteral("注释与标题"));
+    scene.AddLayerWithUndo(QStringLiteral("Notes and title"));
     const int inkLayer = scene.ActiveLayerId();
     scene.RemoveLayerWithUndo(CanvasScene::BackgroundLayerId + 1);
     scene.SetActiveLayer(inkLayer);
@@ -104,7 +104,8 @@ void Populate(CanvasScene& scene)
     titleFont.setBold(true);
     auto* titleItem = new TextItem();
     titleItem->SetLayerId(inkLayer);
-    titleItem->SetTextFormat(QStringLiteral("STORYBOARD  /  分镜画板"), titleFont, QColor(QStringLiteral("#1F2937")));
+    titleItem->SetTextFormat(QStringLiteral("STORYBOARD  /  Storyboard board"), titleFont,
+                             QColor(QStringLiteral("#1F2937")));
     titleItem->SetContentSize(QSizeF(980, 80));
     titleItem->setPos(QPointF(78, 48));
     scene.AttachItem(titleItem);
@@ -112,7 +113,7 @@ void Populate(CanvasScene& scene)
     QFont labelFont(QStringLiteral("Microsoft YaHei UI"));
     labelFont.setPointSize(20);
     labelFont.setBold(true);
-    const QPixmap subtitle = MakeTextImage(QStringLiteral("三个镜头 · 一个下午的故事"),
+    const QPixmap subtitle = MakeTextImage(QStringLiteral("Three shots · one afternoon story"),
                                            QColor(QStringLiteral("#78716C")), labelFont, 720, 40);
     AddImageRect(scene, inkLayer, subtitle, subtitle.size(), QPointF(82, 126));
 
@@ -147,9 +148,9 @@ void Populate(CanvasScene& scene)
 
         QFont captionFont(QStringLiteral("Microsoft YaHei UI"));
         captionFont.setPointSize(16);
-        const QStringList captions = {QStringLiteral("主角推门进入，光从背后打来。"),
-                                      QStringLiteral("发现桌上的旧照片，定格。"),
-                                      QStringLiteral("转身离开，门缓缓合上。")};
+        const QStringList captions = {QStringLiteral("The lead pushes the door open, backlit."),
+                                      QStringLiteral("An old photo on the table, freeze."),
+                                      QStringLiteral("Turns away, the door closes slowly.")};
         const QPixmap caption = MakeTextImage(captions.at(i), QColor(QStringLiteral("#57534E")), captionFont, 420, 34);
         AddImageRect(scene, shotLayer, caption, QSizeF(376, 30), QPointF(panel.left() + 32, panel.bottom() - 40));
     }

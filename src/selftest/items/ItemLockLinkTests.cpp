@@ -22,7 +22,7 @@ RectangleItem* MakeRect(CanvasScene& scene)
 {
     auto* rect = new RectangleItem();
     rect->setPos(QPointF(64.0, 64.0));
-    scene.AddItemsWithUndo({rect}, QStringLiteral("添加矩形"));
+    scene.AddItemsWithUndo({rect}, QStringLiteral("add a rectangle"));
     return rect;
 }
 
@@ -36,16 +36,16 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         scene.SetMode(ToolMode::EDIT);
         RectangleItem* rect = MakeRect(scene);
         rect->SetLocked(true);
-        ctx.Check(scene.IsItemSelectable(rect), QStringLiteral("锁定图元仍可选中"),
+        ctx.Check(scene.IsItemSelectable(rect), QStringLiteral("A locked item can still be selected"),
                   QString::number(scene.IsItemSelectable(rect)));
-        ctx.Check(!scene.IsItemEditable(rect) && !rect->IsEditable(), QStringLiteral("锁定图元不可编辑"),
+        ctx.Check(!scene.IsItemEditable(rect) && !rect->IsEditable(), QStringLiteral("A locked item is not editable"),
                   QString::number(rect->IsEditable()));
         scene.clearSelection();
         rect->setSelected(true);
         scene.DeleteSelected();
-        ctx.Check(rect->scene() == &scene, QStringLiteral("锁定图元不能被删除"), QString());
+        ctx.Check(rect->scene() == &scene, QStringLiteral("A locked item cannot be deleted"), QString());
         rect->SetLocked(false);
-        ctx.Check(scene.IsItemEditable(rect), QStringLiteral("解锁后恢复可编辑"), QString());
+        ctx.Check(scene.IsItemEditable(rect), QStringLiteral("Unlocking restores editing"), QString());
         // 图层锁定后图元既不可选也不可编辑，这条规则由图层可见性段统一覆盖。
     }
 
@@ -60,13 +60,13 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         scene.clearSelection();
         rect->setSelected(true);
         const int changed = scene.SetSelectedItemsLocked(true);
-        ctx.Check(changed == 1 && rect->IsLocked(), QStringLiteral("选中图元锁定成功"),
+        ctx.Check(changed == 1 && rect->IsLocked(), QStringLiteral("The item locks"),
                   QStringLiteral("changed=%1").arg(changed));
         stack.undo();
-        ctx.Check(!rect->IsLocked(), QStringLiteral("撤销锁定"), QString());
+        ctx.Check(!rect->IsLocked(), QStringLiteral("undo the lock"), QString());
         stack.redo();
         ctx.Check(rect->IsLocked() && scene.IsItemSelectable(rect) && !scene.IsItemEditable(rect),
-                  QStringLiteral("重做锁定后可选中不可改"), QString());
+                  QStringLiteral("After redo it selects but does not edit"), QString());
     }
 
     // 3) 链接一条撤销；重复设置同值不产生记录。
@@ -80,14 +80,14 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         scene.clearSelection();
         rect->setSelected(true);
         const QString url = QStringLiteral("https://example.com/a");
-        ctx.Check(scene.SetSelectedItemsLink(url) == 1 && rect->Link() == url, QStringLiteral("设置链接"),
+        ctx.Check(scene.SetSelectedItemsLink(url) == 1 && rect->Link() == url, QStringLiteral("set the link"),
                   rect->Link());
-        ctx.Check(scene.SetSelectedItemsLink(url) == 0, QStringLiteral("同值链接不重复入栈"),
+        ctx.Check(scene.SetSelectedItemsLink(url) == 0, QStringLiteral("The same link value adds no record"),
                   QString::number(stack.count()));
         stack.undo();
-        ctx.Check(rect->Link().isEmpty(), QStringLiteral("撤销链接"), rect->Link());
+        ctx.Check(rect->Link().isEmpty(), QStringLiteral("undo the link"), rect->Link());
         stack.redo();
-        ctx.Check(rect->Link() == url, QStringLiteral("重做链接"), rect->Link());
+        ctx.Check(rect->Link() == url, QStringLiteral("redo the link"), rect->Link());
     }
 
     // 4) 画布上的锁定角标：锁定后在右上角出现深色小锁，解锁后消失。
@@ -108,17 +108,17 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         const QColor before = probePixel();
         rect->SetLocked(true);
         const QColor after = probePixel();
-        ctx.Check(before != after && after.blue() > after.red() - 20, QStringLiteral("锁定图元在画布上画出角标"),
+        ctx.Check(before != after && after.blue() > after.red() - 20, QStringLiteral("A locked item draws its badge"),
                   QStringLiteral("%1 -> %2").arg(before.name(), after.name()));
 
         // 查看模式只显示图元叠加效果：同一个锁定图元不该再带锁角标。
-        ctx.Check(rect->ShowsEditOverlays(), QStringLiteral("编辑模式下锁定角标属于编辑辅助层"));
+        ctx.Check(rect->ShowsEditOverlays(), QStringLiteral("In edit mode the badge belongs to the edit overlay"));
         scene.SetMode(ToolMode::VIEW);
         const QColor viewLocked = probePixel();
         rect->SetLocked(false);
         const QColor viewUnlocked = probePixel();
         ctx.Check(!rect->ShowsEditOverlays() && viewLocked == viewUnlocked,
-                  QStringLiteral("查看模式下锁定图元不画锁角标"),
+                  QStringLiteral("View mode draws no lock badge"),
                   QStringLiteral("%1 vs %2").arg(viewLocked.name(), viewUnlocked.name()));
         scene.SetMode(ToolMode::EDIT);
     }
@@ -139,10 +139,10 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         QCheckBox* lockCheck = panel.findChild<QCheckBox*>(QStringLiteral("ItemLockCheck"));
         QLineEdit* linkEdit = panel.findChild<QLineEdit*>(QStringLiteral("ItemLinkEdit"));
         const bool shown = lockRow && linkRow && lockCheck && linkEdit && !lockRow->isHidden() && !linkRow->isHidden();
-        ctx.Check(shown, QStringLiteral("锁定行与链接行在单选时可见"), QString());
-        ctx.Check(lockCheck && lockCheck->isChecked(), QStringLiteral("锁定勾选框回填"), QString());
+        ctx.Check(shown, QStringLiteral("Lock and link rows show for a single selection"), QString());
+        ctx.Check(lockCheck && lockCheck->isChecked(), QStringLiteral("The lock box echoes the state"), QString());
         ctx.Check(linkEdit && linkEdit->text() == QStringLiteral("https://example.com/b"),
-                  QStringLiteral("链接输入框回填"), linkEdit ? linkEdit->text() : QString());
+                  QStringLiteral("The link field echoes the value"), linkEdit ? linkEdit->text() : QString());
 
         // 单选第一次点击就是取消对勾，不该先经过灰色半选档。
         if (lockCheck) {
@@ -151,7 +151,7 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         }
         ctx.Check(!rect->IsLocked() && lockCheck && lockCheck->checkState() == Qt::Unchecked &&
                       !lockCheck->isTristate(),
-                  QStringLiteral("单选第一次点击锁定框直接取消对勾，不经过半选档"),
+                  QStringLiteral("The first click clears the box outright, no half state"),
                   lockCheck ? QStringLiteral("state=%1 tristate=%2")
                                   .arg(static_cast<int>(lockCheck->checkState()))
                                   .arg(lockCheck->isTristate() ? 1 : 0)
@@ -175,23 +175,24 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         QWidget* linkRow = panel.findChild<QWidget*>(QStringLiteral("ItemLinkRow"));
         QCheckBox* lockCheck = panel.findChild<QCheckBox*>(QStringLiteral("ItemLockCheck"));
         ctx.Check(lockRow && !lockRow->isHidden() && lockCheck && lockCheck->checkState() == Qt::PartiallyChecked,
-                  QStringLiteral("多选部分锁定时锁定行可见并显示半选"),
+                  QStringLiteral("A partly locked multi-selection shows the half state"),
                   lockCheck ? QString::number(static_cast<int>(lockCheck->checkState())) : QString());
-        ctx.Check(linkRow && linkRow->isHidden(), QStringLiteral("多选时链接行仍隐藏"), QString());
+        ctx.Check(linkRow && linkRow->isHidden(), QStringLiteral("The link row stays hidden for multi-selection"),
+                  QString());
 
         if (lockCheck) {
             lockCheck->click();
             QApplication::processEvents();
         }
         ctx.Check(first->IsLocked() && second->IsLocked() && lockCheck && lockCheck->checkState() == Qt::Checked,
-                  QStringLiteral("多选勾上锁定后整组图元一起锁"), QString());
+                  QStringLiteral("Ticking locks the whole group"), QString());
 
         if (lockCheck) {
             lockCheck->click();
             QApplication::processEvents();
         }
         ctx.Check(!first->IsLocked() && !second->IsLocked() && lockCheck && lockCheck->checkState() == Qt::Unchecked,
-                  QStringLiteral("多选取消勾选后整组图元一起解锁"), QString());
+                  QStringLiteral("Unticking unlocks them all"), QString());
     }
 
     // 6) 锁定的文字图元双击不进文字编辑；解锁后双击照常进编辑。
@@ -202,7 +203,7 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         auto* text = new TextItem();
         text->SetTextFormat(QStringLiteral("Locked text"), TextItem::DefaultFont(), QColor(QStringLiteral("#111827")));
         text->setPos(QPointF(120.0, 160.0));
-        scene.AddItemsWithUndo({text}, QStringLiteral("添加文字"));
+        scene.AddItemsWithUndo({text}, QStringLiteral("Add text"));
 
         CanvasView view(&scene);
         view.resize(800, 600);
@@ -223,11 +224,11 @@ void selftest::RunItemLockLinkTests(Context& ctx)
 
         text->SetLocked(true);
         doubleClick();
-        ctx.Check(!view.IsTextEditing(), QStringLiteral("锁定文字图元双击不进入文字编辑"));
+        ctx.Check(!view.IsTextEditing(), QStringLiteral("Double-clicking locked text starts no edit"));
 
         text->SetLocked(false);
         doubleClick();
-        ctx.Check(view.IsTextEditing(), QStringLiteral("解锁后双击文字图元恢复文字编辑"));
+        ctx.Check(view.IsTextEditing(), QStringLiteral("Unlocked text edits again"));
         view.EndTextEdit();
     }
 
@@ -252,7 +253,7 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         const QRectF contentRect = rect->SceneContentRect();
         ctx.Check(!badge.isEmpty() && badge.center().x() > contentRect.center().x() &&
                       badge.center().y() < contentRect.center().y(),
-                  QStringLiteral("锁定后在内容右上角留出可点的锁角标区域"),
+                  QStringLiteral("Locked content reserves a clickable badge area top-right"),
                   QStringLiteral("%1,%2 / %3,%4")
                       .arg(badge.center().x())
                       .arg(badge.center().y())
@@ -266,9 +267,10 @@ void selftest::RunItemLockLinkTests(Context& ctx)
             QApplication::processEvents();
         };
         doubleClickAt(view.mapFromScene(badge.center()));
-        ctx.Check(!rect->IsLocked() && rect->isSelected(), QStringLiteral("双击右上角锁角标直接解锁该图元"));
+        ctx.Check(!rect->IsLocked() && rect->isSelected(), QStringLiteral("Double-clicking the badge unlocks it"));
 
         // 解锁后角标不再存在，同样的位置双击不再有解锁语义（回到普通双击）。
-        ctx.Check(rect->LockBadgeSceneRect().isEmpty(), QStringLiteral("解锁后锁角标区域消失"), QString());
+        ctx.Check(rect->LockBadgeSceneRect().isEmpty(), QStringLiteral("The badge area disappears once unlocked"),
+                  QString());
     }
 }

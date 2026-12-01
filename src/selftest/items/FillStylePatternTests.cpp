@@ -6,12 +6,22 @@
 #include "selftest/core/SelftestEntries.h"
 
 #include <QColor>
+#include <QCoreApplication>
 #include <QImage>
 #include <QPainter>
 #include <QPointF>
 #include <QRect>
 #include <QRectF>
 #include <QSizeF>
+
+namespace {
+
+QString FillName(const char* source)
+{
+    return QCoreApplication::translate("StoryBoard", source);
+}
+
+} // namespace
 
 
 void selftest::RunFillStylePatternTests(Context& ctx)
@@ -47,23 +57,23 @@ void selftest::RunFillStylePatternTests(Context& ctx)
     const int hatchTopRight = hatchPixels(QRect(270, 60, 60, 60));
     const int hatchBottomLeft = hatchPixels(QRect(60, 180, 60, 60));
     ctx.Check(hatchTopRight > 0 && hatchBottomLeft * 4 >= hatchTopRight * 3,
-              QStringLiteral("交叉线填充均匀铺满整个图形，不只出现在右上角"),
+              QStringLiteral("Cross-hatch spreads over the whole shape, not just the top right"),
               QStringLiteral("topRight=%1 bottomLeft=%2").arg(hatchTopRight).arg(hatchBottomLeft));
 
     // 填充样式扩展：反斜线、十字线、六边形、砖纹、点阵（横线 / 竖线两式已按需求删除）。
-    ctx.Check(FillStyles::Name(FillStyle::REVERSE_HACHURE) == QStringLiteral("反斜线") &&
-                  FillStyles::Name(FillStyle::GRID_HATCH) == QStringLiteral("十字线") &&
-                  FillStyles::Name(FillStyle::HONEYCOMB) == QStringLiteral("六边形") &&
-                  FillStyles::Name(FillStyle::BRICK) == QStringLiteral("砖纹") &&
-                  FillStyles::Name(FillStyle::DOTS) == QStringLiteral("点阵"),
-              QStringLiteral("填充样式名称齐全"));
+    ctx.Check(FillStyles::Name(FillStyle::REVERSE_HACHURE) == FillName("Reverse hatch") &&
+                  FillStyles::Name(FillStyle::GRID_HATCH) == FillName("Grid hatch") &&
+                  FillStyles::Name(FillStyle::HONEYCOMB) == FillName("Hexagon") &&
+                  FillStyles::Name(FillStyle::BRICK) == FillName("Brick") &&
+                  FillStyles::Name(FillStyle::DOTS) == FillName("Dots"),
+              QStringLiteral("Every fill style has a name"));
     ctx.Check(AllFillStyles().size() == 9 && AllFillStyles().at(0) == FillStyle::NONE &&
                   AllFillStyles().at(1) == FillStyle::SOLID && AllFillStyles().at(2) == FillStyle::HACHURE &&
                   AllFillStyles().at(3) == FillStyle::REVERSE_HACHURE &&
                   AllFillStyles().at(4) == FillStyle::CROSS_HATCH && AllFillStyles().at(5) == FillStyle::GRID_HATCH &&
                   AllFillStyles().at(6) == FillStyle::HONEYCOMB && AllFillStyles().at(7) == FillStyle::BRICK &&
                   AllFillStyles().at(8) == FillStyle::DOTS,
-              QStringLiteral("填充样式列表只剩 9 种且顺序稳定"),
+              QStringLiteral("Exactly 9 fill styles remain in a stable order"),
               QStringLiteral("size=%1").arg(AllFillStyles().size()));
     ctx.Check(FillStyleFromString(FillStyleToString(FillStyle::REVERSE_HACHURE)) == FillStyle::REVERSE_HACHURE &&
                   FillStyleFromString(FillStyleToString(FillStyle::GRID_HATCH)) == FillStyle::GRID_HATCH &&
@@ -72,11 +82,11 @@ void selftest::RunFillStylePatternTests(Context& ctx)
                   FillStyleFromString(FillStyleToString(FillStyle::DOTS)) == FillStyle::DOTS &&
                   FillStyleFromString(QStringLiteral("brickwall")) == FillStyle::BRICK &&
                   FillStyleFromString(QStringLiteral("dot")) == FillStyle::DOTS,
-              QStringLiteral("填充样式可序列化往返"));
+              QStringLiteral("Fill styles round-trip"));
     // 旧画布里的横线 / 竖线串仍要能读，退化成斜线填充而不是掉回纯色。
     ctx.Check(FillStyleFromString(QStringLiteral("horizontal_lines")) == FillStyle::HACHURE &&
                   FillStyleFromString(QStringLiteral("vertical")) == FillStyle::HACHURE,
-              QStringLiteral("已删除的横竖线样式按斜线填充读回"));
+              QStringLiteral("A removed axis fill reads back as hatch"));
 
     auto renderPatternFill = [](FillStyle style, QImage& image) {
         CanvasScene scene;
@@ -128,8 +138,8 @@ void selftest::RunFillStylePatternTests(Context& ctx)
         }
     }
     ctx.Check(reverseDownRight > reverseUpRight * 2 && forwardUpRight > forwardDownRight * 2,
-              QStringLiteral("反斜线填充方向与斜线相反"),
-              QStringLiteral("反斜线 down=%1 up=%2，斜线 down=%3 up=%4")
+              QStringLiteral("Reverse hatch runs opposite to hatch"),
+              QStringLiteral("Reverse hatch down=%1 up=%2, hatch down=%3 up=%4")
                   .arg(reverseDownRight)
                   .arg(reverseUpRight)
                   .arg(forwardDownRight)
@@ -150,7 +160,7 @@ void selftest::RunFillStylePatternTests(Context& ctx)
             ++gridColumnRun;
         }
     }
-    ctx.Check(gridRowRun >= 15 && gridColumnRun >= 12, QStringLiteral("正交叉线填充同时画出水平线与竖直线"),
+    ctx.Check(gridRowRun >= 15 && gridColumnRun >= 12, QStringLiteral("Grid hatch draws both axes"),
               QStringLiteral("rowRun=%1 columnRun=%2").arg(gridRowRun).arg(gridColumnRun));
 
     // 六边形：单元格中心留空、六条边有线条。
@@ -170,7 +180,7 @@ void selftest::RunFillStylePatternTests(Context& ctx)
     }
     const double honeycombRatio = static_cast<double>(honeycombPixels) / (290.0 * 185.0);
     ctx.Check(honeycombCellEmpty && honeycombEdgeDrawn && honeycombRatio > 0.1 && honeycombRatio < 0.55,
-              QStringLiteral("六边形填充画出蜂窝网格，格子内部留空"),
+              QStringLiteral("Honeycomb leaves the cells hollow"),
               QStringLiteral("cellEmpty=%1 edge=%2 ratio=%3")
                   .arg(honeycombCellEmpty ? 1 : 0)
                   .arg(honeycombEdgeDrawn ? 1 : 0)
@@ -187,7 +197,7 @@ void selftest::RunFillStylePatternTests(Context& ctx)
             }
         }
     }
-    ctx.Check(brickPixels > 0, QStringLiteral("砖纹填充画出砖块网格"));
+    ctx.Check(brickPixels > 0, QStringLiteral("Brick draws a brick grid"));
 
     // 点阵：50% 圆点，点像素占比小且中心离散（取样窗口里既有像素也有空白）。
     QImage dotsImage;
@@ -201,6 +211,6 @@ void selftest::RunFillStylePatternTests(Context& ctx)
         }
     }
     const double dotsRatio = static_cast<double>(dotPixels) / (290.0 * 185.0);
-    ctx.Check(dotPixels > 100 && dotsRatio > 0.1 && dotsRatio < 0.6, QStringLiteral("点阵填充画出离散圆点"),
+    ctx.Check(dotPixels > 100 && dotsRatio > 0.1 && dotsRatio < 0.6, QStringLiteral("Dots draw spaced circles"),
               QStringLiteral("pixels=%1 ratio=%2").arg(dotPixels).arg(dotsRatio, 0, 'f', 3));
 }

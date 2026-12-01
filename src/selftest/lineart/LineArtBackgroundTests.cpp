@@ -71,12 +71,14 @@ void selftest::RunLineArtBackgroundTests(Context& ctx)
     {
         const LineArtConverter::Result result = LineArtConverter::Extract(FlatBackdropWithShape());
         const int total = result.imageSize.width() * result.imageSize.height();
-        ctx.Check(result.ok && result.outlines.size() == 1, QStringLiteral("纯色底只描主体，不描底色"),
+        ctx.Check(result.ok && result.outlines.size() == 1,
+                  QStringLiteral("A solid background traces only the subject"),
                   QStringLiteral("outlines=%1 background=%2/%3")
                       .arg(result.outlines.size())
                       .arg(result.backgroundPixels)
                       .arg(total));
-        ctx.Check(result.backgroundPixels > total * 3 / 4, QStringLiteral("纯色底被整片认成背景"),
+        ctx.Check(result.backgroundPixels > total * 3 / 4,
+                  QStringLiteral("The solid background is taken as background"),
                   QStringLiteral("background=%1 total=%2").arg(result.backgroundPixels).arg(total));
     }
 
@@ -84,12 +86,13 @@ void selftest::RunLineArtBackgroundTests(Context& ctx)
     {
         const LineArtConverter::Result result = LineArtConverter::Extract(GradientBackdrop());
         const int total = result.imageSize.width() * result.imageSize.height();
-        ctx.Check(result.ok && result.outlines.size() <= 4, QStringLiteral("渐变底不再顺着色阶描出一圈圈轮廓"),
+        ctx.Check(result.ok && result.outlines.size() <= 4,
+                  QStringLiteral("A gradient no longer traces rings along its levels"),
                   QStringLiteral("outlines=%1 background=%2/%3")
                       .arg(result.outlines.size())
                       .arg(result.backgroundPixels)
                       .arg(total));
-        ctx.Check(result.backgroundPixels > total / 2, QStringLiteral("渐变底大部分被认成背景"),
+        ctx.Check(result.backgroundPixels > total / 2, QStringLiteral("Most of a gradient becomes background"),
                   QStringLiteral("background=%1 total=%2").arg(result.backgroundPixels).arg(total));
     }
 
@@ -98,17 +101,19 @@ void selftest::RunLineArtBackgroundTests(Context& ctx)
         LineArtConverter::Options options;
         options.suppressBackground = false;
         const LineArtConverter::Result result = LineArtConverter::Extract(GradientBackdrop(), options);
-        ctx.Check(result.ok && result.backgroundPixels == 0, QStringLiteral("关闭背景抑制时不产生背景蒙版"),
+        ctx.Check(result.ok && result.backgroundPixels == 0,
+                  QStringLiteral("Suppression off yields no background mask"),
                   QStringLiteral("background=%1").arg(result.backgroundPixels));
         ctx.Check(result.outlines.size() > LineArtConverter::Extract(GradientBackdrop()).outlines.size(),
-                  QStringLiteral("关闭背景抑制后渐变会多描出轮廓"),
+                  QStringLiteral("Off, the gradient traces extra outlines"),
                   QStringLiteral("outlines=%1").arg(result.outlines.size()));
     }
 
     // 3b) 柔和渐变底：累计色差约 170 也要整片吃掉，不能只在深处留一条残带。
     {
         const LineArtConverter::Result result = LineArtConverter::Extract(SoftGradientBackdrop());
-        ctx.Check(result.ok && result.outlines.size() == 2, QStringLiteral("柔和渐变底整片扣掉，只剩两个主体"),
+        ctx.Check(result.ok && result.outlines.size() == 2,
+                  QStringLiteral("A soft gradient is removed whole, two subjects remain"),
                   QStringLiteral("outlines=%1 background=%2").arg(result.outlines.size()).arg(result.backgroundPixels));
     }
 
@@ -118,7 +123,7 @@ void selftest::RunLineArtBackgroundTests(Context& ctx)
         flat.fill(QColor(QStringLiteral("#F3F4F6")));
         const LineArtConverter::Result result = LineArtConverter::Extract(flat);
         ctx.Check(!result.ok && result.error.contains(QStringLiteral("flat background")),
-                  QStringLiteral("整片底色时报告没有可描内容"), result.error);
+                  QStringLiteral("A full background reports nothing to trace"), result.error);
     }
 
     // 5) 贴着画框的细小主体（底部标签条）不会被当成背景一起扣掉。
@@ -132,7 +137,8 @@ void selftest::RunLineArtBackgroundTests(Context& ctx)
             painter.drawRect(QRectF(0.0, 288.0, 400.0, 12.0));
         }
         const LineArtConverter::Result result = LineArtConverter::Extract(image);
-        ctx.Check(result.ok && result.outlines.size() == 1, QStringLiteral("贴边框的细小主体不会被吞成背景"),
+        ctx.Check(result.ok && result.outlines.size() == 1,
+                  QStringLiteral("A small subject hugging the edge is not swallowed"),
                   QStringLiteral("outlines=%1 background=%2").arg(result.outlines.size()).arg(result.backgroundPixels));
     }
 }

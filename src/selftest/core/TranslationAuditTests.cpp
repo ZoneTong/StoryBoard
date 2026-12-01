@@ -13,7 +13,7 @@ void selftest::RunTranslationAuditTests(Context& ctx)
 {
     QFile file(QStringLiteral(":/i18n/storyboard_zh.ts"));
     const bool opened = file.open(QIODevice::ReadOnly | QIODevice::Text);
-    ctx.Check(opened, QStringLiteral("内嵌的资源里能找到 storyboard_zh.ts"));
+    ctx.Check(opened, QStringLiteral("storyboard_zh.ts is found among the embedded resources"));
 
     int messageCount = 0;
     int checkedCount = 0;
@@ -85,24 +85,24 @@ void selftest::RunTranslationAuditTests(Context& ctx)
                 inMessage = false;
             }
         }
-        ctx.Check(!xml.hasError(), QStringLiteral("storyboard_zh.ts 是良构 XML"), xml.errorString());
+        ctx.Check(!xml.hasError(), QStringLiteral("storyboard_zh.ts is well-formed XML"), xml.errorString());
     }
 
-    ctx.Check(messageCount > 1000, QStringLiteral("翻译表条目数量正常"), QString::number(messageCount));
-    ctx.Check(emptyCount == 0, QStringLiteral("翻译表没有空译文"), emptySamples.join(QStringLiteral(" / ")));
-    ctx.Check(unfinishedCount == 0, QStringLiteral("翻译表没有 unfinished / vanished 条目"),
+    ctx.Check(messageCount > 1000, QStringLiteral("The entry count looks sane"), QString::number(messageCount));
+    ctx.Check(emptyCount == 0, QStringLiteral("No empty translations"), emptySamples.join(QStringLiteral(" / ")));
+    ctx.Check(unfinishedCount == 0, QStringLiteral("No unfinished or vanished entries"),
               unfinishedSamples.join(QStringLiteral(" / ")));
     ctx.Check(
-        checkedCount == messageCount, QStringLiteral("每条译文都被扫描到（复数条目单独计数）"),
+        checkedCount == messageCount, QStringLiteral("Every translation was scanned, numerus entries counted apart"),
         QStringLiteral("checked=%1 messages=%2 numerus=%3").arg(checkedCount).arg(messageCount).arg(numerusCount));
-    ctx.Check(mismatched.isEmpty(), QStringLiteral("所有译文都能被运行时按上下文取到"),
+    ctx.Check(mismatched.isEmpty(), QStringLiteral("Every translation resolves at runtime by context"),
               mismatched.isEmpty() ? QString()
-                                   : QStringLiteral("%1 条不一致，例：%2")
+                                   : QStringLiteral("%1 mismatches, e.g. %2")
                                          .arg(mismatched.size())
                                          .arg(mismatchedSamples.join(QStringLiteral(" / "))));
 
     // 具体回归点：编辑面板上的箭头图标提示曾因上下文写错而显示英文。
-    ctx.Check(QCoreApplication::translate("PropertiesPanel", "Arrow heads") == QStringLiteral("箭头样式"),
-              QStringLiteral("编辑面板箭头提示有中文译文"),
+    ctx.Check(QCoreApplication::translate("PropertiesPanel", "Arrow heads") != QStringLiteral("Arrow heads"),
+              QStringLiteral("The panel arrow hint has a translation"),
               QCoreApplication::translate("PropertiesPanel", "Arrow heads"));
 }

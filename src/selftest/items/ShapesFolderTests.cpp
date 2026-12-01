@@ -2,6 +2,7 @@
 #include "selftest/core/SelfTestContext.h"
 #include "selftest/core/SelftestEntries.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -40,7 +41,7 @@ void selftest::RunShapesFolderTests(Context& ctx)
         const QString chosenDir = AppSettings::WritableShapesDir();
         ctx.Check(!chosenDir.isEmpty() && QDir::cleanPath(chosenDir) == QDir::cleanPath(configuredDir) &&
                       QFileInfo(chosenDir).isDir() && QFileInfo(chosenDir).isWritable(),
-                  QStringLiteral("配置同级目录可写时优先使用它"),
+                  QStringLiteral("The config-side folder wins when writable"),
                   QStringLiteral("configured=%1 chosen=%2").arg(configuredDir, chosenDir));
     }
 
@@ -55,7 +56,7 @@ void selftest::RunShapesFolderTests(Context& ctx)
         const QString fallbackDir = AppSettings::WritableShapesDir();
         ctx.Check(!fallbackDir.isEmpty() && QDir::cleanPath(fallbackDir) != QDir::cleanPath(blockedDir) &&
                       QFileInfo(fallbackDir).isDir() && QFileInfo(fallbackDir).isWritable(),
-                  QStringLiteral("配置同级目录建不出来时降级到其它可写候选"),
+                  QStringLiteral("An unwritable config folder falls back to another candidate"),
                   QStringLiteral("blocked=%1 chosen=%2 blocker=%3").arg(blockedDir, fallbackDir, blockerPath));
     }
 
@@ -68,27 +69,35 @@ void selftest::RunShapesFolderTests(Context& ctx)
         const QString nativeBlockedDir = QDir::toNativeSeparators(blockedDir);
         result.error = AppSettings::ShapesFolderError::CREATE_FAILED;
         const QString createText = AppSettings::ShapesFolderFailureText(result);
-        ctx.Check(createText.contains(nativeBlockedDir) && (createText.contains(QStringLiteral("写权限")) ||
-                                                            createText.contains(QStringLiteral("write permission"))),
-                  QStringLiteral("创建失败文案带目录与权限原因"), createText);
+        const QString createExpected =
+            QCoreApplication::translate("StoryBoard",
+                                        "Could not open the shapes folder: %1 (cannot create the directory; check "
+                                        "write permission)")
+                .arg(nativeBlockedDir);
+        ctx.Check(createText == createExpected,
+                  QStringLiteral("The failure text names the folder and the permission reason"), createText);
 
         result.error = AppSettings::ShapesFolderError::SHELL_FAILED;
         result.shellCode = 2;
         const QString shellText = AppSettings::ShapesFolderFailureText(result);
-        ctx.Check(shellText.contains(nativeBlockedDir) &&
-                      (shellText.contains(QStringLiteral("外壳")) || shellText.contains(QStringLiteral("shell"))) &&
-                      shellText.contains(QStringLiteral("2")),
-                  QStringLiteral("外壳失败文案带目录与返回码"), shellText);
+        const QString shellExpected =
+            QCoreApplication::translate("StoryBoard",
+                                        "Could not open the shapes folder: %1 (Windows shell returned %2)")
+                .arg(nativeBlockedDir)
+                .arg(2);
+        ctx.Check(shellText == shellExpected, QStringLiteral("It names the folder and the return code"), shellText);
 
         result.error = AppSettings::ShapesFolderError::DESKTOP_FAILED;
         const QString desktopText = AppSettings::ShapesFolderFailureText(result);
-        ctx.Check(desktopText.contains(nativeBlockedDir) && (desktopText.contains(QStringLiteral("文件管理器")) ||
-                                                             desktopText.contains(QStringLiteral("file manager"))),
-                  QStringLiteral("桌面服务失败文案带目录与原因"), desktopText);
+        const QString desktopExpected =
+            QCoreApplication::translate("StoryBoard",
+                                        "Could not open the shapes folder: %1 (no file manager available)")
+                .arg(nativeBlockedDir);
+        ctx.Check(desktopText == desktopExpected, QStringLiteral("It names the folder and the reason"), desktopText);
 
         result.error = AppSettings::ShapesFolderError::NONE;
         ctx.Check(AppSettings::ShapesFolderFailureText(result).isEmpty(),
-                  QStringLiteral("没有失败原因时不产出多余文案"));
+                  QStringLiteral("Without a reason no extra text appears"));
     }
 
     if (previousConfig.isEmpty()) {

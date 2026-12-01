@@ -26,7 +26,7 @@ void selftest::RunExportMenuTests(Context& ctx)
     // 导出 Excalidraw：导入侧一直开着，导出侧此前只有动作与后端，菜单里缺一行 addAction。
     MainWindow window;
     QAction* excalidrawAct = FindExcalidrawAction(window);
-    ctx.Check(excalidrawAct != nullptr, QStringLiteral("存在“导出 Excalidraw…”动作"),
+    ctx.Check(excalidrawAct != nullptr, QStringLiteral("The export Excalidraw action exists"),
               excalidrawAct ? excalidrawAct->text() : QStringLiteral("(missing)"));
     if (!excalidrawAct) {
         return;
@@ -39,7 +39,7 @@ void selftest::RunExportMenuTests(Context& ctx)
             break;
         }
     }
-    ctx.Check(hostMenu != nullptr, QStringLiteral("导出 Excalidraw 已挂进菜单"),
+    ctx.Check(hostMenu != nullptr, QStringLiteral("It sits in the menu"),
               hostMenu ? hostMenu->title() : QStringLiteral("(missing)"));
     if (!hostMenu) {
         return;
@@ -59,8 +59,8 @@ void selftest::RunExportMenuTests(Context& ctx)
         }
     }
     ctx.Check(imageIndex >= 0 && excalidrawIndex == imageIndex + 1 && shapeIndex == excalidrawIndex + 1,
-              QStringLiteral("Excalidraw 导出位于导出图片之后、导出自定义图形之前"),
+              QStringLiteral("It sits after export image and before export custom shapes"),
               QStringLiteral("image=%1 excalidraw=%2 shape=%3").arg(imageIndex).arg(excalidrawIndex).arg(shapeIndex));
     ctx.Check(excalidrawAct->shortcut().isEmpty() && excalidrawAct->isEnabled(),
-              QStringLiteral("Excalidraw 导出不带快捷键且可用"), excalidrawAct->shortcut().toString());
+              QStringLiteral("It has no shortcut and is enabled"), excalidrawAct->shortcut().toString());
 }

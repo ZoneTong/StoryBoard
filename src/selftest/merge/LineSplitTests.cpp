@@ -56,7 +56,7 @@ void selftest::RunLineSplitTests(Context& ctx)
 
         scene.clearSelection();
         rect->setSelected(true);
-        ctx.Check(!LineSplitOps::Supports(&scene), QStringLiteral("没有切刀时分割不可用"));
+        ctx.Check(!LineSplitOps::Supports(&scene), QStringLiteral("No split without a knife"));
 
         // 切刀是曲线族的直线：两端落在画布内，水平横穿矩形中部。
         auto* knife = new StraightLineItem();
@@ -66,7 +66,7 @@ void selftest::RunLineSplitTests(Context& ctx)
         scene.clearSelection();
         rect->setSelected(true);
         knife->setSelected(true);
-        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("填充图元加一条直线切刀时可用"));
+        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("A fill item plus a straight knife enables it"));
 
         auto* secondRect = ShapeFactory::Create(ShapeType::RECTANGLE);
         secondRect->SetContentSize(QSizeF(80.0, 80.0));
@@ -74,7 +74,7 @@ void selftest::RunLineSplitTests(Context& ctx)
         scene.clearSelection();
         rect->setSelected(true);
         secondRect->setSelected(true);
-        ctx.Check(!LineSplitOps::Supports(&scene), QStringLiteral("只有填充图元没有切刀时不可用"));
+        ctx.Check(!LineSplitOps::Supports(&scene), QStringLiteral("A fill item without a knife does not"));
         secondRect->setSelected(false);
     }
 
@@ -99,9 +99,10 @@ void selftest::RunLineSplitTests(Context& ctx)
         rect->setSelected(true);
         knife->setSelected(true);
         const int before = ItemCount(scene);
-        ctx.Check(LineSplitOps::Apply(&scene, QStringLiteral("分割")), QStringLiteral("直线可以切分矩形"));
+        ctx.Check(LineSplitOps::Apply(&scene, QStringLiteral("Split along line")),
+                  QStringLiteral("A straight knife splits the rectangle"));
         const int after = ItemCount(scene);
-        ctx.Check(after == before + 1, QStringLiteral("切分后切刀保留并多出两块碎片"),
+        ctx.Check(after == before + 1, QStringLiteral("The knife stays and two pieces appear"),
                   QStringLiteral("before=%1 after=%2").arg(before).arg(after));
 
         // 碎片样式沿用被切图元，且刚好两块、互不重叠。
@@ -114,7 +115,8 @@ void selftest::RunLineSplitTests(Context& ctx)
                 ++knifeCount;
             }
         }
-        ctx.Check(fragments.size() == 2 && knifeCount == 1, QStringLiteral("矩形被切成两块且直线切刀还在"),
+        ctx.Check(fragments.size() == 2 && knifeCount == 1,
+                  QStringLiteral("The rectangle splits in two and the knife remains"),
                   QStringLiteral("fragments=%1 knives=%2").arg(fragments.size()).arg(knifeCount));
         qreal areaSum = 0.0;
         bool stylesOk = fragments.size() == 2;
@@ -125,12 +127,13 @@ void selftest::RunLineSplitTests(Context& ctx)
             const QRectF bounds = layer.path.boundingRect();
             areaSum += bounds.width() * bounds.height();
         }
-        ctx.Check(stylesOk, QStringLiteral("碎片沿用被切图元的填充色与填充样式"));
+        ctx.Check(stylesOk, QStringLiteral("Pieces keep the fill color and style"));
         // 包围盒面积按切刀带厚度各让出一条：容差覆盖刀带宽度 × 边长。
-        ctx.Check(qAbs(areaSum - 180.0 * 120.0) < 600.0, QStringLiteral("两块碎片面积之和等于原矩形（刀带占宽）"),
+        ctx.Check(qAbs(areaSum - 180.0 * 120.0) < 600.0,
+                  QStringLiteral("The piece areas add up to the original (knife band counted)"),
                   QStringLiteral("area=%1").arg(areaSum));
         ctx.Check(fragments.at(0)->isSelected() && fragments.at(1)->isSelected(),
-                  QStringLiteral("切分后碎片处于选中状态"));
+                  QStringLiteral("The pieces end up selected"));
 
         // 需求 11：碎片轮廓按闭合子路径描边，收尾边不能缺。
         bool closureOk = fragments.size() == 2;
@@ -143,7 +146,7 @@ void selftest::RunLineSplitTests(Context& ctx)
             const QPointF last = closed.elementAt(closed.elementCount() - 1);
             closureOk = closureOk && qFuzzyCompare(first.x(), last.x()) && qFuzzyCompare(first.y(), last.y());
         }
-        ctx.Check(closureOk, QStringLiteral("分割碎片的每条子路径都显式闭合"));
+        ctx.Check(closureOk, QStringLiteral("Every sub-path of a piece closes explicitly"));
 
         // 需求 12：选中填充图元 + 切刀时，编辑图元面板也展开分割按钮（6 项都可见）。
         {
@@ -172,17 +175,17 @@ void selftest::RunLineSplitTests(Context& ctx)
                 }
                 // 矩形 + 直线只有分割可用：6 颗按钮里只有最后一颗（分割）可见。
                 ctx.Check(morphButtons.size() == 6 && visibleMorph == 1 && morphButtons.last()->isVisible(),
-                          QStringLiteral("选中填充图元与切刀时面板展开分割按钮"),
+                          QStringLiteral("Selecting a fill item and a knife exposes the split button"),
                           QStringLiteral("total=%1 visible=%2").arg(morphButtons.size()).arg(visibleMorph));
             } else {
-                ctx.Check(false, QStringLiteral("编辑图元面板存在"));
+                ctx.Check(false, QStringLiteral("The item edit panel exists"));
             }
         }
 
         undo.undo();
-        ctx.Check(ItemCount(scene) == before, QStringLiteral("撤销一次还原为矩形加切刀"));
+        ctx.Check(ItemCount(scene) == before, QStringLiteral("One undo restores the rectangle and the knife"));
         undo.redo();
-        ctx.Check(ItemCount(scene) == after, QStringLiteral("重做恢复切分结果"));
+        ctx.Check(ItemCount(scene) == after, QStringLiteral("Redo restores the split"));
     }
 
     // 需求 23：真机流程复现——画笔曲线 + 矩形双选时，分割动作必须使能。
@@ -228,7 +231,8 @@ void selftest::RunLineSplitTests(Context& ctx)
         {
             const QList<CanvasItem*> selected = mainScene->SelectedCanvasItems();
             ctx.Check(selected.size() == 1 && dynamic_cast<ShapeAbstractItem*>(selected.value(0)) != nullptr,
-                      QStringLiteral("点选矩形内部仅选中矩形"), QStringLiteral("size=%1").arg(selected.size()));
+                      QStringLiteral("Clicking inside the rectangle selects only it"),
+                      QStringLiteral("size=%1").arg(selected.size()));
         }
         // Ctrl+点选落在曲线自己的采样点上：缩放很小，按几何估算的点容易偏出命中带。
         CurveItem* curveItem = nullptr;
@@ -239,16 +243,15 @@ void selftest::RunLineSplitTests(Context& ctx)
         }
         const QVector<QPointF> strokePoints = curveItem ? curveItem->StrokePoints() : QVector<QPointF>();
         // StrokePoints 是图元本地坐标，必须经 mapToScene 折算，否则会偏出图元本体。
-        const QPointF curveScenePos = strokePoints.isEmpty()
-                                          ? crossStart
-                                          : curveItem->mapToScene(strokePoints.at(strokePoints.size() / 2));
+        const QPointF curveScenePos =
+            strokePoints.isEmpty() ? crossStart : curveItem->mapToScene(strokePoints.at(strokePoints.size() / 2));
         const QPoint curveClick = view->mapFromScene(curveScenePos);
         SendMouseEvent(view->viewport(), QEvent::MouseButtonPress, curveClick, Qt::LeftButton, Qt::LeftButton,
                        Qt::ControlModifier);
         QApplication::processEvents();
         {
             const QList<CanvasItem*> pressed = mainScene->SelectedCanvasItems();
-            ctx.Check(pressed.size() == 2, QStringLiteral("Ctrl 按下即同时选中矩形与曲线"),
+            ctx.Check(pressed.size() == 2, QStringLiteral("Ctrl press selects the rectangle and the curve together"),
                       QStringLiteral("pressed=%1").arg(pressed.size()));
         }
         SendMouseEvent(view->viewport(), QEvent::MouseButtonRelease, curveClick, Qt::LeftButton, Qt::NoButton,
@@ -266,10 +269,11 @@ void selftest::RunLineSplitTests(Context& ctx)
             for (CanvasItem* item : selected) {
                 detail += QString::fromLatin1(item->metaObject()->className()) + QLatin1Char(' ');
             }
-            ctx.Check(selected.size() == 2 && hasShape && hasCurve, QStringLiteral("松开后矩形与画笔曲线同时选中"),
+            ctx.Check(selected.size() == 2 && hasShape && hasCurve, QStringLiteral("On release both stay selected"),
                       detail);
         }
-        ctx.Check(LineSplitOps::Supports(mainScene), QStringLiteral("矩形加画笔曲线双选时分割判定可用"),
+        ctx.Check(LineSplitOps::Supports(mainScene),
+                  QStringLiteral("A rectangle plus brush curve enables the split check"),
                   QStringLiteral("items=%1").arg(mainScene->CanvasItemCount()));
         QAction* splitAction = nullptr;
         for (QAction* action : window.findChildren<QAction*>()) {
@@ -277,10 +281,12 @@ void selftest::RunLineSplitTests(Context& ctx)
                 splitAction = action;
             }
         }
-        ctx.Check(splitAction && splitAction->isEnabled(), QStringLiteral("分割动作在双选后使能"),
+        ctx.Check(splitAction && splitAction->isEnabled(),
+                  QStringLiteral("The split action enables after the pair selection"),
                   splitAction ? QStringLiteral("enabled=%1").arg(splitAction->isEnabled()) : QStringLiteral("missing"));
         // 再验证整条链路能真正执行切分：画笔曲线必须穿过矩形本体。
-        ctx.Check(LineSplitOps::Apply(mainScene, QStringLiteral("分割")), QStringLiteral("画笔曲线可以切分矩形"));
+        ctx.Check(LineSplitOps::Apply(mainScene, QStringLiteral("Split along line")),
+                  QStringLiteral("A brush curve splits the rectangle"));
     }
 
     // 曲线切椭圆：中心线延伸后同样分成两块。
@@ -302,8 +308,9 @@ void selftest::RunLineSplitTests(Context& ctx)
         scene.clearSelection();
         ellipse->setSelected(true);
         curve->setSelected(true);
-        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("曲线作为切刀时可用"));
-        ctx.Check(LineSplitOps::Apply(&scene, QStringLiteral("分割")), QStringLiteral("曲线可以切分椭圆"));
+        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("A curve works as a knife"));
+        ctx.Check(LineSplitOps::Apply(&scene, QStringLiteral("Split along line")),
+                  QStringLiteral("A curve splits the ellipse"));
 
         int fragments = 0;
         for (CanvasItem* item : scene.CanvasItems()) {
@@ -311,7 +318,8 @@ void selftest::RunLineSplitTests(Context& ctx)
                 ++fragments;
             }
         }
-        ctx.Check(fragments == 2, QStringLiteral("椭圆被曲线切成两块"), QStringLiteral("fragments=%1").arg(fragments));
+        ctx.Check(fragments == 2, QStringLiteral("The ellipse splits in two"),
+                  QStringLiteral("fragments=%1").arg(fragments));
     }
 
     // 需求 21：弯曲曲线按完整轨迹切分，切口贴合曲线走向而不是端点连线。
@@ -336,8 +344,9 @@ void selftest::RunLineSplitTests(Context& ctx)
         scene.clearSelection();
         rect->setSelected(true);
         curve->setSelected(true);
-        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("弯曲曲线作为切刀时可用"));
-        ctx.Check(LineSplitOps::Apply(&scene, QStringLiteral("分割")), QStringLiteral("弯曲曲线可以按轨迹切分矩形"));
+        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("A bent curve works as a knife"));
+        ctx.Check(LineSplitOps::Apply(&scene, QStringLiteral("Split along line")),
+                  QStringLiteral("A bent curve splits the rectangle along its path"));
 
         int fragments = 0;
         bool upperFound = false;
@@ -351,9 +360,10 @@ void selftest::RunLineSplitTests(Context& ctx)
                 lowerFound = lowerFound || painted.contains(QPointF(200.0, 340.0));
             }
         }
-        ctx.Check(fragments == 2, QStringLiteral("矩形被弯曲曲线切成两块"),
+        ctx.Check(fragments == 2, QStringLiteral("The rectangle splits in two"),
                   QStringLiteral("fragments=%1").arg(fragments));
-        ctx.Check(upperFound && lowerFound, QStringLiteral("切口贴合曲线轨迹（上/下两块沿曲线分布）"),
+        ctx.Check(upperFound && lowerFound,
+                  QStringLiteral("The cut follows the curve path (upper and lower pieces sit along it)"),
                   QStringLiteral("upper=%1 lower=%2").arg(upperFound).arg(lowerFound));
     }
 
@@ -379,8 +389,9 @@ void selftest::RunLineSplitTests(Context& ctx)
         scene.clearSelection();
         rect->setSelected(true);
         arc->setSelected(true);
-        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("矩形加弧线双选时分割判定可用"));
-        ctx.Check(LineSplitOps::Apply(&scene, QStringLiteral("分割")), QStringLiteral("弧线可以按轨迹切分矩形"));
+        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("A rectangle plus arc enables the split check"));
+        ctx.Check(LineSplitOps::Apply(&scene, QStringLiteral("Split along line")),
+                  QStringLiteral("An arc splits the rectangle along its path"));
 
         int fragments = 0;
         for (CanvasItem* item : scene.CanvasItems()) {
@@ -388,7 +399,8 @@ void selftest::RunLineSplitTests(Context& ctx)
                 ++fragments;
             }
         }
-        ctx.Check(fragments == 2, QStringLiteral("矩形被弧线切成两块"), QStringLiteral("fragments=%1").arg(fragments));
+        ctx.Check(fragments == 2, QStringLiteral("The rectangle splits in two"),
+                  QStringLiteral("fragments=%1").arg(fragments));
     }
 
     // 正弦波是曲线族里的一员：与矩形双选时同样按轨迹切分。
@@ -410,7 +422,7 @@ void selftest::RunLineSplitTests(Context& ctx)
         scene.clearSelection();
         rect->setSelected(true);
         sine->setSelected(true);
-        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("正弦波曲线可作为切刀"));
+        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("A sine wave works as a knife"));
     }
 
     // 需求 21：曲线刀线未穿过填充图形（整条落在内部）时不切分。
@@ -433,14 +445,15 @@ void selftest::RunLineSplitTests(Context& ctx)
         scene.clearSelection();
         rect->setSelected(true);
         curve->setSelected(true);
-        ctx.Check(!LineSplitOps::Apply(&scene, QStringLiteral("分割")), QStringLiteral("内部曲线不切分填充图形"));
+        ctx.Check(!LineSplitOps::Apply(&scene, QStringLiteral("Split along line")),
+                  QStringLiteral("An inner curve does not split a fill shape"));
         bool originalKept = false;
         for (CanvasItem* item : scene.CanvasItems()) {
             if (auto* shape = dynamic_cast<ShapeAbstractItem*>(item)) {
                 originalKept = originalKept || shape == rect;
             }
         }
-        ctx.Check(originalKept, QStringLiteral("未切到时原图元保留"));
+        ctx.Check(originalKept, QStringLiteral("The original stays when nothing is cut"));
     }
 
     // 刀线没碰到填充图形：不入栈、场景不变。
@@ -464,9 +477,10 @@ void selftest::RunLineSplitTests(Context& ctx)
         knife->setSelected(true);
         const int before = ItemCount(scene);
         const int undoCount = undo.count();
-        ctx.Check(!LineSplitOps::Apply(&scene, QStringLiteral("分割")),
-                  QStringLiteral("切刀不与填充图形相交时返回失败"));
-        ctx.Check(ItemCount(scene) == before && undo.count() == undoCount, QStringLiteral("切空时不产生图元与撤销记录"),
+        ctx.Check(!LineSplitOps::Apply(&scene, QStringLiteral("Split along line")),
+                  QStringLiteral("A knife that misses the fill shape reports failure"));
+        ctx.Check(ItemCount(scene) == before && undo.count() == undoCount,
+                  QStringLiteral("An empty cut leaves no items and no records"),
                   QStringLiteral("items=%1 undo=%2").arg(ItemCount(scene)).arg(undo.count()));
     }
 
@@ -509,8 +523,9 @@ void selftest::RunLineSplitTests(Context& ctx)
         scene.clearSelection();
         flag->setSelected(true);
         brace->setSelected(true);
-        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("波形旗加花括号双选时分割可用"));
-        ctx.Check(LineSplitOps::Apply(&scene, QStringLiteral("分割")), QStringLiteral("花括号可以切分波形旗"));
+        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("A wave flag plus brace enables the split"));
+        ctx.Check(LineSplitOps::Apply(&scene, QStringLiteral("Split along line")),
+                  QStringLiteral("A brace splits the wave flag"));
 
         // 需求 25：布尔减法在条带与波面近切线处会留下面积趋近 0 的退化碎屑，
         // 之前单独成图元渲染成孤立的“奇怪色块”。修复后所有碎片都是真实碎块。
@@ -531,9 +546,9 @@ void selftest::RunLineSplitTests(Context& ctx)
                                 .arg(QString::number(bounds.height(), 'f', 1));
             }
         }
-        ctx.Check(fragments >= 2, QStringLiteral("需求25-%1：花括号切出真实碎块").arg(arrangement.label),
+        ctx.Check(fragments >= 2, QStringLiteral("Req 25-%1: the brace cuts real pieces").arg(arrangement.label),
                   QStringLiteral("fragments=%1 minArea=%2 %3").arg(fragments).arg(minArea, 0, 'f', 1).arg(geometry));
-        ctx.Check(minArea >= 16.0, QStringLiteral("需求25-%1：不再产生退化色块碎片").arg(arrangement.label),
+        ctx.Check(minArea >= 16.0, QStringLiteral("Req 25-%1: no degenerate slivers remain").arg(arrangement.label),
                   QStringLiteral("minArea=%1").arg(minArea, 0, 'f', 1));
     }
 
@@ -547,7 +562,7 @@ void selftest::RunLineSplitTests(Context& ctx)
         // 原始图元本身由两块互不相连区域组成：记录原始块数，刀线未相交时不误判为被切开。
         const QPainterPath composite = rectPath(0, 0, 40, 40).united(rectPath(100, 0, 40, 40));
         const int originalBlocks = PathRegions::SplitDisjoint(composite).size();
-        ctx.Check(originalBlocks == 2, QStringLiteral("多块复合图元记录原始连续块数"),
+        ctx.Check(originalBlocks == 2, QStringLiteral("A multi-block composite records its original block count"),
                   QStringLiteral("blocks=%1").arg(originalBlocks));
 
         // 切后碎片落在原始填充区内：允许掩膜校验通过。
@@ -556,6 +571,6 @@ void selftest::RunLineSplitTests(Context& ctx)
         const QPainterPath rightPiece = rectPath(60, 0, 40, 100);
         const QPainterPath splitFill = leftPiece.united(rightPiece);
         ctx.Check(MergeRegions::FillWithinMask(splitFill, target),
-                  QStringLiteral("线条分割结果不超出被切图元原始填充区"));
+                  QStringLiteral("Split results stay inside the original fill area"));
     }
 }

@@ -109,41 +109,44 @@ void selftest::RunLayerPanelTests(Context& ctx)
             panelDown = button;
         }
     }
-    ctx.Check(panelList && panelAdd && panelRemove && panelUp && panelDown, QStringLiteral("图层面板创建列表与按钮"));
-    ctx.Check(panelList && panelList->count() == 2, QStringLiteral("图层面板显示背景与一个用户图元"));
+    ctx.Check(panelList && panelAdd && panelRemove && panelUp && panelDown,
+              QStringLiteral("The layer panel builds its list and buttons"));
+    ctx.Check(panelList && panelList->count() == 2,
+              QStringLiteral("The layer panel shows the background and one user item"));
 
     if (panelList && panelAdd && panelRemove && panelUp && panelDown) {
         panelAdd->click();
         QApplication::processEvents();
         const int panelTopId = panelScene.ActiveLayerId();
         ctx.Check(panelScene.UserLayerCount() == 2 && panelList->count() == 3 && panelScene.LayerIndex(panelTopId) == 2,
-                  QStringLiteral("面板新建图层位于最上层"));
+                  QStringLiteral("A new panel layer sits on top"));
 
         panelDown->click();
         QApplication::processEvents();
-        ctx.Check(panelScene.LayerIndex(panelTopId) == 1, QStringLiteral("面板按钮下移图层"));
+        ctx.Check(panelScene.LayerIndex(panelTopId) == 1, QStringLiteral("the panel button moves a layer down"));
 
         panelUp->click();
         QApplication::processEvents();
-        ctx.Check(panelScene.LayerIndex(panelTopId) == 2, QStringLiteral("面板按钮上移图层"));
+        ctx.Check(panelScene.LayerIndex(panelTopId) == 2, QStringLiteral("the panel button moves a layer up"));
 
         auto* panelItem = MakeLineItem(QPointF(10, 10), QPointF(80, 80), QColor(QStringLiteral("#7C3AED")));
-        panelScene.AddItemsWithUndo({panelItem}, QStringLiteral("面板测试图元"));
+        panelScene.AddItemsWithUndo({panelItem}, QStringLiteral("panel test item"));
         QApplication::processEvents();
-        ctx.Check(!panelRemove->isEnabled(), QStringLiteral("非空图层禁用面板删除按钮"));
+        ctx.Check(!panelRemove->isEnabled(), QStringLiteral("A non-empty layer disables the panel delete button"));
 
         panelUndo.undo();
         QApplication::processEvents();
-        ctx.Check(panelRemove->isEnabled(), QStringLiteral("空图层启用面板删除按钮"));
+        ctx.Check(panelRemove->isEnabled(), QStringLiteral("An empty layer enables it"));
 
         panelRemove->click();
         QApplication::processEvents();
-        ctx.Check(panelScene.UserLayerCount() == 1 && panelList->count() == 2, QStringLiteral("面板按钮删除空图层"));
+        ctx.Check(panelScene.UserLayerCount() == 1 && panelList->count() == 2,
+                  QStringLiteral("the panel button deletes the empty layer"));
 
         panelUndo.undo();
         QApplication::processEvents();
         ctx.Check(panelScene.UserLayerCount() == 2 && panelScene.HasLayer(panelTopId),
-                  QStringLiteral("面板删除图层支持撤销"));
+                  QStringLiteral("The panel layer delete can be undone"));
     }
 
     {
@@ -151,13 +154,13 @@ void selftest::RunLayerPanelTests(Context& ctx)
         QUndoStack visibilityPanelUndo;
         visibilityPanelScene.SetUndoStack(&visibilityPanelUndo);
         auto* lowerItem = MakeLineItem(QPointF(8, 8), QPointF(60, 60), QColor(QStringLiteral("#0F766E")));
-        visibilityPanelScene.AddItemsWithUndo({lowerItem}, QStringLiteral("面板下层图元"));
+        visibilityPanelScene.AddItemsWithUndo({lowerItem}, QStringLiteral("lower panel item"));
         const int lowerId = visibilityPanelScene.ActiveLayerId();
 
-        visibilityPanelScene.AddLayerWithUndo(QStringLiteral("面板上层"));
+        visibilityPanelScene.AddLayerWithUndo(QStringLiteral("panel upper layer"));
         const int upperId = visibilityPanelScene.ActiveLayerId();
         auto* upperItem = MakeLineItem(QPointF(20, 20), QPointF(80, 80), QColor(QStringLiteral("#EA580C")));
-        visibilityPanelScene.AddItemsWithUndo({upperItem}, QStringLiteral("面板上层图元"));
+        visibilityPanelScene.AddItemsWithUndo({upperItem}, QStringLiteral("upper panel item"));
 
         LayerPanel visibilityPanel(&visibilityPanelScene);
         auto* visibilityList = visibilityPanel.findChild<QListWidget*>(QStringLiteral("LayerList"));
@@ -205,18 +208,19 @@ void selftest::RunLayerPanelTests(Context& ctx)
 
         QListWidgetItem* lowerRow = findRow(lowerId);
         QCheckBox* lowerBox = rowCheckBox(lowerId);
-        ctx.Check(lowerRow && lowerBox && lowerBox->isChecked(), QStringLiteral("图层面板显示可见勾选状态"));
+        ctx.Check(lowerRow && lowerBox && lowerBox->isChecked(),
+                  QStringLiteral("The panel reflects the visibility checkbox"));
         if (lowerBox) {
             lowerBox->setChecked(false);
             QApplication::processEvents();
-            ctx.Check(!visibilityPanelScene.IsLayerVisible(lowerId), QStringLiteral("图层面板取消勾选隐藏图层"));
+            ctx.Check(!visibilityPanelScene.IsLayerVisible(lowerId), QStringLiteral("Unchecking hides the layer"));
             QCheckBox* hiddenBox = rowCheckBox(lowerId);
             QLabel* hiddenLabel = hiddenBox && hiddenBox->parentWidget()
                                       ? hiddenBox->parentWidget()->findChild<QLabel*>(QStringLiteral("LayerRowLabel"))
                                       : nullptr;
             ctx.Check(hiddenBox && !hiddenBox->isChecked() && hiddenLabel &&
-                          hiddenLabel->text().contains(QStringLiteral("隐藏")),
-                      QStringLiteral("图层面板标记隐藏图层"));
+                          hiddenLabel->text().contains(QCoreApplication::translate("LayerPanel", "  · Hidden")),
+                      QStringLiteral("The panel marks the hidden layer"));
 
             QListWidgetItem* hiddenRow = findRow(lowerId);
             if (hiddenRow) {
@@ -224,39 +228,41 @@ void selftest::RunLayerPanelTests(Context& ctx)
                 QApplication::processEvents();
                 ctx.Check(visibilityPanelScene.ActiveLayerId() == lowerId &&
                               visibilityPanelScene.IsLayerVisible(lowerId),
-                          QStringLiteral("选中隐藏图层自动显示"));
+                          QStringLiteral("Selecting a hidden layer shows it"));
                 QCheckBox* shownBox = rowCheckBox(lowerId);
-                ctx.Check(shownBox && shownBox->isChecked(), QStringLiteral("自动显示后同步勾选状态"));
+                ctx.Check(shownBox && shownBox->isChecked(), QStringLiteral("That auto-show syncs the checkbox"));
                 if (shownBox) {
                     shownBox->setChecked(false);
                     QApplication::processEvents();
                     ctx.Check(!visibilityPanelScene.IsLayerVisible(lowerId) &&
                                   visibilityPanelScene.ActiveLayerId() == upperId,
-                              QStringLiteral("隐藏当前图层后自动选择其他图层"));
+                              QStringLiteral("Hiding the active layer picks another one"));
                 }
             }
         }
 
         QCheckBox* backgroundBox = rowCheckBox(CanvasScene::BackgroundLayerId);
-        ctx.Check(backgroundBox && backgroundBox->isChecked(), QStringLiteral("图层面板显示背景层勾选"));
+        ctx.Check(backgroundBox && backgroundBox->isChecked(),
+                  QStringLiteral("The panel shows the background checkbox"));
         if (backgroundBox) {
             backgroundBox->setChecked(false);
             QApplication::processEvents();
             ctx.Check(!visibilityPanelScene.IsLayerVisible(CanvasScene::BackgroundLayerId),
-                      QStringLiteral("图层面板可隐藏背景层"));
+                      QStringLiteral("The panel can hide the background"));
             QCheckBox* hiddenBackgroundBox = rowCheckBox(CanvasScene::BackgroundLayerId);
             if (hiddenBackgroundBox) {
                 hiddenBackgroundBox->setChecked(true);
                 QApplication::processEvents();
             }
             ctx.Check(visibilityPanelScene.IsLayerVisible(CanvasScene::BackgroundLayerId),
-                      QStringLiteral("图层面板可重新显示背景层"));
+                      QStringLiteral("The panel can show it again"));
         }
 
         QCheckBox* allVisibleBox = visibilityPanel.findChild<QCheckBox*>(QStringLiteral("LayerVisibleAllBox"));
-        ctx.Check(allVisibleBox && allVisibleBox->isTristate(), QStringLiteral("图层面板表头提供三态勾选框"));
+        ctx.Check(allVisibleBox && allVisibleBox->isTristate(),
+                  QStringLiteral("The panel header has a tri-state checkbox"));
         ctx.Check(allVisibleBox && allVisibleBox->checkState() == Qt::PartiallyChecked,
-                  QStringLiteral("表头勾选框反映部分图层隐藏"));
+                  QStringLiteral("The header checkbox reflects a partial hide"));
         if (allVisibleBox) {
             allVisibleBox->click();
             QApplication::processEvents();
@@ -267,7 +273,7 @@ void selftest::RunLayerPanelTests(Context& ctx)
                 }
             }
             ctx.Check(everyLayerVisible && allVisibleBox->checkState() == Qt::Checked,
-                      QStringLiteral("表头勾选框可全选显示所有图层"));
+                      QStringLiteral("It shows every layer at once"));
 
             allVisibleBox->click();
             QApplication::processEvents();
@@ -278,7 +284,7 @@ void selftest::RunLayerPanelTests(Context& ctx)
                 }
             }
             ctx.Check(everyLayerHidden && allVisibleBox->checkState() == Qt::Unchecked,
-                      QStringLiteral("表头勾选框可全不选隐藏所有图层"));
+                      QStringLiteral("It hides every layer at once"));
 
             allVisibleBox->click();
             QApplication::processEvents();
@@ -289,7 +295,7 @@ void selftest::RunLayerPanelTests(Context& ctx)
                 }
             }
             ctx.Check(restoredAllVisible && allVisibleBox->checkState() == Qt::Checked,
-                      QStringLiteral("表头勾选框可再次显示所有图层"));
+                      QStringLiteral("It shows them all again"));
         }
 
         QToolButton* upperLock = rowLockButton(upperId);
@@ -297,13 +303,13 @@ void selftest::RunLayerPanelTests(Context& ctx)
             upperLock->click();
             QApplication::processEvents();
             ctx.Check(visibilityPanelScene.IsLayerLocked(upperId) && !visibilityPanelScene.IsItemEditable(upperItem),
-                      QStringLiteral("锁定按钮锁定图层并禁止编辑其图元"));
+                      QStringLiteral("The lock button locks the layer and blocks edits"));
             QToolButton* restoredLock = rowLockButton(upperId);
             if (restoredLock) {
                 restoredLock->click();
             }
             QApplication::processEvents();
-            ctx.Check(!visibilityPanelScene.IsLayerLocked(upperId), QStringLiteral("再次点击解锁图层"));
+            ctx.Check(!visibilityPanelScene.IsLayerLocked(upperId), QStringLiteral("A second click unlocks it"));
         }
 
         visibilityList->clearSelection();
@@ -315,11 +321,12 @@ void selftest::RunLayerPanelTests(Context& ctx)
         }
         ctx.Check(visibilityPanel.SelectedLayerIds().size() == 1 &&
                       visibilityPanel.SelectedLayerIds().first() == upperId,
-                  QStringLiteral("图层面板可读取选中的图层集合"));
+                  QStringLiteral("The panel exposes the selected layer set"));
 
         upperItem->setSelected(true);
         QApplication::processEvents();
-        ctx.Check(visibilityPanelScene.ActiveLayerId() == upperId, QStringLiteral("选中图元时自动选中其所属图层"));
+        ctx.Check(visibilityPanelScene.ActiveLayerId() == upperId,
+                  QStringLiteral("Selecting an item selects its layer"));
     }
 }
 
@@ -335,39 +342,41 @@ void selftest::RunPaintOrderTests(Context& ctx)
     redItem->SetStyle(QColor(Qt::transparent), redColor, 1.0);
     redItem->SetContentSize(QSizeF(80, 80));
     redItem->setPos(QPointF(10, 10));
-    paintScene.AddItemsWithUndo({redItem}, QStringLiteral("添加红色图元"));
+    paintScene.AddItemsWithUndo({redItem}, QStringLiteral("add a red item"));
 
-    ctx.Check(paintScene.AddLayerWithUndo(QStringLiteral("蓝色层")), QStringLiteral("渲染测试新建上层"));
+    ctx.Check(paintScene.AddLayerWithUndo(QStringLiteral("Blue layer")),
+              QStringLiteral("new upper layer for the render test"));
     auto* blueItem = ShapeFactory::Create(ShapeType::RECTANGLE);
     blueItem->SetStyle(QColor(Qt::transparent), blueColor, 1.0);
     blueItem->SetContentSize(QSizeF(80, 80));
     blueItem->setPos(QPointF(20, 20));
-    paintScene.AddItemsWithUndo({blueItem}, QStringLiteral("添加蓝色图元"));
+    paintScene.AddItemsWithUndo({blueItem}, QStringLiteral("add a blue item"));
     const int blueLayerId = paintScene.ActiveLayerId();
 
     const QImage painted = paintScene.RenderImage(paintScene.CanvasRect(), 1.0);
     ctx.Check(painted.pixelColor(30, 30) == QColor(QStringLiteral("#2563EB")),
-              QStringLiteral("上层图元实际遮盖下层图元"));
+              QStringLiteral("The upper item really covers the lower one"));
     ctx.Check(painted.pixelColor(15, 15) == QColor(QStringLiteral("#DC2626")),
-              QStringLiteral("未重叠区域保留下层图元"));
+              QStringLiteral("Outside the overlap the lower item remains"));
 
     paintScene.MoveLayerWithUndo(blueLayerId, -1);
     const QImage paintedLower = paintScene.RenderImage(paintScene.CanvasRect(), 1.0);
     ctx.Check(paintedLower.pixelColor(30, 30) == QColor(QStringLiteral("#DC2626")),
-              QStringLiteral("图层下移后实际遮盖关系反转"));
+              QStringLiteral("After the layer moves down the coverage flips"));
 
     const QString demoPath = DemoCanvasPath();
     if (QFileInfo::exists(demoPath)) {
         QFile demoFile(demoPath);
-        ctx.Check(demoFile.open(QIODevice::ReadOnly), QStringLiteral("读取示例画布文件"));
+        ctx.Check(demoFile.open(QIODevice::ReadOnly), QStringLiteral("read the sample canvas file"));
         const QJsonDocument demoDocument = QJsonDocument::fromJson(demoFile.readAll());
         CanvasScene demoLoaded;
         QString demoError;
-        ctx.Check(demoLoaded.FromJson(demoDocument.object(), &demoError), QStringLiteral("加载示例画布"), demoError);
+        ctx.Check(demoLoaded.FromJson(demoDocument.object(), &demoError), QStringLiteral("load the sample canvas"),
+                  demoError);
         ctx.Check(
             demoLoaded.UserLayerCount() == 3 && demoLoaded.ActiveLayerId() == demoLoaded.Layers().last().id &&
                 demoLoaded.CanvasItemCount() == 27,
-            QStringLiteral("示例画布图层与图元完整"),
+            QStringLiteral("The sample canvas keeps all layers and items"),
             QStringLiteral("layers=%1 items=%2").arg(demoLoaded.UserLayerCount()).arg(demoLoaded.CanvasItemCount()));
     }
 

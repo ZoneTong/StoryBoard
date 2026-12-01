@@ -82,6 +82,15 @@
 #include <QtMath>
 #include <cstdlib>
 
+namespace {
+
+QString MWText(const char* source)
+{
+    return QCoreApplication::translate("MainWindow", source);
+}
+
+} // namespace
+
 void selftest::RunAlignmentTests(Context& ctx)
 {
     // 多图元对齐：左对齐后边缘一致、整体一条撤销记录，等间距至少要三个图元。
@@ -106,17 +115,17 @@ void selftest::RunAlignmentTests(Context& ctx)
         rightItem->setSelected(true);
         ctx.Check(Alignment::Supports(&alignScene, Alignment::Mode::LEFT) &&
                       !Alignment::Supports(&alignScene, Alignment::Mode::DISTRIBUTE_HORIZONTAL),
-                  QStringLiteral("对齐需要两个图元、等间距需要三个图元"));
+                  QStringLiteral("Align needs two items, distribute needs three"));
 
         const int undoBefore = alignUndo.count();
         const int moved = Alignment::Apply(&alignScene, Alignment::Mode::LEFT, QStringLiteral("Align items left"));
         ctx.Check(
             moved == 1 && qAbs(leftItem->SceneContentRect().left() - rightItem->SceneContentRect().left()) < 0.01,
-            QStringLiteral("左对齐后两图元左边缘一致"),
+            QStringLiteral("Left align matches both left edges"),
             QStringLiteral("dx=%1").arg(rightItem->SceneContentRect().left() - leftItem->SceneContentRect().left()));
-        ctx.Check(alignUndo.count() == undoBefore + 1, QStringLiteral("对齐整体只占一条撤销记录"));
+        ctx.Check(alignUndo.count() == undoBefore + 1, QStringLiteral("The whole alignment lands one record"));
         alignUndo.undo();
-        ctx.Check(qAbs(rightItem->pos().x() - 240.0) < 0.01, QStringLiteral("对齐可撤销"));
+        ctx.Check(qAbs(rightItem->pos().x() - 240.0) < 0.01, QStringLiteral("undoable"));
 
         // 等间距：三个图元按空隙均分。
         auto* thirdItem = ShapeFactory::Create(ShapeType::RECTANGLE);
@@ -128,7 +137,7 @@ void selftest::RunAlignmentTests(Context& ctx)
         rightItem->setSelected(true);
         thirdItem->setSelected(true);
         ctx.Check(Alignment::Supports(&alignScene, Alignment::Mode::DISTRIBUTE_HORIZONTAL),
-                  QStringLiteral("三个图元可以水平等间距"));
+                  QStringLiteral("Three items can spread horizontally"));
     }
 }
 
@@ -139,23 +148,24 @@ void selftest::RunAlignmentMenuTests(Context& ctx)
         MainWindow alignWindow;
         QMenu* alignMenu = alignWindow.findChild<QMenu*>(QStringLiteral("AlignMenu"));
         QToolButton* alignButton = alignWindow.findChild<QToolButton*>(QStringLiteral("AlignToolButton"));
-        ctx.Check(alignMenu && alignMenu->actions().size() == 8, QStringLiteral("编辑菜单提供 8 项对齐动作"),
+        ctx.Check(alignMenu && alignMenu->actions().size() == 8, QStringLiteral("The edit menu offers 8 align actions"),
                   alignMenu ? QString::number(alignMenu->actions().size()) : QString());
-        ctx.Check(!alignButton, QStringLiteral("工具栏不再显示对齐按钮"));
+        ctx.Check(!alignButton, QStringLiteral("No align button on the toolbar"));
 
         QAction* redoAction = nullptr;
         QAction* zoomInAction = nullptr;
         for (QAction* action : alignWindow.findChildren<QAction*>()) {
-            if (action->text() == QStringLiteral("重做")) {
+            if (action->text() == MWText("Redo")) {
                 redoAction = action;
-            } else if (action->text() == QStringLiteral("放大")) {
+            } else if (action->text() == MWText("Zoom in")) {
                 zoomInAction = action;
             }
         }
         // 功能键只看绑定键生效；副键不整组断言，改键窗口会兜底冲突提示。
         ctx.Check(redoAction && redoAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+Y")),
-                  QStringLiteral("重做绑定 Ctrl+Y"), redoAction ? redoAction->shortcut().toString() : QString());
+                  QStringLiteral("Redo binds Ctrl+Y"), redoAction ? redoAction->shortcut().toString() : QString());
         ctx.Check(zoomInAction && zoomInAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+=")),
-                  QStringLiteral("放大绑定 Ctrl+="), zoomInAction ? zoomInAction->shortcut().toString() : QString());
+                  QStringLiteral("Zoom in binds Ctrl+="),
+                  zoomInAction ? zoomInAction->shortcut().toString() : QString());
     }
 }

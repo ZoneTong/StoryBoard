@@ -101,8 +101,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
     QApplication::processEvents();
 
     ctx.Check(view.metaObject()->indexOfSignal("editTextRequested(TextItem*)") < 0,
-              QStringLiteral("右键独立编辑文字入口信号已移除"));
-    ctx.Check(view.mode() == ToolMode::VIEW, QStringLiteral("默认模式为查看模式"));
+              QStringLiteral("The standalone right-click text-edit entry is removed"));
+    ctx.Check(view.mode() == ToolMode::VIEW, QStringLiteral("The default mode is view mode"));
     view.FitAll();
     QApplication::processEvents();
 
@@ -123,25 +123,25 @@ void selftest::RunViewInteractionTests(Context& ctx)
     SendMouseEvent(view.viewport(), QEvent::MouseButtonRelease, brushEnd, Qt::LeftButton, Qt::NoButton);
     QApplication::processEvents();
 
-    ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("鼠标绘制生成曲线"));
+    ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("Mouse drawing produces a curve"));
     CanvasItem* drawnItem = viewScene.CanvasItems().value(0);
     auto* drawnStroke = dynamic_cast<CurveItem*>(drawnItem);
-    ctx.Check(drawnStroke != nullptr, QStringLiteral("绘制图元类型为曲线"));
+    ctx.Check(drawnStroke != nullptr, QStringLiteral("The drawn item type is curve"));
     if (drawnStroke) {
         ctx.Check(drawnStroke->StrokeColor() == QColor(QStringLiteral("#2563EB")),
-                  QStringLiteral("画笔颜色应用到图元"));
-        ctx.Check(qAbs(drawnStroke->StrokeWidth() - 7.0) < 0.01, QStringLiteral("画笔粗细应用到图元"));
+                  QStringLiteral("Brush color applies to the item"));
+        ctx.Check(qAbs(drawnStroke->StrokeWidth() - 7.0) < 0.01, QStringLiteral("Brush width applies to the item"));
         ctx.Check(drawnStroke->LayerId() == viewScene.ActiveLayerId() && drawnStroke->ZOrder() == 1,
-                  QStringLiteral("鼠标绘制落入当前图层"));
+                  QStringLiteral("Mouse drawing lands on the active layer"));
         ctx.Check(drawnStroke->ContentSize().width() > 300.0 && drawnStroke->ContentSize().height() > 150.0,
-                  QStringLiteral("绘制曲线内容尺寸覆盖曲线范围"),
+                  QStringLiteral("The curve content size covers its extent"),
                   GeometryText(drawnStroke->pos(), drawnStroke->ContentSize()));
     }
-    ctx.Check(viewUndo.count() == 1, QStringLiteral("鼠标绘制进入撤销栈"));
+    ctx.Check(viewUndo.count() == 1, QStringLiteral("Mouse drawing lands one undo record"));
     viewUndo.undo();
-    ctx.Check(viewScene.CanvasItemCount() == 0, QStringLiteral("撤销鼠标绘制"));
+    ctx.Check(viewScene.CanvasItemCount() == 0, QStringLiteral("undo the mouse drawing"));
     viewUndo.redo();
-    ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("重做鼠标绘制"));
+    ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("redo the mouse drawing"));
 
     {
         // 需求 8：笔直的笔画收笔后直接落成直线类型图元。
@@ -157,15 +157,15 @@ void selftest::RunViewInteractionTests(Context& ctx)
         SendMouseEvent(view.viewport(), QEvent::MouseButtonRelease, lineEnd, Qt::LeftButton, Qt::NoButton);
         QApplication::processEvents();
 
-        ctx.Check(viewScene.CanvasItemCount() == 2, QStringLiteral("笔直笔画收笔后新增一个图元"),
+        ctx.Check(viewScene.CanvasItemCount() == 2, QStringLiteral("A straight stroke adds one item on release"),
                   QString::number(viewScene.CanvasItemCount()));
         CanvasItem* straightItem = viewScene.CanvasItems().value(1);
         auto* lineShape = dynamic_cast<StraightLineItem*>(straightItem);
-        ctx.Check(lineShape != nullptr, QStringLiteral("笔直笔画归为直线图元（曲线族的直线子型）"));
+        ctx.Check(lineShape != nullptr, QStringLiteral("A straight stroke becomes a line item (straight subtype of the curve family)"));
         if (lineShape) {
             ctx.Check(lineShape->StrokeColor() == QColor(QStringLiteral("#DC2626")) &&
                           qAbs(lineShape->StrokeWidth() - 5.0) < 0.01,
-                      QStringLiteral("直线图元沿用画笔颜色与粗细"));
+                      QStringLiteral("The line item keeps the brush color and width"));
             // 需求 20：直线必须落在落笔位置——两个端点回到场景坐标后要对上起笔 / 收笔点。
             const QRectF lineBounds = lineShape->sceneBoundingRect();
             const QPointF boundsCenter = lineBounds.center();
@@ -175,7 +175,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
             ctx.Check(qAbs(boundsCenter.x() - 320.0) < 8.0 && qAbs(boundsCenter.y() - 620.0) < 8.0 &&
                           qAbs(startScene.x() - 120.0) < 6.0 && qAbs(startScene.y() - 620.0) < 6.0 &&
                           qAbs(endScene.x() - 520.0) < 6.0 && qAbs(endScene.y() - 620.0) < 6.0,
-                      QStringLiteral("直线图元落在落笔位置"),
+                      QStringLiteral("The line item lands where the stroke started"),
                       QStringLiteral("center=(%1,%2) start=(%3,%4) end=(%5,%6) bounds=(%7,%8,%9,%10)")
                           .arg(boundsCenter.x())
                           .arg(boundsCenter.y())
@@ -189,7 +189,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
                           .arg(lineBounds.bottom()));
         }
         viewUndo.undo();
-        ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("直线图元可撤销"));
+        ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("The line item can be undone"));
     }
 
     {
@@ -214,15 +214,15 @@ void selftest::RunViewInteractionTests(Context& ctx)
         QApplication::processEvents();
 
         auto* touching = dynamic_cast<CurveItem*>(viewScene.CanvasItems().constLast());
-        ctx.Check(touching != nullptr, QStringLiteral("压着图形收笔仍落成曲线"),
+        ctx.Check(touching != nullptr, QStringLiteral("Releasing over a shape still commits a curve"),
                   QString::number(viewScene.CanvasItemCount()));
         if (touching) {
             const QVector<QPointF> knots = touching->StrokePoints();
             const QPointF endScene = knots.isEmpty() ? QPointF() : touching->mapToScene(knots.constLast());
             const QPointF drawnEnd = view.mapToScene(lastPoint);
             ctx.Check(touching->StartBinding().isEmpty() && touching->EndBinding().isEmpty(),
-                      QStringLiteral("画笔图元不绑定旁边的图形"));
-            ctx.Check(QLineF(endScene, drawnEnd).length() < 2.0, QStringLiteral("收笔停在画到的位置，不被吸到轮廓"),
+                      QStringLiteral("Brush items never bind to nearby shapes"));
+            ctx.Check(QLineF(endScene, drawnEnd).length() < 2.0, QStringLiteral("The stroke ends where it was drawn, not snapped to an outline"),
                       QStringLiteral("end=(%1,%2) drawn=(%3,%4)")
                           .arg(endScene.x())
                           .arg(endScene.y())
@@ -231,7 +231,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
         }
         viewUndo.undo();
         viewUndo.undo();
-        ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("画笔与图形测试清理干净"),
+        ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("The brush and shape test is cleaned up"),
                   QString::number(viewScene.CanvasItemCount()));
     }
 
@@ -259,7 +259,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
         QApplication::processEvents();
 
         const HandleSpecList knobSpecs = knobPolygon->CustomHandles();
-        ctx.Check(knobSpecs.size() == 4, QStringLiteral("方框多边形有四个顶点旋钮"), QString::number(knobSpecs.size()));
+        ctx.Check(knobSpecs.size() == 4, QStringLiteral("A box polygon exposes four vertex knobs"), QString::number(knobSpecs.size()));
         if (knobSpecs.size() == 4) {
             const QPointF knobScene = knobPolygon->mapToScene(knobSpecs.constFirst().position);
             // 压住这个旋钮的图元后加，Z 序在上。
@@ -275,8 +275,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
 
             ctx.Check(knobPolygon->HandleAtScene(knobScene) ==
                           static_cast<CanvasItem::Handle>(knobSpecs.constFirst().id),
-                      QStringLiteral("顶点旋钮在场景坐标处可命中"),
-                      QStringLiteral("hit=%1 selected=%2 选中数=%3")
+                      QStringLiteral("Vertex knobs hit at their scene coordinates"),
+                      QStringLiteral("hit=%1 selected=%2 selectedCount=%3")
                           .arg(static_cast<int>(knobPolygon->HandleAtScene(knobScene)))
                           .arg(knobPolygon->isSelected() ? 1 : 0)
                           .arg(viewScene.selectedItems().size()));
@@ -288,10 +288,10 @@ void selftest::RunViewInteractionTests(Context& ctx)
             QApplication::processEvents();
 
             const PolygonPathState knobAfter = knobPolygon->PathState();
-            ctx.Check(knobAfter.paths != knobBefore.paths, QStringLiteral("压着别的图元时顶点旋钮照样拖动"),
+            ctx.Check(knobAfter.paths != knobBefore.paths, QStringLiteral("Vertex knobs still drag while over another item"),
                       QStringLiteral("paths=%1").arg(knobAfter.paths == knobBefore.paths ? 0 : 1));
-            ctx.Check(cover->pos() == coverBefore, QStringLiteral("上层的其它图元没有抢走手柄按下"));
-            ctx.Check(knobPolygon->isSelected(), QStringLiteral("拖动顶点后多边形保持选中"));
+            ctx.Check(cover->pos() == coverBefore, QStringLiteral("Upper items never steal the handle press"));
+            ctx.Check(knobPolygon->isSelected(), QStringLiteral("The polygon stays selected after a vertex drag"));
 
             viewScene.clearSelection();
             for (int guard = 0; guard < 6 && viewScene.CanvasItemCount() > knobCountBefore && viewUndo.canUndo();
@@ -327,13 +327,13 @@ void selftest::RunViewInteractionTests(Context& ctx)
         QApplication::processEvents();
 
         auto* noFillPolygon = dynamic_cast<PolygonItem*>(viewScene.CanvasItems().constLast());
-        ctx.Check(noFillPolygon != nullptr, QStringLiteral("无填充的闭合笔画也落成多边形"),
+        ctx.Check(noFillPolygon != nullptr, QStringLiteral("A closed stroke with no fill still becomes a polygon"),
                   QString::number(viewScene.CanvasItemCount()));
         if (noFillPolygon) {
-            ctx.Check(noFillPolygon->fillStyle() == FillStyle::NONE, QStringLiteral("无填充多边形沿用工具栏填充样式"));
+            ctx.Check(noFillPolygon->fillStyle() == FillStyle::NONE, QStringLiteral("The fill-less polygon keeps the toolbar fill style"));
         }
         viewUndo.undo();
-        ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("无填充多边形可撤销"),
+        ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("The fill-less polygon can be undone"),
                   QString::number(viewScene.CanvasItemCount()));
     }
 
@@ -346,9 +346,9 @@ void selftest::RunViewInteractionTests(Context& ctx)
         QKeyEvent escWhileStroke(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
         QApplication::sendEvent(&view, &escWhileStroke);
         QApplication::processEvents();
-        ctx.Check(view.mode() == ToolMode::EDIT, QStringLiteral("画笔模式按 Esc 退出到编辑模式"),
+        ctx.Check(view.mode() == ToolMode::EDIT, QStringLiteral("Esc in brush mode returns to edit mode"),
                   QStringLiteral("mode=%1").arg(static_cast<int>(view.mode())));
-        ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("Esc 取消进行中的笔画不落库"),
+        ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("Esc cancels the in-progress stroke without committing"),
                   QString::number(viewScene.CanvasItemCount()));
 
         // 空闲画笔模式按 Esc 同样退出。
@@ -356,7 +356,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
         QKeyEvent escIdle(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
         QApplication::sendEvent(&view, &escIdle);
         QApplication::processEvents();
-        ctx.Check(view.mode() == ToolMode::EDIT, QStringLiteral("空闲画笔模式按 Esc 也退出到编辑模式"));
+        ctx.Check(view.mode() == ToolMode::EDIT, QStringLiteral("Esc in an idle brush mode also returns to edit mode"));
     }
 
     {
@@ -369,7 +369,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
             jitterLine.AppendScenePoint(QPointF(x, y));
         }
         jitterLine.EndStroke(4.0);
-        ctx.Check(jitterLine.StrokePoints().size() == 2, QStringLiteral("自动平滑将手绘直线收敛为两点"),
+        ctx.Check(jitterLine.StrokePoints().size() == 2, QStringLiteral("Auto smoothing reduces a hand-drawn straight stroke to two points"),
                   QString::number(jitterLine.StrokePoints().size()));
 
         CurveItem rawLine;
@@ -380,7 +380,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
             rawLine.AppendScenePoint(QPointF(x, y));
         }
         rawLine.EndStroke(0.0);
-        ctx.Check(rawLine.StrokePoints().size() == 41, QStringLiteral("平滑参数为 0 时关闭自动平滑"),
+        ctx.Check(rawLine.StrokePoints().size() == 41, QStringLiteral("Smoothing 0 turns auto smoothing off"),
                   QString::number(rawLine.StrokePoints().size()));
 
         CurveItem rawCurve;
@@ -398,7 +398,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
         ctx.Check(smoothCurve.StrokePoints().size() >= 3 &&
                       (smoothCurve.StrokePoints().size() != rawCurve.StrokePoints().size() ||
                        smoothCurve.StrokePoints() != rawCurve.StrokePoints()),
-                  QStringLiteral("自动平滑保留曲线并简化采样点"),
+                  QStringLiteral("Auto smoothing keeps a curve and simplifies its samples"),
                   QStringLiteral("raw=%1 smooth=%2")
                       .arg(rawCurve.StrokePoints().size())
                       .arg(smoothCurve.StrokePoints().size()));
@@ -423,12 +423,12 @@ void selftest::RunViewInteractionTests(Context& ctx)
         const QVector<QPointF> beforeSmooth = manualStroke->StrokePoints();
         const int manuallySmoothed = manualScene.SmoothSelectedStrokes(4.0);
         const QVector<QPointF> afterSmooth = manualStroke->StrokePoints();
-        ctx.Check(manuallySmoothed == 1 && manualUndo.count() == 1, QStringLiteral("选中曲线可手动平滑并进入撤销栈"),
+        ctx.Check(manuallySmoothed == 1 && manualUndo.count() == 1, QStringLiteral("A selected curve can be smoothed manually and lands one undo record"),
                   QStringLiteral("changed=%1 undo=%2").arg(manuallySmoothed).arg(manualUndo.count()));
         manualUndo.undo();
-        ctx.Check(manualStroke->StrokePoints() == beforeSmooth, QStringLiteral("撤销手动平滑恢复曲线采样点"));
+        ctx.Check(manualStroke->StrokePoints() == beforeSmooth, QStringLiteral("Undo restores the curve samples"));
         manualUndo.redo();
-        ctx.Check(manualStroke->StrokePoints() == afterSmooth, QStringLiteral("重做手动平滑恢复平滑结果"));
+        ctx.Check(manualStroke->StrokePoints() == afterSmooth, QStringLiteral("Redo restores the smoothed result"));
     }
 
     const QPointF viewPosBefore = drawnStroke ? drawnStroke->pos() : QPointF();
@@ -437,7 +437,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
     view.SetMode(ToolMode::VIEW);
     QApplication::processEvents();
     const QRectF visibleScene = view.mapToScene(view.viewport()->rect()).boundingRect();
-    ctx.Check(visibleScene.contains(viewScene.ContentRect()), QStringLiteral("查看模式自动包含全部图元"),
+    ctx.Check(visibleScene.contains(viewScene.ContentRect()), QStringLiteral("View mode includes every item automatically"),
               QStringLiteral("visible=%1,%2 %3x%4 content=%5,%6 %7x%8")
                   .arg(visibleScene.x())
                   .arg(visibleScene.y())
@@ -462,23 +462,23 @@ void selftest::RunViewInteractionTests(Context& ctx)
         QApplication::processEvents();
         maxPanDrift = qMax(maxPanDrift, QLineF(view.mapToScene(cursor), panAnchor).length());
     }
-    ctx.Check(maxPanDrift < 3.0, QStringLiteral("拖拽平移时图元紧跟鼠标，不会来回抖动"),
+    ctx.Check(maxPanDrift < 3.0, QStringLiteral("Items follow the pointer exactly while panning, without jitter"),
               QStringLiteral("maxDrift=%1").arg(maxPanDrift));
 
     // 拖回起点：视图应回到原位，不残留位移。
     SendMouseEvent(view.viewport(), QEvent::MouseMove, panStart, Qt::NoButton, Qt::LeftButton);
     QApplication::processEvents();
     ctx.Check(QLineF(view.mapToScene(view.viewport()->rect().center()), centerBefore).length() < 3.0,
-              QStringLiteral("来回拖拽后视图回到原位，不累积漂移"));
+              QStringLiteral("Panning back and forth returns the view without drift"));
 
     SendMouseEvent(view.viewport(), QEvent::MouseMove, panStart + QPoint(60, 40), Qt::NoButton, Qt::LeftButton);
     SendMouseEvent(view.viewport(), QEvent::MouseButtonRelease, panStart + QPoint(60, 40), Qt::LeftButton,
                    Qt::NoButton);
     const QPointF centerAfter = view.mapToScene(view.viewport()->rect().center());
-    ctx.Check(QLineF(centerBefore, centerAfter).length() > 1.0, QStringLiteral("查看模式拖拽平移整体视图"));
+    ctx.Check(QLineF(centerBefore, centerAfter).length() > 1.0, QStringLiteral("View mode drags the whole view"));
     if (drawnStroke) {
         ctx.Check(drawnStroke->pos() == viewPosBefore && drawnStroke->ContentSize() == viewSizeBefore,
-                  QStringLiteral("查看模式平移不修改图元坐标"));
+                  QStringLiteral("View-mode panning leaves item coordinates alone"));
     }
 
     const qreal zoomBefore = view.Zoom();
@@ -486,11 +486,11 @@ void selftest::RunViewInteractionTests(Context& ctx)
                       QPointF(view.viewport()->mapToGlobal(view.viewport()->rect().center())), QPoint(), QPoint(0, 120),
                       Qt::NoButton, Qt::NoModifier, Qt::ScrollUpdate, false);
     QApplication::sendEvent(view.viewport(), &wheel);
-    ctx.Check(view.Zoom() > zoomBefore, QStringLiteral("滚轮缩放整体视图"),
+    ctx.Check(view.Zoom() > zoomBefore, QStringLiteral("The wheel zooms the whole view"),
               QStringLiteral("before=%1 after=%2").arg(zoomBefore).arg(view.Zoom()));
     if (drawnStroke) {
         ctx.Check(drawnStroke->pos() == viewPosBefore && drawnStroke->ContentSize() == viewSizeBefore,
-                  QStringLiteral("查看模式缩放不修改图元坐标"));
+                  QStringLiteral("View-mode zoom leaves item coordinates alone"));
     }
 
     view.SetMode(ToolMode::EDIT);
@@ -504,14 +504,14 @@ void selftest::RunViewInteractionTests(Context& ctx)
     SendMouseEvent(view.viewport(), QEvent::MouseButtonRelease, midStroke + QPoint(55, 35), Qt::LeftButton,
                    Qt::NoButton);
     QApplication::processEvents();
-    ctx.Check(drawnStroke && drawnStroke->isSelected(), QStringLiteral("编辑模式点选图元"));
+    ctx.Check(drawnStroke && drawnStroke->isSelected(), QStringLiteral("click-select an item in edit mode"));
     if (drawnStroke) {
-        ctx.Check(drawnStroke->pos() != viewPosBefore, QStringLiteral("编辑模式拖动移动图元"),
+        ctx.Check(drawnStroke->pos() != viewPosBefore, QStringLiteral("drag to move an item in edit mode"),
                   GeometryText(drawnStroke->pos(), drawnStroke->ContentSize()));
         viewUndo.undo();
-        ctx.Check(drawnStroke->pos() == viewPosBefore, QStringLiteral("撤销拖动移动图元"));
+        ctx.Check(drawnStroke->pos() == viewPosBefore, QStringLiteral("undo the drag move"));
         viewUndo.redo();
-        ctx.Check(drawnStroke->pos() != viewPosBefore, QStringLiteral("重做拖动移动图元"));
+        ctx.Check(drawnStroke->pos() != viewPosBefore, QStringLiteral("redo the drag move"));
     }
 
     {
@@ -527,7 +527,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
                        Qt::NoButton, Qt::ControlModifier);
         QApplication::processEvents();
         ctx.Check(drawnStroke && drawnStroke->pos() == ctrlDragItemBefore,
-                  QStringLiteral("编辑模式 Ctrl 拖动不移动图元"));
+                  QStringLiteral("Ctrl drag in edit mode does not move items"));
     }
 
     if (drawnStroke) {
@@ -540,7 +540,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
                        Qt::ControlModifier);
         QApplication::processEvents();
         ctx.Check(drawnStroke->isSelected() != ctrlClickSelectedBefore,
-                  QStringLiteral("编辑模式 Ctrl 点击切换图元选中"));
+                  QStringLiteral("Ctrl click toggles item selection in edit mode"));
 
         // Ctrl + 滚轮缩放整体视图，且尺寸不随缩放改变。
         const qreal ctrlWheelZoomBefore = view.Zoom();
@@ -550,10 +550,10 @@ void selftest::RunViewInteractionTests(Context& ctx)
                               QPoint(0, 120), Qt::NoButton, Qt::ControlModifier, Qt::ScrollUpdate, false);
         QApplication::sendEvent(view.viewport(), &ctrlWheel);
         QApplication::processEvents();
-        ctx.Check(view.Zoom() > ctrlWheelZoomBefore, QStringLiteral("编辑模式 Ctrl 滚轮缩放整体视图"),
+        ctx.Check(view.Zoom() > ctrlWheelZoomBefore, QStringLiteral("Ctrl wheel zooms the view in edit mode"),
                   QStringLiteral("before=%1 after=%2").arg(ctrlWheelZoomBefore).arg(view.Zoom()));
         ctx.Check(drawnStroke->ContentSize() == ctrlWheelSizeBefore,
-                  QStringLiteral("编辑模式 Ctrl 滚轮缩放不修改图元尺寸"));
+                  QStringLiteral("Ctrl wheel zoom leaves item sizes alone"));
     }
 
     if (drawnStroke && drawnStroke->StrokePoints().size() >= 3) {
@@ -571,7 +571,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
         QApplication::processEvents();
         const QPointF knotAfter = drawnStroke->mapToScene(drawnStroke->StrokePoints().at(1));
         ctx.Check(QLineF(knotBefore, knotAfter).length() > 1.0 && drawnStroke->StrokePoints().size() == curveKnotCount,
-                  QStringLiteral("编辑模式拖动曲线拐点调整形状"),
+                  QStringLiteral("Dragging a curve knot reshapes it in edit mode"),
                   QStringLiteral("before=(%1,%2) after=(%3,%4)")
                       .arg(knotBefore.x())
                       .arg(knotBefore.y())
@@ -579,21 +579,21 @@ void selftest::RunViewInteractionTests(Context& ctx)
                       .arg(knotAfter.y()));
         viewUndo.undo();
         ctx.Check(QLineF(drawnStroke->mapToScene(drawnStroke->StrokePoints().at(1)), knotBefore).length() < 1.0,
-                  QStringLiteral("撤销曲线拐点拖动"));
+                  QStringLiteral("undo the curve knot drag"));
         viewUndo.redo();
         ctx.Check(QLineF(drawnStroke->mapToScene(drawnStroke->StrokePoints().at(1)), knotBefore).length() > 1.0,
-                  QStringLiteral("重做曲线拐点拖动"));
+                  QStringLiteral("redo the curve knot drag"));
 
         auto* secondStroke = new CurveItem();
         secondStroke->BeginStroke(QPointF(900, 160), QColor(QStringLiteral("#0F766E")), 5.0);
         secondStroke->AppendScenePoint(QPointF(1000, 220));
         secondStroke->AppendScenePoint(QPointF(1100, 170));
         secondStroke->EndStroke();
-        viewScene.AddItemsWithUndo({secondStroke}, QStringLiteral("添加曲线"));
+        viewScene.AddItemsWithUndo({secondStroke}, QStringLiteral("add a curve"));
         view.FitAll();
         QApplication::processEvents();
         viewScene.SelectAllItems();
-        ctx.Check(viewScene.selectedItems().size() == 2, QStringLiteral("编辑模式多选图元"));
+        ctx.Check(viewScene.selectedItems().size() == 2, QStringLiteral("multi-select items in edit mode"));
 
         const QPointF firstBefore = drawnStroke->pos();
         const QPointF secondBefore = secondStroke->pos();
@@ -606,22 +606,22 @@ void selftest::RunViewInteractionTests(Context& ctx)
         QApplication::processEvents();
         const QPointF firstDelta = drawnStroke->pos() - firstBefore;
         const QPointF secondDelta = secondStroke->pos() - secondBefore;
-        ctx.Check(QLineF(firstDelta, QPointF()).length() > 1.0, QStringLiteral("多选拖动移动图元"));
-        ctx.Check(QLineF(firstDelta, secondDelta).length() < 0.01, QStringLiteral("多选图元位移一致"));
+        ctx.Check(QLineF(firstDelta, QPointF()).length() > 1.0, QStringLiteral("dragging moves the whole selection"));
+        ctx.Check(QLineF(firstDelta, secondDelta).length() < 0.01, QStringLiteral("Selected items share the same offset"));
         viewUndo.undo();
         ctx.Check(drawnStroke->pos() == firstBefore && secondStroke->pos() == secondBefore,
-                  QStringLiteral("撤销多选移动"));
+                  QStringLiteral("undo the multi-select move"));
         viewUndo.redo();
         ctx.Check(drawnStroke->pos() != firstBefore && secondStroke->pos() != secondBefore,
-                  QStringLiteral("重做多选移动"));
+                  QStringLiteral("redo the multi-select move"));
     }
 
     QFont doubleClickFont(QStringLiteral("Microsoft YaHei UI"));
     doubleClickFont.setPointSize(28);
     auto* doubleClickText = new TextItem();
-    doubleClickText->SetTextFormat(QStringLiteral("双击编辑"), doubleClickFont, QColor(QStringLiteral("#7C3AED")));
+    doubleClickText->SetTextFormat(QStringLiteral("double-click edit"), doubleClickFont, QColor(QStringLiteral("#7C3AED")));
     doubleClickText->setPos(QPointF(180, 620));
-    viewScene.AddItemsWithUndo({doubleClickText}, QStringLiteral("添加文字"));
+    viewScene.AddItemsWithUndo({doubleClickText}, QStringLiteral("add text"));
     view.FitAll();
     QApplication::processEvents();
     const QPoint doubleClickPoint = view.mapFromScene(doubleClickText->SceneContentRect().center());
@@ -630,22 +630,22 @@ void selftest::RunViewInteractionTests(Context& ctx)
                                  Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(view.viewport(), &doubleClickEvent);
     QApplication::processEvents();
-    ctx.Check(QApplication::activeModalWidget() == nullptr, QStringLiteral("双击文字不弹窗"));
+    ctx.Check(QApplication::activeModalWidget() == nullptr, QStringLiteral("Double-clicking text opens no dialog"));
     ctx.Check(doubleClickText->isSelected() && viewScene.selectedItems().size() == 1,
-              QStringLiteral("双击文字只单选该图元"));
+              QStringLiteral("Double-clicking text only selects that item"));
 
     // 输入过程实时写回图元；提交后一次撤销回到打开编辑前的正文。
     if (QTextEdit* inlineEditor = view.viewport()->findChild<QTextEdit*>(QStringLiteral("CanvasTextEditor"))) {
-        inlineEditor->setPlainText(QStringLiteral("实时预览文字"));
+        inlineEditor->setPlainText(QStringLiteral("live text preview"));
         QApplication::processEvents();
-        ctx.Check(doubleClickText->TextContent() == QStringLiteral("实时预览文字"),
-                  QStringLiteral("文字编辑实时写回图元"), doubleClickText->TextContent());
+        ctx.Check(doubleClickText->TextContent() == QStringLiteral("live text preview"),
+                  QStringLiteral("Text edits write back to the item live"), doubleClickText->TextContent());
         view.EndTextEdit();
         QApplication::processEvents();
         viewUndo.undo();
         QApplication::processEvents();
-        ctx.Check(doubleClickText->TextContent() == QStringLiteral("双击编辑"),
-                  QStringLiteral("文字编辑提交后可一次撤销回原文"), doubleClickText->TextContent());
+        ctx.Check(doubleClickText->TextContent() == QStringLiteral("double-click edit"),
+                  QStringLiteral("One undo returns the edited text to the original"), doubleClickText->TextContent());
     }
 
     // Excalidraw 口径：双击图形直接进入容器文字编辑，没有容器文字就新建一段并绑定。
@@ -653,7 +653,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
         auto* containerShape = ShapeFactory::Create(ShapeType::RECTANGLE);
         containerShape->SetContentSize(QSizeF(160.0, 100.0));
         containerShape->setPos(QPointF(420.0, 600.0));
-        viewScene.AddItemsWithUndo({containerShape}, QStringLiteral("添加容器图形"));
+        viewScene.AddItemsWithUndo({containerShape}, QStringLiteral("add a container shape"));
         view.FitAll();
         QApplication::processEvents();
         const QPoint shapePoint = view.mapFromScene(containerShape->SceneContentRect().center());
@@ -670,7 +670,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
                 break;
             }
         }
-        ctx.Check(boundText != nullptr && view.IsTextEditing(), QStringLiteral("双击图形新建并编辑容器文字"),
+        ctx.Check(boundText != nullptr && view.IsTextEditing(), QStringLiteral("Double-clicking a shape creates and edits container text"),
                   QStringLiteral("bound=%1 editing=%2")
                       .arg(boundText ? QStringLiteral("yes") : QStringLiteral("no"))
                       .arg(view.IsTextEditing() ? QStringLiteral("yes") : QStringLiteral("no")));
@@ -686,7 +686,7 @@ void selftest::RunViewInteractionTests(Context& ctx)
                                      Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(view.viewport(), &viewDoubleClickEvent);
     QApplication::processEvents();
-    ctx.Check(QApplication::activeModalWidget() == nullptr, QStringLiteral("查看模式双击不打开任何对话框"));
+    ctx.Check(QApplication::activeModalWidget() == nullptr, QStringLiteral("View-mode double-click opens no dialog"));
     view.SetMode(ToolMode::EDIT);
 
     ctx.doubleClickText = doubleClickText;

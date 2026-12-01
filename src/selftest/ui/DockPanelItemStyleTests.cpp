@@ -88,6 +88,15 @@
 #include <QtMath>
 #include <cstdlib>
 
+namespace {
+
+QString MWText(const char* source)
+{
+    return QCoreApplication::translate("MainWindow", source);
+}
+
+} // namespace
+
 void selftest::RunDockPanelItemStyleTests(Context& ctx)
 {
     // 样式卡动作链：圆角 / 边框 / 填充 / 旋转复制 / 对齐合并行 / 组合 / 曲线描线。
@@ -151,28 +160,30 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
             opacitySpin->setValue(45);
             QApplication::processEvents();
         }
-        ctx.Check(qAbs(selectedShape->ItemOpacity() - 0.45) < 0.01, QStringLiteral("工具卡透明度即时作用到图形"),
+        ctx.Check(qAbs(selectedShape->ItemOpacity() - 0.45) < 0.01,
+                  QStringLiteral("The tool card opacity applies at once"),
                   QString::number(selectedShape->ItemOpacity()));
         dockScene->UndoStack()->undo();
-        ctx.Check(qAbs(selectedShape->ItemOpacity() - 1.0) < 0.01, QStringLiteral("撤销透明度修改恢复原值"),
+        ctx.Check(qAbs(selectedShape->ItemOpacity() - 1.0) < 0.01, QStringLiteral("Undo restores the opacity"),
                   QString::number(selectedShape->ItemOpacity()));
 
         if (dashedBorderButtonIndex >= 0 && borderButtons.size() > dashedBorderButtonIndex) {
             borderButtons.at(dashedBorderButtonIndex)->click();
             QApplication::processEvents();
         }
-        ctx.Check(selectedShape->StrokeStyle() == Qt::DashLine, QStringLiteral("工具卡边框样式作用到图形"));
+        ctx.Check(selectedShape->StrokeStyle() == Qt::DashLine, QStringLiteral("The tool card border pattern applies"));
         if (fillButtons.size() > 2) {
             fillButtons.at(2)->click();
             QApplication::processEvents();
         }
-        ctx.Check(selectedShape->fillStyle() == FillStyle::HACHURE, QStringLiteral("工具卡填充样式作用到图形"));
+        ctx.Check(selectedShape->fillStyle() == FillStyle::HACHURE, QStringLiteral("The tool card fill style applies"));
 
         if (cornerSpin) {
             cornerSpin->setValue(24);
             QApplication::processEvents();
         }
-        ctx.Check(qAbs(selectedShape->CornerRadius() - 24.0) < 0.01, QStringLiteral("矩形选中时圆角设置可用"),
+        ctx.Check(qAbs(selectedShape->CornerRadius() - 24.0) < 0.01,
+                  QStringLiteral("Corner rounding works with a rectangle selected"),
                   QString::number(selectedShape->CornerRadius()));
 
         const int heightBefore = selectedShape->ZOrder();
@@ -180,10 +191,10 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
             heightUp->click();
             QApplication::processEvents();
         }
-        ctx.Check(selectedShape->ZOrder() == heightBefore + 1, QStringLiteral("工具卡高度 +1 按钮生效"),
+        ctx.Check(selectedShape->ZOrder() == heightBefore + 1, QStringLiteral("The height +1 button works"),
                   QStringLiteral("%1->%2").arg(heightBefore).arg(selectedShape->ZOrder()));
         dockScene->UndoStack()->undo();
-        ctx.Check(selectedShape->ZOrder() == heightBefore, QStringLiteral("撤销高度 +1 恢复原高度"));
+        ctx.Check(selectedShape->ZOrder() == heightBefore, QStringLiteral("Undo restores the height"));
 
         // 边框颜色 / 宽度同时是画笔的当前颜色与宽度，改完描边后画笔立即沿用。
         QWidget* borderWidthWidget = dockPanel->findChild<QWidget*>(QStringLiteral("ItemBorderWidthRow"));
@@ -196,7 +207,7 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
         }
         ctx.Check(qAbs(selectedShape->StrokeWidth() - 9.0) < 0.01 && dockView &&
                       qAbs(dockView->BrushWidth() - 9.0) < 0.01,
-                  QStringLiteral("边框宽度同时成为画笔宽度"),
+                  QStringLiteral("The border width becomes the brush width"),
                   QStringLiteral("stroke=%1 brush=%2")
                       .arg(selectedShape->StrokeWidth())
                       .arg(dockView ? dockView->BrushWidth() : -1.0));
@@ -211,7 +222,7 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
         }
         ctx.Check(selectedShape->StrokeColor() == brushColorTarget && dockView &&
                       dockView->BrushColor() == brushColorTarget,
-                  QStringLiteral("边框颜色同时成为画笔颜色"),
+                  QStringLiteral("The border color becomes the brush color"),
                   QStringLiteral("stroke=%1 brush=%2")
                       .arg(selectedShape->StrokeColor().name())
                       .arg(dockView ? dockView->BrushColor().name() : QStringLiteral("-")));
@@ -219,11 +230,11 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
         ctx.Check(copyButton && deleteButton && rotateCwButton && rotateCcwButton && mirrorHorizontalButton &&
                       mirrorVerticalButton && copyButton->isVisible() && deleteButton->isVisible() &&
                       rotateCwButton->isVisible() && rotateCcwButton->isVisible(),
-                  QStringLiteral("单选时编辑面板列出复制 / 删除 / 旋转 / 镜像按钮"));
+                  QStringLiteral("A single selection lists copy / delete / rotate / mirror"));
         ctx.Check(alignRowButtons.size() == 8 && morphButtons.size() == 6 && groupButton && ungroupButton &&
                       !alignRowButtons.first()->isVisible() && !morphButtons.first()->isVisible() &&
                       !groupButton->isVisible() && !ungroupButton->isVisible(),
-                  QStringLiteral("单选时不显示对齐 / 合并图元 / 组合按钮行"));
+                  QStringLiteral("No align / merge / group row for a single selection"));
 
         // 卡片里每颗可见按钮都必须绑定具体动作，不能只显示图标。
         const QStringList cardButtonNames = {
@@ -250,7 +261,7 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
             }
         }
         ctx.Check(visibleCardButtons >= 4 && unboundCardButtons == 0,
-                  QStringLiteral("卡片所有可见按钮都关联了具体动作"),
+                  QStringLiteral("Every visible button carries an action"),
                   QStringLiteral("visible=%1 unbound=%2").arg(visibleCardButtons).arg(unboundCardButtons));
 
         // 卡片按钮不是摆设：逐一验证旋转与复制按钮真的执行主窗口动作，且可撤销。
@@ -264,7 +275,7 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
             ctx.Check(
                 qAbs(rotationAfter - rotationBefore - 45.0) < 0.01 &&
                     qAbs(selectedShape->rotation() - rotationBefore) < 0.01,
-                QStringLiteral("卡片旋转按钮真正旋转图元且可撤销"),
+                QStringLiteral("The rotate button really rotates and can be undone"),
                 QStringLiteral("%1->%2->%3").arg(rotationBefore).arg(rotationAfter).arg(selectedShape->rotation()));
             selectedShape->setSelected(true);
             QApplication::processEvents();
@@ -278,7 +289,7 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
             dockScene->UndoStack()->undo();
             QApplication::processEvents();
             ctx.Check(flipXAfter != flipXBefore && selectedShape->FlipX() == flipXBefore && !selectedShape->FlipY(),
-                      QStringLiteral("卡片左右镜像按钮翻转图元且可撤销"),
+                      QStringLiteral("The mirror button flips and can be undone"),
                       QStringLiteral("%1->%2->%3").arg(flipXBefore).arg(flipXAfter).arg(selectedShape->FlipX()));
             selectedShape->setSelected(true);
             QApplication::processEvents();
@@ -291,7 +302,7 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
             dockScene->UndoStack()->undo();
             QApplication::processEvents();
             ctx.Check(countAfterCopy == countBeforeCopy + 1 && dockScene->CanvasItemCount() == countBeforeCopy,
-                      QStringLiteral("卡片复制按钮真正复制图元且可撤销"),
+                      QStringLiteral("The copy button really copies and can be undone"),
                       QStringLiteral("%1->%2->%3")
                           .arg(countBeforeCopy)
                           .arg(countAfterCopy)
@@ -309,7 +320,7 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
             ctx.Check(
                 qAbs(rotationAfter - rotationBefore + 45.0) < 0.01 &&
                     qAbs(selectedShape->rotation() - rotationBefore) < 0.01,
-                QStringLiteral("卡片逆时针旋转按钮真正旋转图元且可撤销"),
+                QStringLiteral("The counter-clockwise button rotates and can be undone"),
                 QStringLiteral("%1->%2->%3").arg(rotationBefore).arg(rotationAfter).arg(selectedShape->rotation()));
             selectedShape->setSelected(true);
             QApplication::processEvents();
@@ -337,8 +348,8 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
             }
         }
         ctx.Check(groupButton->isVisible() && !ungroupButton->isVisible() &&
-                      groupButton->property("cardActionText").toString() == QStringLiteral("图元分组"),
-                  QStringLiteral("多选未分组时显示图元分组、不显示解散分组"));
+                      groupButton->property("cardActionText").toString() == MWText("Group selected items"),
+                  QStringLiteral("Ungrouped multi-selection shows group but not ungroup"));
 
         // 对齐行按钮真正调用对齐动作；对齐后可撤销并恢复两个图元。
         if (!alignRowButtons.isEmpty()) {
@@ -348,7 +359,7 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
                 qAbs(selectedShape->sceneBoundingRect().left() - secondShape->sceneBoundingRect().left()) < 0.5;
             dockScene->UndoStack()->undo();
             QApplication::processEvents();
-            ctx.Check(aligned, QStringLiteral("卡片对齐按钮真正对齐图元"),
+            ctx.Check(aligned, QStringLiteral("The align button really aligns"),
                       QStringLiteral("left=%1/%2")
                           .arg(selectedShape->sceneBoundingRect().left())
                           .arg(secondShape->sceneBoundingRect().left()));
@@ -374,7 +385,7 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
             dockScene->UndoStack()->undo();
             QApplication::processEvents();
             ctx.Check(merged && dockScene->CanvasItemCount() == countBeforeMorph,
-                      QStringLiteral("卡片合并图元按钮真正合并图元且可撤销"),
+                      QStringLiteral("The merge button really merges and can be undone"),
                       QStringLiteral("count=%1->%2 composite=%3")
                           .arg(countBeforeMorph)
                           .arg(dockScene->CanvasItemCount())
@@ -391,8 +402,8 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
         secondShape->setSelected(true);
         QApplication::processEvents();
         ctx.Check(groupedCount == 2 && ungroupButton->isVisible() && !groupButton->isVisible() &&
-                      ungroupButton->property("cardActionText").toString() == QStringLiteral("解散分组"),
-                  QStringLiteral("选中整组时只显示解散分组"));
+                      ungroupButton->property("cardActionText").toString() == MWText("Ungroup selected items"),
+                  QStringLiteral("A whole group shows only ungroup"));
 
         // 组 + 组外图元混合选中：再套一层组合与取消组合同时可用（分组支持多层）。
         auto* thirdShape = ShapeFactory::Create(ShapeType::ELLIPSE);
@@ -404,9 +415,9 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
         thirdShape->setSelected(true);
         QApplication::processEvents();
         ctx.Check(groupButton->isVisible() && ungroupButton->isVisible() &&
-                      groupButton->property("cardActionText").toString() == QStringLiteral("图元分组") &&
-                      ungroupButton->property("cardActionText").toString() == QStringLiteral("解散分组"),
-                  QStringLiteral("组与普通图元混合选中时图元分组和解散分组都显示"));
+                      groupButton->property("cardActionText").toString() == MWText("Group selected items") &&
+                      ungroupButton->property("cardActionText").toString() == MWText("Ungroup selected items"),
+                  QStringLiteral("A mixed selection shows both group and ungroup"));
 
         // 删除按钮单独用一个临时图元验证，避免删掉后面还要复用的图元。
         auto* deleteProbe = ShapeFactory::Create(ShapeType::RECTANGLE);
@@ -425,7 +436,7 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(countAfterDelete == countBeforeDelete - 1 && dockScene->CanvasItemCount() == countBeforeDelete,
-                  QStringLiteral("卡片删除按钮真正删除图元且可撤销"),
+                  QStringLiteral("The delete button really deletes and can be undone"),
                   QStringLiteral("%1->%2->%3")
                       .arg(countBeforeDelete)
                       .arg(countAfterDelete)
@@ -444,7 +455,7 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
         ctx.Check(borderWidthSpin && borderWidthSpin->isEnabled() &&
                       qAbs(borderWidthSpin->value() - selectedStroke->StrokeWidth()) < 0.01 && opacitySpin &&
                       opacitySpin->isEnabled(),
-                  QStringLiteral("只选曲线时描线宽度与透明度可用并按曲线回显"),
+                  QStringLiteral("With only a curve selected the width and opacity work and echo the curve"),
                   QStringLiteral("width=%1 spin=%2")
                       .arg(selectedStroke->StrokeWidth())
                       .arg(borderWidthSpin ? borderWidthSpin->value() : -1.0));
@@ -454,42 +465,44 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
             QApplication::processEvents();
         }
         ctx.Check(selectedStroke->StrokeColor() == QColor(QStringLiteral("#EF4444")),
-                  QStringLiteral("卡片描线颜色直接改变曲线颜色"), selectedStroke->StrokeColor().name());
+                  QStringLiteral("The border color edits the curve color"), selectedStroke->StrokeColor().name());
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(selectedStroke->StrokeColor() == QColor(QStringLiteral("#2563EB")),
-                  QStringLiteral("撤销描线颜色恢复曲线原色"), selectedStroke->StrokeColor().name());
+                  QStringLiteral("Undo restores the curve color"), selectedStroke->StrokeColor().name());
 
         if (borderWidthSpin) {
             borderWidthSpin->setValue(11);
             QApplication::processEvents();
         }
-        ctx.Check(qAbs(selectedStroke->StrokeWidth() - 11.0) < 0.01, QStringLiteral("卡片描线宽度直接改变曲线宽度"),
+        ctx.Check(qAbs(selectedStroke->StrokeWidth() - 11.0) < 0.01,
+                  QStringLiteral("The border width edits the curve width"),
                   QString::number(selectedStroke->StrokeWidth()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
-        ctx.Check(qAbs(selectedStroke->StrokeWidth() - 6.0) < 0.01, QStringLiteral("撤销描线宽度恢复曲线原宽度"),
+        ctx.Check(qAbs(selectedStroke->StrokeWidth() - 6.0) < 0.01, QStringLiteral("Undo restores the curve width"),
                   QString::number(selectedStroke->StrokeWidth()));
 
         if (dashedBorderButtonIndex >= 0 && borderButtons.size() > dashedBorderButtonIndex) {
             const Qt::PenStyle styleBefore = selectedStroke->strokePattern();
             borderButtons.at(dashedBorderButtonIndex)->click();
             QApplication::processEvents();
-            ctx.Check(selectedStroke->strokePattern() != styleBefore, QStringLiteral("曲线可通过编辑卡切换描线样式"));
+            ctx.Check(selectedStroke->strokePattern() != styleBefore,
+                      QStringLiteral("The card switches the curve stroke pattern"));
             dockScene->UndoStack()->undo();
             QApplication::processEvents();
-            ctx.Check(selectedStroke->strokePattern() == styleBefore, QStringLiteral("撤销描线样式恢复曲线原样式"));
+            ctx.Check(selectedStroke->strokePattern() == styleBefore, QStringLiteral("Undo restores that pattern"));
         }
 
         if (opacitySpin) {
             opacitySpin->setValue(55);
             QApplication::processEvents();
         }
-        ctx.Check(qAbs(selectedStroke->ItemOpacity() - 0.55) < 0.01, QStringLiteral("透明度作用到曲线"),
+        ctx.Check(qAbs(selectedStroke->ItemOpacity() - 0.55) < 0.01, QStringLiteral("Opacity applies to the curve"),
                   QString::number(selectedStroke->ItemOpacity()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
-        ctx.Check(qAbs(selectedStroke->ItemOpacity() - 1.0) < 0.01, QStringLiteral("撤销透明度恢复曲线原值"),
+        ctx.Check(qAbs(selectedStroke->ItemOpacity() - 1.0) < 0.01, QStringLiteral("Undo restores the opacity"),
                   QString::number(selectedStroke->ItemOpacity()));
 
         selectedShape->setSelected(true);
@@ -501,12 +514,12 @@ void selftest::RunDockPanelItemStyleTests(Context& ctx)
         }
         ctx.Check(
             qAbs(selectedShape->ItemOpacity() - 0.3) < 0.01 && qAbs(selectedStroke->ItemOpacity() - 0.3) < 0.01,
-            QStringLiteral("透明度同时作用到图形和曲线"),
+            QStringLiteral("Opacity applies to a shape and a curve together"),
             QStringLiteral("shape=%1 stroke=%2").arg(selectedShape->ItemOpacity()).arg(selectedStroke->ItemOpacity()));
         dockScene->UndoStack()->undo();
         QApplication::processEvents();
         ctx.Check(qAbs(selectedShape->ItemOpacity() - 1.0) < 0.01 && qAbs(selectedStroke->ItemOpacity() - 1.0) < 0.01,
-                  QStringLiteral("撤销透明度同时恢复图形和曲线"));
+                  QStringLiteral("Undo restores both"));
     }
     qunsetenv("STORYBOARD_CONFIG");
 }

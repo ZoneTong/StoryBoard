@@ -46,7 +46,7 @@ void selftest::RunRecentCanvasTests(Context& ctx)
         settings.RememberRecent(QStringLiteral("/tmp/a.sbcanvas"));
         ctx.Check(settings.recentCanvases.size() == 2 && settings.recentCanvases.at(0).endsWith("a.sbcanvas") &&
                       settings.recentCanvases.at(1).endsWith("b.sbcanvas"),
-                  QStringLiteral("最近画布按打开先后排序且同一文件只留一条"),
+                  QStringLiteral("Recents sort by open order with one entry per file"),
                   settings.recentCanvases.join(QStringLiteral(" | ")));
     }
 
@@ -59,7 +59,7 @@ void selftest::RunRecentCanvasTests(Context& ctx)
         const bool capped = settings.recentCanvases.size() == AppSettings::MAX_RECENT_CANVASES;
         const bool newestFirst = settings.recentCanvases.constFirst().endsWith(
             QStringLiteral("file%1.sbcanvas").arg(AppSettings::MAX_RECENT_CANVASES + 2));
-        ctx.Check(capped && newestFirst, QStringLiteral("最近画布有上限，最早的条目被挤出"),
+        ctx.Check(capped && newestFirst, QStringLiteral("Recents are capped and the oldest drops out"),
                   QStringLiteral("size=%1 first=%2")
                       .arg(settings.recentCanvases.size())
                       .arg(settings.recentCanvases.value(0)));
@@ -68,20 +68,21 @@ void selftest::RunRecentCanvasTests(Context& ctx)
     // 3) 菜单只显示仍存在的文件；已删除的条目顺手清掉。
     {
         QTemporaryDir temp;
-        const QString first = temp.filePath(QStringLiteral("第一页.sbcanvas"));
-        const QString second = temp.filePath(QStringLiteral("第二页.sbcanvas"));
-        const QString gone = temp.filePath(QStringLiteral("已删除.sbcanvas"));
+        const QString first = temp.filePath(QStringLiteral("Page one.sbcanvas"));
+        const QString second = temp.filePath(QStringLiteral("Page two.sbcanvas"));
+        const QString gone = temp.filePath(QStringLiteral("Deleted.sbcanvas"));
         const bool wrote = temp.isValid() && WriteCanvasFile(first) && WriteCanvasFile(second);
-        ctx.Check(wrote, QStringLiteral("最近画布的临时画布文件可写"), temp.path());
+        ctx.Check(wrote, QStringLiteral("The recent-canvas temp files write"), temp.path());
         if (wrote) {
             MainWindow window;
             window.m_settings.recentCanvases = QStringList{first, gone, second};
             window.UpdateCanvasesMenu();
             const QStringList texts = ActionTexts(window.m_fileMenu);
-            ctx.Check(texts.contains(QStringLiteral("第一页")) && texts.contains(QStringLiteral("第二页")) &&
-                          !texts.contains(QStringLiteral("已删除")),
-                      QStringLiteral("最近画布菜单列出存在的文件，跳过已删除的"), texts.join(QStringLiteral(" | ")));
-            ctx.Check(window.m_settings.recentCanvases.size() == 2, QStringLiteral("重建菜单时清掉已不存在的最近画布"),
+            ctx.Check(texts.contains(QStringLiteral("Page one")) && texts.contains(QStringLiteral("Page two")) &&
+                          !texts.contains(QStringLiteral("Deleted")),
+                      QStringLiteral("The menu lists existing files and skips deleted ones"),
+                      texts.join(QStringLiteral(" | ")));
+            ctx.Check(window.m_settings.recentCanvases.size() == 2, QStringLiteral("Rebuilding drops missing entries"),
                       QString::number(window.m_settings.recentCanvases.size()));
         }
     }
@@ -92,7 +93,7 @@ void selftest::RunRecentCanvasTests(Context& ctx)
         window.m_settings.recentCanvases.clear();
         window.UpdateCanvasesMenu();
         const bool hasEmptyAction = window.findChild<QAction*>(QStringLiteral("RecentCanvasEmptyAction")) != nullptr;
-        ctx.Check(hasEmptyAction, QStringLiteral("没有最近画布时显示占位条目"),
+        ctx.Check(hasEmptyAction, QStringLiteral("An empty list shows a placeholder"),
                   ActionTexts(window.m_fileMenu).join(QStringLiteral(" | ")));
     }
 }

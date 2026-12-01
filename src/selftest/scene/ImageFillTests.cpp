@@ -110,7 +110,7 @@ void selftest::RunImageFillTests(Context& ctx)
         const bool cornersMatch =
             ColorNear(stretched.pixelColor(20, 15), RED) && ColorNear(stretched.pixelColor(180, 15), GREEN) &&
             ColorNear(stretched.pixelColor(20, 85), BLUE) && ColorNear(stretched.pixelColor(180, 85), YELLOW);
-        ctx.Check(cornersMatch, QStringLiteral("Stretch 填充的四角对应图片四角"),
+        ctx.Check(cornersMatch, QStringLiteral("Stretch fill maps the corners to the image corners"),
                   QStringLiteral("%1/%2/%3/%4")
                       .arg(stretched.pixelColor(20, 15).name())
                       .arg(stretched.pixelColor(180, 15).name())
@@ -123,7 +123,7 @@ void selftest::RunImageFillTests(Context& ctx)
         const bool doubledMatch =
             ColorNear(doubled.pixelColor(40, 30), RED) && ColorNear(doubled.pixelColor(360, 30), GREEN) &&
             ColorNear(doubled.pixelColor(40, 170), BLUE) && ColorNear(doubled.pixelColor(360, 170), YELLOW);
-        ctx.Check(doubledMatch, QStringLiteral("Stretch 填充缩放到 2 倍后四角仍对应"),
+        ctx.Check(doubledMatch, QStringLiteral("After a 2x stretch the corners still match"),
                   QStringLiteral("%1/%2/%3/%4")
                       .arg(doubled.pixelColor(40, 30).name())
                       .arg(doubled.pixelColor(360, 30).name())
@@ -145,7 +145,7 @@ void selftest::RunImageFillTests(Context& ctx)
         const QColor outside = heartImage.pixelColor(14, 14);
         const QColor inside = heartImage.pixelColor(100, 130);
         ctx.Check(ColorNear(outside, QColor(255, 255, 255)) && ColorNear(inside, GREEN),
-                  QStringLiteral("心形填充区外没有图片墨迹、区内有图"),
+                  QStringLiteral("No image ink outside the heart fill, ink inside"),
                   QStringLiteral("outside=%1 inside=%2").arg(outside.name()).arg(inside.name()));
     }
 
@@ -173,7 +173,7 @@ void selftest::RunImageFillTests(Context& ctx)
         const QColor ringPixel = ringImage.pixelColor(20, 20);
         const QColor holePixel = ringImage.pixelColor(100, 100);
         ctx.Check(ColorNear(ringPixel, GREEN) && ColorNear(holePixel, QColor(255, 255, 255)),
-                  QStringLiteral("带孔多边形的孔洞露出画布背景"),
+                  QStringLiteral("Holes in a polygon show the canvas background"),
                   QStringLiteral("ring=%1 hole=%2").arg(ringPixel.name()).arg(holePixel.name()));
     }
 
@@ -192,7 +192,7 @@ void selftest::RunImageFillTests(Context& ctx)
         const QColor topBand = fitImage.pixelColor(50, 20);
         const QColor middle = fitImage.pixelColor(50, 100);
         ctx.Check(ColorNear(topBand, BLUE) && ColorNear(middle, BLUE),
-                  QStringLiteral("背景图片在填充样式之下，纯色填充将它完全遮挡"),
+                  QStringLiteral("The background image sits below fill styles and is fully covered by a solid fill"),
                   QStringLiteral("top=%1 middle=%2").arg(topBand.name()).arg(middle.name()));
     }
 
@@ -219,7 +219,7 @@ void selftest::RunImageFillTests(Context& ctx)
         const bool noInline = !items.at(0).toObject().contains(QStringLiteral("fillImage")) &&
                               !items.at(1).toObject().contains(QStringLiteral("fillImage"));
         ctx.Check(images.size() == 1 && firstId == secondId && !firstId.isEmpty() && noInline,
-                  QStringLiteral("同一张背景图片在画布文件里只存一份、图元只记引用"),
+                  QStringLiteral("One background image is stored once and items only reference it"),
                   QStringLiteral("images=%1 sameId=%2 inline=%3")
                       .arg(images.size())
                       .arg(firstId == secondId ? QStringLiteral("yes") : QStringLiteral("no"))
@@ -243,7 +243,7 @@ void selftest::RunImageFillTests(Context& ctx)
         const QColor secondPeriodBlue = tileImage.pixelColor(34, 6);
         ctx.Check(ColorNear(firstPeriodRed, RED) && ColorNear(firstPeriodBlue, BLUE) &&
                       ColorNear(secondPeriodRed, RED) && ColorNear(secondPeriodBlue, BLUE),
-                  QStringLiteral("Tile 平铺出现 2×2 周期且步长等于原图像素"),
+                  QStringLiteral("Tiling repeats every 2x2 with a step of the source pixels"),
                   QStringLiteral("%1/%2/%3/%4")
                       .arg(firstPeriodRed.name())
                       .arg(firstPeriodBlue.name())
@@ -269,31 +269,33 @@ void selftest::RunImageFillTests(Context& ctx)
         QMap<PropertyKey, QVariant> afterSet = before;
         afterSet.insert(ItemProperty::FILL_IMAGE, QVariant::fromValue(SolidImage(GREEN, 16)));
         afterSet.insert(ItemProperty::FILL_IMAGE_MODE, static_cast<int>(ImageFill::Mode::STRETCH));
-        undo.push(new ItemPropertyCommand(&undoScene, {shape}, {before}, {afterSet}, QStringLiteral("设图片填充")));
-        ctx.Check(undo.index() == 1 && shape->HasFillImage(), QStringLiteral("设置图片填充占一条撤销记录"),
+        undo.push(
+            new ItemPropertyCommand(&undoScene, {shape}, {before}, {afterSet}, QStringLiteral("set an image fill")));
+        ctx.Check(undo.index() == 1 && shape->HasFillImage(), QStringLiteral("Setting the image fill lands one record"),
                   QStringLiteral("index=%1 has=%2").arg(undo.index()).arg(shape->HasFillImage() ? 1 : 0));
 
         undo.undo();
-        ctx.Check(!shape->HasFillImage(), QStringLiteral("撤销后图片填充被移除"));
+        ctx.Check(!shape->HasFillImage(), QStringLiteral("Undo removes the image fill"));
         undo.redo();
-        ctx.Check(shape->HasFillImage(), QStringLiteral("重做后图片填充恢复"));
+        ctx.Check(shape->HasFillImage(), QStringLiteral("Redo restores it"));
 
         QMap<PropertyKey, QVariant> afterMode = afterSet;
         afterMode.insert(ItemProperty::FILL_IMAGE_MODE, static_cast<int>(ImageFill::Mode::TILE));
-        undo.push(new ItemPropertyCommand(&undoScene, {shape}, {afterSet}, {afterMode}, QStringLiteral("换档")));
+        undo.push(
+            new ItemPropertyCommand(&undoScene, {shape}, {afterSet}, {afterMode}, QStringLiteral("switch the mode")));
         ctx.Check(undo.index() == 2 && shape->FillImageMode() == ImageFill::Mode::TILE,
-                  QStringLiteral("换摆放模式占一条撤销记录"));
+                  QStringLiteral("Switching the placement lands one record"));
         undo.undo();
         ctx.Check(shape->FillImageMode() == ImageFill::Mode::STRETCH && shape->HasFillImage(),
-                  QStringLiteral("撤销换档回到 Stretch 且图片还在"));
+                  QStringLiteral("Undo returns to stretch and keeps the image"));
         undo.redo();
 
         QMap<PropertyKey, QVariant> afterClear = afterMode;
         afterClear.insert(ItemProperty::FILL_IMAGE, QVariant::fromValue(QPixmap()));
-        undo.push(new ItemPropertyCommand(&undoScene, {shape}, {afterMode}, {afterClear}, QStringLiteral("清除")));
+        undo.push(new ItemPropertyCommand(&undoScene, {shape}, {afterMode}, {afterClear}, QStringLiteral("Clear")));
         undo.undo();
         ctx.Check(shape->HasFillImage() && shape->FillImageMode() == ImageFill::Mode::TILE,
-                  QStringLiteral("撤销清除恢复图片与 Tile 模式"));
+                  QStringLiteral("Undo restores the image and tile mode"));
         delete shape;
     }
 
@@ -305,7 +307,7 @@ void selftest::RunImageFillTests(Context& ctx)
         const QJsonObject json = saved->ToJson();
         const QJsonObject fillJson = json.value(QStringLiteral("fillImage")).toObject();
         ctx.Check(!fillJson.isEmpty() && fillJson.value(QStringLiteral("mode")).toString() == QStringLiteral("tile"),
-                  QStringLiteral("图片填充按 data + mode 序列化"),
+                  QStringLiteral("The image fill serialises data plus mode"),
                   QStringLiteral("mode=%1").arg(fillJson.value(QStringLiteral("mode")).toString()));
 
         auto* loaded = ShapeFactory::Create(ShapeType::RECTANGLE);
@@ -313,14 +315,14 @@ void selftest::RunImageFillTests(Context& ctx)
         const QJsonObject loadedJson = ImageFill::ToJson(loaded->FillImage(), loaded->FillImageMode());
         ctx.Check(loaded->HasFillImage() && loaded->FillImageMode() == ImageFill::Mode::TILE &&
                       loadedJson.value(QStringLiteral("data")) == fillJson.value(QStringLiteral("data")),
-                  QStringLiteral("图片填充保存往返后字节与模式一致"));
+                  QStringLiteral("Bytes and mode survive the round trip"));
 
         auto* plain = ShapeFactory::Create(ShapeType::RECTANGLE);
         const QJsonObject plainJson = plain->ToJson();
         auto* plainLoaded = ShapeFactory::Create(ShapeType::RECTANGLE);
         plainLoaded->FromJson(plainJson);
         ctx.Check(!plainJson.contains(QStringLiteral("fillImage")) && !plainLoaded->HasFillImage(),
-                  QStringLiteral("没有图片填充的图元不写 fillImage 键，载入按纯色无图"));
+                  QStringLiteral("An item without an image fill writes no key and loads as solid"));
 
         delete saved;
         delete loaded;
@@ -343,12 +345,16 @@ void selftest::RunImageFillTests(Context& ctx)
         const QJsonArray elements = scene.value(QStringLiteral("elements")).toArray();
         const QJsonObject element = elements.isEmpty() ? QJsonObject() : elements.at(0).toObject();
         const QString fileId = element.value(QStringLiteral("fileId")).toString();
-        const QString dataUrl =
-            scene.value(QStringLiteral("files")).toObject().value(fileId).toObject().value(QStringLiteral("dataURL")).toString();
+        const QString dataUrl = scene.value(QStringLiteral("files"))
+                                    .toObject()
+                                    .value(fileId)
+                                    .toObject()
+                                    .value(QStringLiteral("dataURL"))
+                                    .toString();
         const bool asImage = element.value(QStringLiteral("type")).toString() == QStringLiteral("image") &&
-                             !fileId.isEmpty() &&
-                             dataUrl.startsWith(QStringLiteral("data:image/png;base64,"));
-        ctx.Check(asImage && warnings.isEmpty(), QStringLiteral("Excalidraw 导出把矩形图片填充还原成 image 元素"),
+                             !fileId.isEmpty() && dataUrl.startsWith(QStringLiteral("data:image/png;base64,"));
+        ctx.Check(asImage && warnings.isEmpty(),
+                  QStringLiteral("Excalidraw export restores a rectangle image fill as an image element"),
                   QStringLiteral("type=%1 fileId=%2 dataURL=%3 note=%4")
                       .arg(element.value(QStringLiteral("type")).toString(), fileId, dataUrl.left(24),
                            warnings.join(QLatin1Char('|'))));
@@ -369,10 +375,11 @@ void selftest::RunImageFillTests(Context& ctx)
         mergeScene.AddItemsWithUndo({leftRect, rightRect}, QStringLiteral("Add merge items"));
         leftRect->setSelected(true);
         rightRect->setSelected(true);
-        const bool merged = BoolOps::Apply(&mergeScene, BoolOps::Operation::UNION, QStringLiteral("合并"));
+        const bool merged = BoolOps::Apply(&mergeScene, BoolOps::Operation::UNION, QStringLiteral("Merge"));
         const QList<CanvasItem*> selected = mergeScene.SelectedCanvasItems();
         auto* composite = selected.isEmpty() ? nullptr : dynamic_cast<PolygonItem*>(selected.constFirst());
-        ctx.Check(merged && composite && !composite->HasFillImage(), QStringLiteral("合并图元的结果不继承图片填充"),
+        ctx.Check(merged && composite && !composite->HasFillImage(),
+                  QStringLiteral("Merged results never inherit an image fill"),
                   QStringLiteral("merged=%1 composite=%2 hasImage=%3")
                       .arg(merged ? 1 : 0)
                       .arg(composite ? 1 : 0)
@@ -405,7 +412,7 @@ void selftest::RunImageFillTests(Context& ctx)
         bmpJson.insert(QStringLiteral("data"), QString::fromLatin1(bmpBytes.toBase64()));
         const QPixmap bmpPixmap = ImageFill::PixmapFromJson(bmpJson, nullptr);
         ctx.Check((!jpegSaved || !jpegPixmap.isNull()) && !bmpPixmap.isNull(),
-                  QStringLiteral("图片填充按数据头解码，JPEG / BMP 不再被当成 PNG 丢图"),
+                  QStringLiteral("Image fills decode by header; JPEG and BMP are no longer dropped as PNG"),
                   QStringLiteral("jpegSaved=%1 jpegNull=%2 bmpNull=%3")
                       .arg(jpegSaved ? 1 : 0)
                       .arg(jpegPixmap.isNull() ? 1 : 0)
