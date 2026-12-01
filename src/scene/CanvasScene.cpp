@@ -356,3 +356,15 @@ void CanvasScene::ClearOrphans()
     qDeleteAll(m_orphans);
     m_orphans.clear();
 }
+
+void CanvasScene::ReleaseOrphan(CanvasItem* item)
+{
+    if (!item || item->scene() == this) {
+        return;
+    }
+    if (!m_orphans.removeOne(item)) {
+        // 既不在场景里也不在孤儿表：可能是别的场景 / 已释放的对象，直接忽略。
+        return;
+    }
+    delete item;
+}

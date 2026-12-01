@@ -103,6 +103,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunCanvasDirectoryTests(ctx);
     selftest::RunAlignmentTests(ctx);
     selftest::RunBulkAttachTests(ctx);
+    selftest::RunOrphanReleaseTests(ctx);
     selftest::RunAlignmentMenuTests(ctx);
     selftest::RunGroupBoolOpsTests(ctx);
     selftest::RunBoolOpsSemanticTests(ctx);

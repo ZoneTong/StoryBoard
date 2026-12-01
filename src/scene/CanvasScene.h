@@ -273,6 +273,9 @@ class CanvasScene : public QGraphicsScene {
     void RemoveItemsWithUndo(const QList<CanvasItem*>& items);
     void AttachItem(CanvasItem* item);
     void DetachItem(CanvasItem* item);
+    // 撤销栈把命令挤出上限后，命令独占的图元再没人能恢复，就地释放，
+    // 不再一直挂在孤儿表里等到画布关闭。只释放确实处于孤儿状态的图元。
+    void ReleaseOrphan(CanvasItem* item);
     // 推迟期间按当前图元一次性建名称 / 高度索引（不含 except 自己）。
     void EnsureDeferredIndexes(const CanvasItem* except);
     // 与 ItemHeightPlanner::NextHeight 同口径：先取最大高度 +1，层满时回填第一个空位。

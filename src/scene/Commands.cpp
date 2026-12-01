@@ -350,6 +350,21 @@ ConvertItemCommand::ConvertItemCommand(CanvasScene* scene, CanvasItem* before, C
     setText(text);
 }
 
+// 换类型命令被挤出上限后，被替换掉的旧图元（以及撤销后的新图元）都无法再恢复，
+// 处在孤儿状态的那个就地释放。
+ConvertItemCommand::~ConvertItemCommand()
+{
+    if (!m_scene) {
+        return;
+    }
+    if (m_before) {
+        m_scene->ReleaseOrphan(m_before);
+    }
+    if (m_after) {
+        m_scene->ReleaseOrphan(m_after);
+    }
+}
+
 void ConvertItemCommand::undo()
 {
     Swap(m_after, m_before);
@@ -507,6 +522,21 @@ RemoveItemsCommand::RemoveItemsCommand(CanvasScene* scene, const QList<CanvasIte
     if (m_scene) {
         m_groupsBefore = m_scene->GroupSnapshot();
         m_groupsAfter = m_groupsBefore;
+    }
+}
+
+// 删除命令被挤出上限后，被删的图元不可能再撤销回来，析构时释放孤儿。
+// 撤销栈从栈底开始销毁命令，所以走到这里时更早的命令（包括新增它的那条）已经
+// 没了；更晚的命令拿不到场景外的图元，不会再有谁能把它挂回去。
+RemoveItemsCommand::~RemoveItemsCommand()
+{
+    if (!m_scene) {
+        return;
+    }
+    for (const QPointer<CanvasItem>& item : std::as_const(m_items)) {
+        if (item) {
+            m_scene->ReleaseOrphan(item);
+        }
     }
 }
 

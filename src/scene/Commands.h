@@ -40,6 +40,7 @@ class AddItemCommand : public QUndoCommand {
 class RemoveItemsCommand : public QUndoCommand {
   public:
     RemoveItemsCommand(CanvasScene* scene, const QList<CanvasItem*>& items, const QString& text);
+    ~RemoveItemsCommand() override;
     void undo() override;
     void redo() override;
 
@@ -240,6 +241,7 @@ class ConvertItemCommand : public QUndoCommand {
   public:
     ConvertItemCommand(CanvasScene* scene, CanvasItem* before, CanvasItem* after,
                        const QList<TextItem*>& containerTexts, const QString& text);
+    ~ConvertItemCommand() override;
     void undo() override;
     void redo() override;
     QString LogDetail(bool reverse) const;
