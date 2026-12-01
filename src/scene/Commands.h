@@ -37,6 +37,19 @@ class AddItemCommand : public QUndoCommand {
     QPointer<CanvasItem> m_item;
 };
 
+// 批量新增：整批一次挂载 / 摘除，并在同一个推迟刷新作用域内完成。逐件
+// AddItemCommand 组成宏时，撤销每件都会重算一次全场景包围框，3200 件要几十秒。
+class AddItemsCommand : public QUndoCommand {
+  public:
+    AddItemsCommand(CanvasScene* scene, const QList<CanvasItem*>& items, const QString& text);
+    void undo() override;
+    void redo() override;
+
+  private:
+    CanvasScene* m_scene = nullptr;
+    QList<QPointer<CanvasItem>> m_items;
+};
+
 class RemoveItemsCommand : public QUndoCommand {
   public:
     RemoveItemsCommand(CanvasScene* scene, const QList<CanvasItem*>& items, const QString& text);

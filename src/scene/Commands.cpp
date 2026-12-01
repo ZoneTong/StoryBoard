@@ -512,6 +512,41 @@ void AddItemCommand::redo()
     }
 }
 
+AddItemsCommand::AddItemsCommand(CanvasScene* scene, const QList<CanvasItem*>& items, const QString& text)
+    : m_scene(scene)
+{
+    setText(text);
+    for (CanvasItem* item : items) {
+        m_items.append(QPointer<CanvasItem>(item));
+    }
+}
+
+void AddItemsCommand::undo()
+{
+    if (!m_scene) {
+        return;
+    }
+    CanvasScene::DeferredUpdateScope scope(m_scene);
+    for (const QPointer<CanvasItem>& item : std::as_const(m_items)) {
+        if (item) {
+            m_scene->DetachItem(item);
+        }
+    }
+}
+
+void AddItemsCommand::redo()
+{
+    if (!m_scene) {
+        return;
+    }
+    CanvasScene::DeferredUpdateScope scope(m_scene);
+    for (const QPointer<CanvasItem>& item : std::as_const(m_items)) {
+        if (item) {
+            m_scene->AttachItem(item);
+        }
+    }
+}
+
 RemoveItemsCommand::RemoveItemsCommand(CanvasScene* scene, const QList<CanvasItem*>& items, const QString& text)
     : m_scene(scene)
 {

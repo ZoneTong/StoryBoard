@@ -478,11 +478,9 @@ void CanvasScene::AddItemsWithUndo(const QList<CanvasItem*>& items, const QStrin
         if (items.size() == 1) {
             m_undoStack->push(new AddItemCommand(this, items.constFirst(), text));
         } else {
-            m_undoStack->beginMacro(text);
-            for (CanvasItem* item : items) {
-                m_undoStack->push(new AddItemCommand(this, item, text));
-            }
-            m_undoStack->endMacro();
+            // 整批一条命令：撤销 / 重做都在这条命令内部一次性摘除或挂回，
+            // 不再逐件重算包围框（此前宏里每件一条命令，撤销是平方级）。
+            m_undoStack->push(new AddItemsCommand(this, items, text));
         }
     } else {
         for (CanvasItem* item : items) {

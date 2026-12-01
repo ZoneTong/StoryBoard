@@ -81,10 +81,14 @@ void selftest::RunBulkAttachTests(Context& ctx)
     // 批量入口即便逐件推命令也只有一条撤销记录，撤销后场景必须真的空。
     ctx.Check(undo.count() == 1, QStringLiteral("The bulk add pushes one undo step"),
               QStringLiteral("steps=%1").arg(undo.count()));
+    timer.restart();
     undo.undo();
+    const qint64 undoMs = timer.elapsed();
     ctx.Check(scene.CanvasItemCount() == 0, QStringLiteral("Undoing the bulk add empties the scene"),
               QStringLiteral("count=%1").arg(scene.CanvasItemCount()));
+    timer.restart();
     undo.redo();
+    const qint64 redoMs = timer.elapsed();
     ctx.Check(scene.CanvasItemCount() == COUNT, QStringLiteral("Redoing the bulk add restores every item"),
               QStringLiteral("count=%1").arg(scene.CanvasItemCount()));
     detail.clear();
@@ -112,4 +116,7 @@ void selftest::RunBulkAttachTests(Context& ctx)
     // 有路径又退回了逐件全场景扫描。
     ctx.Check(bulkMs < 2000, QStringLiteral("The bulk add stays within the loose time guard"),
               QStringLiteral("elapsed=%1ms").arg(bulkMs));
+    // 撤销 / 重做同样要整批处理：逐件刷新时 400 件就要 1.3 秒以上，这里卡 1 秒。
+    ctx.Check(undoMs < 1000 && redoMs < 1000, QStringLiteral("Undo and redo stay within the loose time guard"),
+              QStringLiteral("undo=%1ms redo=%2ms").arg(undoMs).arg(redoMs));
 }
