@@ -236,6 +236,82 @@ void selftest::RunViewInteractionTests(Context& ctx)
     }
 
     {
+        // 顶点旋钮只属于被选中的多边形：即使别的图元压在方块上，按下也要落到旋钮上。
+        QPainterPath knobPath;
+        knobPath.setFillRule(Qt::OddEvenFill);
+        knobPath.addPolygon(
+            QPolygonF({QPointF(0.0, 0.0), QPointF(200.0, 0.0), QPointF(200.0, 160.0), QPointF(0.0, 160.0)}));
+        knobPath.closeSubpath();
+        PolygonItem::Layer knobLayer;
+        knobLayer.path = knobPath;
+        knobLayer.fill = QColor(QStringLiteral("#2563EB"));
+        knobLayer.stroke = QColor(QStringLiteral("#0F172A"));
+        knobLayer.strokeWidth = 4.0;
+        knobLayer.filled = true;
+        knobLayer.role = PolygonItem::LayerRole::FILLED_AREA;
+        const int knobCountBefore = viewScene.CanvasItemCount();
+        auto* knobPolygon = new PolygonItem({knobLayer}, FillStyle::SOLID, Qt::SolidLine);
+        knobPolygon->setPos(QPointF(420.0, 300.0));
+        view.SetMode(ToolMode::EDIT);
+        viewScene.AddItemsWithUndo({knobPolygon}, QStringLiteral("Add polygon"));
+        viewScene.clearSelection();
+        knobPolygon->setSelected(true);
+        QApplication::processEvents();
+
+        const HandleSpecList knobSpecs = knobPolygon->CustomHandles();
+        ctx.Check(knobSpecs.size() == 4, QStringLiteral("方框多边形有四个顶点旋钮"), QString::number(knobSpecs.size()));
+        if (knobSpecs.size() == 4) {
+            const QPointF knobScene = knobPolygon->mapToScene(knobSpecs.constFirst().position);
+            // 压住这个旋钮的图元后加，Z 序在上。
+            auto* cover = ShapeFactory::Create(ShapeType::RECTANGLE);
+            cover->SetContentSize(QSizeF(120.0, 120.0));
+            cover->setPos(knobScene - QPointF(60.0, 60.0));
+            viewScene.AddItemsWithUndo({cover}, QStringLiteral("Add rect"));
+            viewScene.clearSelection();
+            knobPolygon->setSelected(true);
+            QApplication::processEvents();
+            const QPointF coverBefore = cover->pos();
+            const PolygonPathState knobBefore = knobPolygon->PathState();
+
+            ctx.Check(knobPolygon->HandleAtScene(knobScene) ==
+                          static_cast<CanvasItem::Handle>(knobSpecs.constFirst().id),
+                      QStringLiteral("顶点旋钮在场景坐标处可命中"),
+                      QStringLiteral("hit=%1 selected=%2 选中数=%3")
+                          .arg(static_cast<int>(knobPolygon->HandleAtScene(knobScene)))
+                          .arg(knobPolygon->isSelected() ? 1 : 0)
+                          .arg(viewScene.selectedItems().size()));
+            const QPoint from = view.mapFromScene(knobScene);
+            SendMouseEvent(view.viewport(), QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton);
+            SendMouseEvent(view.viewport(), QEvent::MouseMove, from + QPoint(16, 16), Qt::NoButton, Qt::LeftButton);
+            SendMouseEvent(view.viewport(), QEvent::MouseButtonRelease, from + QPoint(16, 16), Qt::LeftButton,
+                           Qt::NoButton);
+            QApplication::processEvents();
+
+            const PolygonPathState knobAfter = knobPolygon->PathState();
+            ctx.Check(knobAfter.paths != knobBefore.paths, QStringLiteral("压着别的图元时顶点旋钮照样拖动"),
+                      QStringLiteral("paths=%1").arg(knobAfter.paths == knobBefore.paths ? 0 : 1));
+            ctx.Check(cover->pos() == coverBefore, QStringLiteral("上层的其它图元没有抢走手柄按下"));
+            ctx.Check(knobPolygon->isSelected(), QStringLiteral("拖动顶点后多边形保持选中"));
+
+            viewScene.clearSelection();
+            for (int guard = 0; guard < 6 && viewScene.CanvasItemCount() > knobCountBefore && viewUndo.canUndo();
+                 ++guard) {
+                viewUndo.undo();
+            }
+            view.SetMode(ToolMode::BRUSH);
+            QApplication::processEvents();
+        } else {
+            viewScene.clearSelection();
+            for (int guard = 0; guard < 6 && viewScene.CanvasItemCount() > knobCountBefore && viewUndo.canUndo();
+                 ++guard) {
+                viewUndo.undo();
+            }
+            view.SetMode(ToolMode::BRUSH);
+            QApplication::processEvents();
+        }
+    }
+
+    {
         // 填充为「无」也把闭合笔画落成多边形：只是不填色，描线照旧。
         view.SetFillStyle(FillStyle::NONE);
         const QVector<QPointF> loop{QPointF(300.0, 300.0), QPointF(460.0, 300.0), QPointF(460.0, 440.0),

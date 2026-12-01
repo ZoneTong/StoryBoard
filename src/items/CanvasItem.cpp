@@ -682,6 +682,11 @@ CanvasItem::Handle CanvasItem::HandleAt(const QPointF& pos) const
     return static_cast<Handle>(m_handles->HitAt(pos));
 }
 
+CanvasItem::Handle CanvasItem::HandleAtScene(const QPointF& scenePos) const
+{
+    return HandleAt(mapFromScene(scenePos));
+}
+
 QCursor CanvasItem::CursorForHandle(Handle handle) const
 {
     return m_handles->Cursor(handle);

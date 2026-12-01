@@ -7,7 +7,6 @@
 #include <QPainter>
 #include <QPainterPathStroker>
 #include <QTransform>
-
 #include <algorithm>
 #include <cmath>
 

@@ -78,6 +78,8 @@ class CanvasItem : public QGraphicsObject {
     void RegisterDynamicProperty(PropertyKey property, const QVariant& value);
     // 多属性原子提交：默认逐项委托给属性键写回，子类需要保证组合一致时可整体覆写。
     virtual void SetPropertyValues(const QMap<PropertyKey, QVariant>& values);
+    // 场景坐标处命中的手柄（含自定义旋钮）；NO_HANDLE 表示那里没有本图元的手柄。
+    Handle HandleAtScene(const QPointF& scenePos) const;
     // 自定义句柄协议：默认没有额外句柄，需要时由叶子给出位置与行为策略。
     virtual HandleSpecList CustomHandles() const;
     // 自定义句柄的拖拽语义由图元实现（句柄命中 / 绘制 / 光标已由 HandleSpec 决定）：

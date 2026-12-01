@@ -292,6 +292,38 @@ void CanvasView::mousePressEvent(QMouseEvent* event)
         return;
     }
 
+    // 选中图元的手柄（含顶点旋钮）只属于它自己，却常常压在别的图元上，Z 序会让下面那家
+    // 抢走按下事件，看起来就是“这个方块调不动”。命中手柄时先把其它图元压住再派发。
+    if (m_mode == ToolMode::EDIT && event->button() == Qt::LeftButton) {
+        const QPointF handleScenePos = mapToScene(position);
+        CanvasItem* handleOwner = nullptr;
+        for (CanvasItem* candidate : m_scene->SelectedCanvasItems()) {
+            if (!candidate || !candidate->isVisible() || !m_scene->IsItemEditable(candidate)) {
+                continue;
+            }
+            if (candidate->HandleAtScene(handleScenePos) != CanvasItem::NO_HANDLE) {
+                handleOwner = candidate;
+                break;
+            }
+        }
+        if (handleOwner) {
+            QList<QPair<CanvasItem*, Qt::MouseButtons>> suspended;
+            for (QGraphicsItem* graphicsItem : m_scene->items(handleScenePos)) {
+                auto* canvasItem = qgraphicsitem_cast<CanvasItem*>(graphicsItem);
+                if (!canvasItem || canvasItem == handleOwner || !canvasItem->isVisible()) {
+                    continue;
+                }
+                suspended.append({canvasItem, canvasItem->acceptedMouseButtons()});
+                canvasItem->setAcceptedMouseButtons(Qt::NoButton);
+            }
+            QGraphicsView::mousePressEvent(event);
+            for (const auto& entry : std::as_const(suspended)) {
+                entry.first->setAcceptedMouseButtons(entry.second);
+            }
+            return;
+        }
+    }
+
     // 需求 23：点击落在填充图形内部时，最上层描线图元（曲线/直线）若只是靠命中
     // 容差“擦边”够到点击点、笔迹本体没压住该点，就让下方填充图形优先接收本次
     // 点击，避免点矩形内部却选中了横穿矩形的曲线。Ctrl 加选与已选中图元不受影响
