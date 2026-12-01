@@ -673,15 +673,31 @@ bool GeometryCommand::mergeWith(const QUndoCommand* other)
 
 void GeometryCommand::Apply(const ItemPlacementList& geometry)
 {
+    // 位移小的（拖动、方向键微调）走包围框快速路径：全场景内容包围框要 50ms 上下，
+    // 松手 / 按住方向键时每一次都重算会明显发黏。
+    constexpr qreal FAST_EXTENT_MAX_SHIFT = 600.0;
+    qreal maxShift = 0.0;
+    QList<CanvasItem*> touched;
+    touched.reserve(geometry.size());
     for (const ItemPlacement& entry : geometry) {
         if (!entry.item) {
             continue;
         }
+        const QPointF oldPos = entry.item->pos();
+        const QSizeF oldSize = entry.item->ContentSize();
+        maxShift = qMax(maxShift, QLineF(oldPos, entry.pos).length());
+        maxShift = qMax(maxShift,
+                        qMax(qAbs(oldSize.width() - entry.size.width()), qAbs(oldSize.height() - entry.size.height())));
         entry.item->setPos(entry.pos);
         entry.item->SetContentSize(entry.size);
+        touched.append(entry.item);
     }
     if (m_scene) {
-        m_scene->UpdateSceneExtent();
+        if (maxShift <= FAST_EXTENT_MAX_SHIFT) {
+            m_scene->UpdateSceneExtentForItems(touched);
+        } else {
+            m_scene->UpdateSceneExtent();
+        }
         m_scene->update();
     }
 }

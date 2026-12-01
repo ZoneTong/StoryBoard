@@ -168,6 +168,38 @@ QRectF CanvasScene::LayerContentRect(int layerId) const
     return hasItem ? rect : QRectF();
 }
 
+void CanvasScene::UpdateSceneExtentForItems(const QList<CanvasItem*>& items)
+{
+    // 拖动 / 微调松手时只要几件图元动了，没必要为一次 50ms 上下的全场景内容包围框
+    // 重算买单（3200 件实测 52–54ms，松手那一下肉眼可见）。这里只按改动图元自身
+    // 的外包判断：仍落在现有 sceneRect 内就不用重算，超出才按它扩出去。
+    // sceneRect 只决定滚动范围与可平移边界，画布绘制本身不受它裁剪；
+    // 因此宁可留一点余量，也不做逐件 PaintedShape 的精确外包。
+    QRectF changed;
+    bool hasChanged = false;
+    for (CanvasItem* item : items) {
+        if (!item || item->scene() != this) {
+            continue;
+        }
+        const QRectF bounds = item->sceneBoundingRect();
+        if (bounds.isEmpty()) {
+            continue;
+        }
+        changed = hasChanged ? changed.united(bounds) : bounds;
+        hasChanged = true;
+    }
+    if (!hasChanged) {
+        return;
+    }
+    QRectF extent = sceneRect();
+    if (extent.contains(changed)) {
+        return;
+    }
+    extent = extent.united(CanvasRect());
+    extent = extent.united(changed.adjusted(-400.0, -400.0, 400.0, 400.0));
+    setSceneRect(extent);
+}
+
 void CanvasScene::UpdateSceneExtent()
 {
     QRectF extent = CanvasRect();

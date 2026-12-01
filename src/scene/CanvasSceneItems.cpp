@@ -9,6 +9,7 @@
 #include "scene/ItemTypeConversion.h"
 #include "scene/SceneConstants.h"
 
+#include <QLineF>
 #include <QSet>
 #include <algorithm>
 #include <utility>
@@ -210,6 +211,9 @@ void CanvasScene::PushGeometry(const ItemPlacementList& before, const ItemPlacem
 
     ItemPlacementList filteredBefore;
     ItemPlacementList filteredAfter;
+    // 位移总量决定走快速路径还是全量重算：小幅拖动 / 微调用前者，远距离搬运
+    // 仍按内容包围框重算，避免滚动范围一路变大不回收。
+    qreal maxShift = 0.0;
     for (int i = 0; i < before.size(); ++i) {
         if (!before.at(i).item || !after.at(i).item) {
             continue;
@@ -219,6 +223,10 @@ void CanvasScene::PushGeometry(const ItemPlacementList& before, const ItemPlacem
         }
         filteredBefore.append(before.at(i));
         filteredAfter.append(after.at(i));
+        const qreal shift = QLineF(before.at(i).pos, after.at(i).pos).length();
+        const qreal sizeShift = qMax(qAbs(before.at(i).size.width() - after.at(i).size.width()),
+                                     qAbs(before.at(i).size.height() - after.at(i).size.height()));
+        maxShift = qMax(maxShift, qMax(shift, sizeShift));
     }
     if (filteredBefore.isEmpty()) {
         return;
@@ -239,7 +247,19 @@ void CanvasScene::PushGeometry(const ItemPlacementList& before, const ItemPlacem
             geometry.item->SetContentSize(geometry.size);
         }
     }
-    UpdateSceneExtent();
+
+    // 命令自己的 redo() 已经更新过包围框；这里再走一遍快速判断只为覆盖合并路径
+    // （nudge 相邻两次被 mergeWith 并成一条时不会重跑 redo）。
+    if (maxShift <= 600.0) {
+        QList<CanvasItem*> moved;
+        moved.reserve(filteredAfter.size());
+        for (const ItemPlacement& geometry : std::as_const(filteredAfter)) {
+            moved.append(geometry.item);
+        }
+        UpdateSceneExtentForItems(moved);
+    } else {
+        UpdateSceneExtent();
+    }
 }
 
 void CanvasScene::PushRotation(CanvasItem* item, qreal before, qreal after, const QString& text)
