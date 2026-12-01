@@ -118,6 +118,48 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         delete curve;
     }
 
+    // 填充为"无"也要落成多边形：只是不填色，描线照旧。
+    {
+        ClosedStroke::Style style = SolidStyle();
+        style.fillStyle = FillStyle::NONE;
+        CurveItem* curve = MakeCurve(SquarePoints(QPointF(0.0, 0.0), 100.0, true));
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, style);
+        ctx.Check(result.item != nullptr && result.reason == QStringLiteral("ok") &&
+                      result.item->fillStyle() == FillStyle::NONE,
+                  QStringLiteral("填充为无时闭合笔画仍转成多边形"), ClosedStroke::Describe(result));
+        if (result.item) {
+            delete result.item;
+        }
+        delete curve;
+    }
+
+    // 收笔与自身轨迹相交就必须落成多边形：即使首尾离得很远。
+    {
+        QVector<QPointF> points{QPointF(0.0, 0.0), QPointF(100.0, 100.0), QPointF(100.0, 0.0), QPointF(0.0, 100.0)};
+        CurveItem* curve = MakeCurve(points);
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item != nullptr && result.reason == QStringLiteral("ok") && result.crossed,
+                  QStringLiteral("首尾相隔很远但中途自交也判多边形"), ClosedStroke::Describe(result));
+        if (result.item) {
+            delete result.item;
+        }
+        delete curve;
+    }
+
+    // 首尾靠拢但中途自交：相交优先，按交点截断而不是把尾巴一起闭进去。
+    {
+        QVector<QPointF> points{QPointF(0.0, 50.0), QPointF(100.0, 50.0), QPointF(50.0, 0.0), QPointF(50.0, 100.0),
+                                QPointF(0.0, 50.0)};
+        CurveItem* curve = MakeCurve(points);
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item != nullptr && result.crossed, QStringLiteral("首尾靠拢但自交时仍按交点闭合"),
+                  ClosedStroke::Describe(result));
+        if (result.item) {
+            delete result.item;
+        }
+        delete curve;
+    }
+
     // 只差一点：首尾相距 8px 已经不算靠拢，又没有交叉，不闭合。
     // 口径是"靠拢或交叉"，不靠放宽间距门槛来接住缺口笔画。
     {

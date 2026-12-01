@@ -156,12 +156,7 @@ bool CanvasStrokeController::TryConvertClosedStroke(CurveItem* stroke)
     if (!stroke || stroke->StrokeSource() != CurveSource::HAND_DRAWN) {
         return false;
     }
-    // 填充为"无"时不产出图元；此时只有 EVENT 日志开着才值得算一遍区域供校准。
-    const bool fillEnabled = m_fillStyle != FillStyle::NONE;
-    if (!fillEnabled && !LogService::ShouldLog(LogLevel::LOG_EVENT)) {
-        return false;
-    }
-
+    // 填充为"无"也照样落成多边形：多边形只是不填色，描线仍按画笔颜色与宽度。
     QElapsedTimer timer;
     timer.start();
     ClosedStroke::Style style;
@@ -171,15 +166,6 @@ bool CanvasStrokeController::TryConvertClosedStroke(CurveItem* stroke)
     style.strokeWidth = stroke->StrokeWidth();
     style.strokeStyle = m_strokeStyle;
     ClosedStroke::Result result = ClosedStroke::Convert(*stroke, style);
-
-    if (!fillEnabled) {
-        // 能转但不转：日志里记 fillNone，和"未闭合"区分开。
-        delete result.item;
-        result.item = nullptr;
-        if (QStringLiteral("ok") == result.reason) {
-            result.reason = QStringLiteral("fillNone");
-        }
-    }
 
     if (LogService::ShouldLog(LogLevel::LOG_EVENT)) {
         LifecycleLog::LogEdit(

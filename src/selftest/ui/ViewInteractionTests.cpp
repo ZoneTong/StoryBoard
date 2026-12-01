@@ -236,6 +236,32 @@ void selftest::RunViewInteractionTests(Context& ctx)
     }
 
     {
+        // 填充为「无」也把闭合笔画落成多边形：只是不填色，描线照旧。
+        view.SetFillStyle(FillStyle::NONE);
+        const QVector<QPointF> loop{QPointF(300.0, 300.0), QPointF(460.0, 300.0), QPointF(460.0, 440.0),
+                                    QPointF(300.0, 440.0), QPointF(300.0, 300.0)};
+        const QPoint loopStart = view.mapFromScene(loop.constFirst());
+        SendMouseEvent(view.viewport(), QEvent::MouseButtonPress, loopStart, Qt::LeftButton, Qt::LeftButton);
+        for (int i = 1; i < loop.size(); ++i) {
+            SendMouseEvent(view.viewport(), QEvent::MouseMove, view.mapFromScene(loop.at(i)), Qt::NoButton,
+                           Qt::LeftButton);
+        }
+        SendMouseEvent(view.viewport(), QEvent::MouseButtonRelease, view.mapFromScene(loop.constLast()), Qt::LeftButton,
+                       Qt::NoButton);
+        QApplication::processEvents();
+
+        auto* noFillPolygon = dynamic_cast<PolygonItem*>(viewScene.CanvasItems().constLast());
+        ctx.Check(noFillPolygon != nullptr, QStringLiteral("无填充的闭合笔画也落成多边形"),
+                  QString::number(viewScene.CanvasItemCount()));
+        if (noFillPolygon) {
+            ctx.Check(noFillPolygon->fillStyle() == FillStyle::NONE, QStringLiteral("无填充多边形沿用工具栏填充样式"));
+        }
+        viewUndo.undo();
+        ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("无填充多边形可撤销"),
+                  QString::number(viewScene.CanvasItemCount()));
+    }
+
+    {
         // 需求 7：画笔模式按 Esc 退出回编辑模式，正在画的笔画被取消不落库。
         view.SetMode(ToolMode::BRUSH);
         const QPoint escStrokeStart = view.mapFromScene(QPointF(200, 200));

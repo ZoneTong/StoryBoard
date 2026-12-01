@@ -39,7 +39,7 @@ struct Result {
     int parts = 0;
     int rings = 0;
     int vertices = 0;
-    // 收笔回头穿过已有轨迹而闭合（首尾并未靠拢）时为 true，日志据此区分两种闭合方式。
+    // 收笔与自身之前轨迹相交、按交点截断闭合时为 true，日志据此区分两种闭合方式。
     bool crossed = false;
     QRectF bounds;
 };

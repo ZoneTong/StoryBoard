@@ -52,10 +52,20 @@ bool SegmentHit(const QPointF& firstFrom, const QPointF& firstTo, const QPointF&
     return true;
 }
 
-// 收笔回头穿过之前轨迹也算闭合：只看末段，交点为闭合点，之后的尾巴丢掉。
-// 窗口取后四分之一：画过去再绕回来时尾巴可能很长，只盯最后三段会漏掉交点。
-// 只查末段回头，是为了接住手绘常见的画过头，而不是把中途自交的笔迹也当闭合。
-bool TailCrossing(const QPainterPath& path, QPolygonF* ring, int* tailIndex, QPointF* hit)
+// 外接框相交的廉价预筛：QRectF::intersects 对零面积矩形一律返回 false，
+// 水平和竖直段的外接框正好是零面积，所以先各向外撑开 1px，避免把正交线段漏掉。
+bool BoxesOverlap(const QPointF& firstFrom, const QPointF& firstTo, const QPointF& secondFrom, const QPointF& secondTo)
+{
+    QRectF first = QRectF(firstFrom, firstTo).normalized();
+    QRectF second = QRectF(secondFrom, secondTo).normalized();
+    first.adjust(-1.0, -1.0, 1.0, 1.0);
+    second.adjust(-1.0, -1.0, 1.0, 1.0);
+    return first.intersects(second);
+}
+
+// 收笔与自身之前轨迹相交就必须落成多边形：从末段往回找最后一个交点，
+// 以交点截断，交点之后的尾巴丢掉。首尾靠拢只是兜底，不压过相交。
+bool SelfCrossing(const QPainterPath& path, QPolygonF* ring, int* tailIndex, QPointF* hit)
 {
     const QList<QPolygonF> rings = path.toSubpathPolygons();
     if (rings.isEmpty()) {
@@ -71,14 +81,23 @@ bool TailCrossing(const QPainterPath& path, QPolygonF* ring, int* tailIndex, QPo
     if (count < 4) {
         return false;
     }
-    const int firstTail = qMax(1, count / 4);
-    for (int i = count - 2; i >= firstTail; --i) {
+    // 整条笔迹都算"之前的轨迹"：只要有一对不相邻的线段相交就判相交，
+    // 外接框先做一次廉价排除，避免长笔迹逐对做线段求交。
+    for (int i = count - 2; i >= 1; --i) {
         for (int j = 0; j <= i - 2; ++j) {
-            if (SegmentHit(longest->at(i), longest->at(i + 1), longest->at(j), longest->at(j + 1), hit)) {
-                *ring = *longest;
-                *tailIndex = i;
-                return true;
+            if (!BoxesOverlap(longest->at(i), longest->at(i + 1), longest->at(j), longest->at(j + 1))) {
+                continue;
             }
+            if (!SegmentHit(longest->at(i), longest->at(i + 1), longest->at(j), longest->at(j + 1), hit)) {
+                continue;
+            }
+            // 交点落在起笔点且是首段：这只是收笔回到起点的自身接触，交给首尾靠拢口径。
+            if (j == 0 && QLineF(*hit, longest->at(0)).length() < 0.5) {
+                continue;
+            }
+            *ring = *longest;
+            *tailIndex = i;
+            return true;
         }
     }
     return false;
@@ -215,21 +234,21 @@ ClosedStroke::Result ClosedStroke::Convert(const CurveItem& stroke, const Style&
     }
     result.length = centerline.length();
 
-    // 两种闭合口径：首尾靠拢，或收笔回头穿过之前的轨迹（画过头）。
+    // 闭合口径：收笔与自身之前轨迹相交优先——相交就必须落成多边形，按交点截断；
+    // 没有相交时再看首尾是否靠拢（缺口小直接连线闭合成环）。
     QPainterPath closed;
-    if (result.gap <= result.gapLimit) {
+    QPolygonF ring;
+    int tailIndex = -1;
+    QPointF hit;
+    if (SelfCrossing(centerline, &ring, &tailIndex, &hit)) {
+        result.crossed = true;
+        closed = ClosedAtCrossing(ring, tailIndex, hit);
+    } else if (result.gap <= result.gapLimit) {
         closed = centerline;
         closed.closeSubpath();
     } else {
-        QPolygonF ring;
-        int tailIndex = -1;
-        QPointF hit;
-        if (!TailCrossing(centerline, &ring, &tailIndex, &hit)) {
-            result.reason = QStringLiteral("notClosed");
-            return result;
-        }
-        result.crossed = true;
-        closed = ClosedAtCrossing(ring, tailIndex, hit);
+        result.reason = QStringLiteral("notClosed");
+        return result;
     }
 
     // 闭合后先合并自交、把曲线拍平，再按子路径重建纯折线：后面拆块与取面积都只认折线。
