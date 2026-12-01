@@ -259,6 +259,8 @@ class CanvasScene : public QGraphicsScene {
     // 批量挂载 / 摘除期间推迟场景包围框重算与重绘通知，整批结束后统一补一次，
     // 避免成千上万图元逐件触发一次全场景 ContentRect。
     void BeginDeferredUpdates();
+    // 批量刷新期间置真：面板据此把逐次选中通知折叠成一次。
+    bool IsDeferringUpdates() const { return m_deferDepth > 0; }
     void EndDeferredUpdates();
     // RAII 版本，异常安全；嵌套调用只在最外层生效。
     class DeferredUpdateScope {
@@ -329,6 +331,8 @@ class CanvasScene : public QGraphicsScene {
     QList<CanvasItem*> ObscuredItems(const QRectF& area = QRectF()) const;
 
   signals:
+    // 最外层批量刷新收尾（选中表、包围框、重绘都已补齐）后发出。
+    void DeferredUpdatesFinished();
     void modeChanged(ToolMode mode);
     void contentChanged();
     void backgroundChanged();

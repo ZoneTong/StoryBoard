@@ -731,7 +731,12 @@ QVariant CanvasItem::itemChange(GraphicsItemChange change, const QVariant& value
     if (change == QGraphicsItem::ItemSelectedHasChanged) {
         // 选中后才绘制旋转手柄，boundingRect 的上边界随之变化。
         prepareGeometryChange();
-        update();
+        // 批量选中（全选 / 框选上千件）时逐件重绘会把视口刷上千遍，批量收尾时
+        // 场景统一 update 一次即可。
+        const CanvasScene* canvasScene = qobject_cast<const CanvasScene*>(scene());
+        if (!canvasScene || !canvasScene->IsDeferringUpdates()) {
+            update();
+        }
     }
     return QGraphicsObject::itemChange(change, value);
 }

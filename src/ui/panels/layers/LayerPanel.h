@@ -48,6 +48,8 @@ class LayerPanel : public QWidget {
     void ActivateCurrentLayer();
     void SyncActiveLayer();
     void SyncSceneSelection();
+    // 批量刷新期间的选中同步先记账，收尾时统一补一次。
+    bool m_selectionSyncPending = false;
     void OnSelectionChanged();
     void ApplyPanelSelectionToScene(const QList<CanvasItem*>& items);
     void MirrorItemRowsFromScene();

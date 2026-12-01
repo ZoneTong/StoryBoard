@@ -182,7 +182,23 @@ void LayerPanel::ConnectScene()
     connect(m_scene, &CanvasScene::activeLayerChanged, this, &LayerPanel::SyncActiveLayer);
     // 模式决定图元行能否选中（只有编辑模式），切换后重建行标志。
     connect(m_scene, &CanvasScene::modeChanged, this, &LayerPanel::ScheduleRefresh);
-    connect(m_scene, &QGraphicsScene::selectionChanged, this, &LayerPanel::SyncSceneSelection);
+    // 全选 / 框选一次动上千件时，逐次 selectionChanged 都重排一次行状态是平方级；
+    // 场景处于批量刷新时就只记一笔，等批量收尾再同步一次。
+    connect(m_scene, &QGraphicsScene::selectionChanged, this, [this]() {
+        if (m_scene && m_scene->IsDeferringUpdates()) {
+            m_selectionSyncPending = true;
+            return;
+        }
+        m_selectionSyncPending = false;
+        SyncSceneSelection();
+    });
+    connect(m_scene, &CanvasScene::DeferredUpdatesFinished, this, [this]() {
+        if (!m_selectionSyncPending) {
+            return;
+        }
+        m_selectionSyncPending = false;
+        SyncSceneSelection();
+    });
 }
 
 LayerRow* LayerPanel::CreateRow(const CanvasLayer& layer, int index, int itemCount)

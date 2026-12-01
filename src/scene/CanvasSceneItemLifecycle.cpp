@@ -107,6 +107,7 @@ void CanvasScene::EndDeferredUpdates()
     if (contentTouched) {
         emit contentChanged();
     }
+    emit DeferredUpdatesFinished();
 }
 
 CanvasScene::DeferredUpdateScope::DeferredUpdateScope(CanvasScene* scene) : m_scene(scene)

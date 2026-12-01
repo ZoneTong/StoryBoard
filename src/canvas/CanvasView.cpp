@@ -519,7 +519,12 @@ void CanvasView::mouseReleaseEvent(QMouseEvent* event)
     const bool applyBandFix = m_bandCandidate && event->button() == Qt::LeftButton;
     m_bandCandidate = false;
 
-    QGraphicsView::mouseReleaseEvent(event);
+    {
+        // 框选一次能选中上千件：橡皮筋松开时 Qt 逐件 setSelected，逐次刷新面板与选中表
+        // 是平方级，这里整批推迟，松手后统一补一次。
+        CanvasScene::DeferredUpdateScope scope(m_scene);
+        QGraphicsView::mouseReleaseEvent(event);
+    }
 
     if (applyBandFix) {
         SelectItemsInsideBand(m_bandOrigin, bandEnd);
