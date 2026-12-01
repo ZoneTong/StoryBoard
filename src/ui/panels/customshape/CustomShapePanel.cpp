@@ -76,8 +76,9 @@ QStringList ReadOrderFile(const QString& rootPath)
 }
 
 // 单个目录扫描：同一目录内的模板按文件名排序，解析失败的记入 errors。
+// visited 收集本轮扫到的路径，刷新结束时用它把已删除 / 已移走的缓存条目摘掉。
 QList<CustomShapeTemplate> ScanDirectory(const QString& path, QStringList* errors,
-                                         QHash<QString, CachedTemplate>& cache)
+                                         QHash<QString, CachedTemplate>& cache, QSet<QString>* visited)
 {
     QList<CustomShapeTemplate> items;
     QDir dir(path);
@@ -86,6 +87,9 @@ QList<CustomShapeTemplate> ScanDirectory(const QString& path, QStringList* error
     }
     const QFileInfoList files = dir.entryInfoList({QStringLiteral("*.sbcanvas")}, QDir::Files, QDir::Name);
     for (const QFileInfo& info : files) {
+        if (visited) {
+            visited->insert(info.absoluteFilePath());
+        }
         CustomShapeTemplate entry;
         QString error;
         if (LoadTemplateCached(cache, info, &entry, &error)) {
@@ -162,6 +166,7 @@ QList<CustomShapePanel::Folder> CustomShapePanel::ScanFolders()
     QList<CustomShapeTemplate> looseItems;
     QStringList looseErrors;
     QHash<QString, int> folderIndex;
+    QSet<QString> visited;
 
     for (const QString& rootPath : AppSettings::ShapesDirs()) {
         QDir root(rootPath);
@@ -192,7 +197,8 @@ QList<CustomShapePanel::Folder> CustomShapePanel::ScanFolders()
 
         for (const QString& name : orderedExisting) {
             QStringList errors;
-            const QList<CustomShapeTemplate> items = ScanDirectory(root.filePath(name), &errors, m_templateCache);
+            const QList<CustomShapeTemplate> items =
+                ScanDirectory(root.filePath(name), &errors, m_templateCache, &visited);
             // 空目录不出页；有坏文件时保留页，在页底以灰字提示。
             if (items.isEmpty() && errors.isEmpty()) {
                 continue;
@@ -214,9 +220,19 @@ QList<CustomShapePanel::Folder> CustomShapePanel::ScanFolders()
         }
 
         QStringList errors;
-        const QList<CustomShapeTemplate> rootItems = ScanDirectory(rootPath, &errors, m_templateCache);
+        const QList<CustomShapeTemplate> rootItems = ScanDirectory(rootPath, &errors, m_templateCache, &visited);
         looseItems.append(rootItems);
         looseErrors.append(errors);
+    }
+
+    // 缓存只保留本轮真正扫到的模板：模板被删除或整条 shapes 目录被移除后，
+    // 旧条目不再留在内存里（此前缓存只增不减）。
+    for (auto it = m_templateCache.begin(); it != m_templateCache.end();) {
+        if (visited.contains(it.key())) {
+            ++it;
+        } else {
+            it = m_templateCache.erase(it);
+        }
     }
 
     if (!looseItems.isEmpty() || !looseErrors.isEmpty()) {
