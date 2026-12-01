@@ -745,6 +745,11 @@ void CanvasView::CancelCurrentStroke()
     m_stroke->CancelStroke();
 }
 
+bool CanvasView::HasActiveStroke() const
+{
+    return m_stroke && m_stroke->HasActiveStroke();
+}
+
 void CanvasView::paintEvent(QPaintEvent* event)
 {
     QGraphicsView::paintEvent(event);

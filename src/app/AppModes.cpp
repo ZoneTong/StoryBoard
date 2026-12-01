@@ -249,7 +249,9 @@ int RunLineArt(const CommandLineOptions& options)
     LineArtConverter::Options lineArtOptions;
     const LineArtPreset preset = lineArtPreset(options.lineArtPreset);
     lineArtOptions.colorLevels = preset.levels;
-    lineArtOptions.maxPaletteColors = preset.palette;
+    // 档位的 palette 是“调色板同色合并距离”（GUI 写进 m_paletteMergeSpin，0–160，默认 48），
+    // 不是主色数：写进 maxPaletteColors 会让命令行与 GUI 同一档跑出不同结果。
+    lineArtOptions.paletteMergeDistance = preset.palette;
     lineArtOptions.adjacentMergeDistance = preset.adjacent;
     lineArtOptions.minRegionArea = preset.minArea;
     lineArtOptions.simplifyTolerance = preset.tolerance;

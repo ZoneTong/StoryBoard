@@ -135,7 +135,10 @@ bool ExportWriter::WriteVectorPdf(const QString& path, const QList<VectorPage>& 
                 const VectorPage& page = pages.at(i);
                 const QSizeF target(QSizeF(writer.width(), writer.height()));
                 const QSizeF inner(target.width() - band * 2, target.height() - band * 2);
-                const QSizeF pagePixels = QSizeF(page.area.size()) * page.scale;
+                const QSizeF pagePixels = QSizeF(PixelSizeFor(page.area, page.scale));
+                if (pagePixels.isEmpty()) {
+                    continue;
+                }
                 QRectF rect = VectorPageContentRect(inner, pagePixels);
                 rect.translate(band, band);
                 page.scene->RenderVector(&painter, page.area, rect, page.layerId);

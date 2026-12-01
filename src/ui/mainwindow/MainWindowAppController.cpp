@@ -30,11 +30,28 @@ void MainWindowAppController::ApplyUiLanguage()
     UiRetranslateWidgetTree(m_window);
 
     // 形状菜单的文字与提示是拼出来的，字典无法整体命中，按当前语言重新生成。
+    // 菜单里只有 shapeType 派生的项能按 data 反推：线条族 data=-1、圆角矩形复用了
+    // rectangle 的 data，自定义面板入口没有 data，一律按 data 反推会被改写成 Rectangle。
     if (m_window->m_shapeMenu) {
         for (QAction* action : m_window->m_shapeMenu->actions()) {
-            const ShapeType type = static_cast<ShapeType>(action->data().toInt());
-            action->setText(ShapeTypes::Name(type));
-            action->setToolTip(MainWindow::tr("Insert %1 (uses the current brush color)").arg(ShapeTypes::Name(type)));
+            if (!action || action->isSeparator()) {
+                continue;
+            }
+            const QVariant shapeType = action->property("menuShapeType");
+            if (shapeType.isValid()) {
+                const QString name = ShapeTypes::Name(static_cast<ShapeType>(shapeType.toInt()));
+                action->setText(name);
+                action->setToolTip(MainWindow::tr("Insert %1 (uses the current brush color)").arg(name));
+                continue;
+            }
+            const QString textKey = action->property("menuTextKey").toString();
+            const QString tipKey = action->property("menuTipKey").toString();
+            if (!textKey.isEmpty()) {
+                action->setText(UiText(textKey));
+            }
+            if (!tipKey.isEmpty()) {
+                action->setToolTip(UiText(tipKey));
+            }
         }
     }
 

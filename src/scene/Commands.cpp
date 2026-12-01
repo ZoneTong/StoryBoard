@@ -595,7 +595,10 @@ bool GeometryCommand::mergeWith(const QUndoCommand* other)
             return false;
         }
     }
-    m_before = geometry->m_before;
+    // 合并后这条命令要覆盖「最早起点 → 最新终态」：before 保持本条的起点不动，
+    // after 接上新命令的终态。写成 m_before = geometry->m_before 会把起点挪到中间态，
+    // 连续 nudge 的撤销就此回不到原位、重做也停在中间。
+    m_after = geometry->m_after;
     setText(geometry->text());
     return true;
 }

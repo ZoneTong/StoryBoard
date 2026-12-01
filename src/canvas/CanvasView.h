@@ -60,6 +60,8 @@ class CanvasView : public QGraphicsView {
     void SetCanvasColor(const QColor& color);
     void CancelCurrentStroke();
     void FinishCurrentStroke();
+    // 画笔模式下是否有一笔正在画（切页 / 关闭页时据此判断要不要收尾）。
+    bool HasActiveStroke() const;
 
     // 文字图元的内联编辑：新建文字后直接在图元上输入，焦点落在正文末尾。
     bool BeginTextEdit(TextItem* item);

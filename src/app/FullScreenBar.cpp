@@ -207,10 +207,12 @@ void FullScreenBar::UpdateModeBadge()
         m_modeBadge->setToolTip(MainWindow::tr("%1 — click to switch mode").arg(modeAction->toolTip()));
     }
     // 徽标点开就是模式菜单，全屏下照样能换模式。
-    if (m_window->m_modeGroup) {
-        auto* menu = new QMenu(m_modeBadge);
-        menu->addActions(m_window->m_modeGroup->actions());
-        m_modeBadge->setMenu(menu);
+    // 菜单只建一次：UpdateModeBadge 在进入全屏和全屏内切模式时都会调到，而
+    // QToolButton::setMenu 不接管所有权，每次 new 一个 QMenu 就泄漏一个。
+    if (m_window->m_modeGroup && !m_modeMenu) {
+        m_modeMenu = new QMenu(m_modeBadge);
+        m_modeMenu->addActions(m_window->m_modeGroup->actions());
+        m_modeBadge->setMenu(m_modeMenu);
         m_modeBadge->setPopupMode(QToolButton::InstantPopup);
     }
 }

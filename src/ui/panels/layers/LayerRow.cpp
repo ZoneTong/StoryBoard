@@ -2,6 +2,7 @@
 
 #include "app/I18n.h"
 #include "scene/CanvasScene.h"
+#include "scene/SceneConstants.h"
 #include "ui/icons/IconFactory.h"
 #include "ui/panels/layers/LayerPanel.h"
 
@@ -28,9 +29,14 @@ LayerRow::LayerRow(const CanvasLayer& layer, int index, int itemCount, QWidget* 
 
     m_nameLabel = new QLabel(this);
     m_nameLabel->setObjectName(QStringLiteral("LayerRowLabel"));
+    // 默认层名（Layer N / 旧文件的「图层 N」）按当前语言显示，用户改过的名字原样显示。
+    const QString layerText =
+        (index != CanvasScene::BackgroundLayerId && scene_constants::IsDefaultLayerName(layer.name, layer.id))
+            ? LayerPanel::tr("Layer %1").arg(index)
+            : layer.name;
     QString text = (index == CanvasScene::BackgroundLayerId)
                        ? LayerPanel::tr("Background    (layer 0)")
-                       : LayerPanel::tr("%1    %2 items").arg(layer.name).arg(itemCount);
+                       : LayerPanel::tr("%1    %2 items").arg(layerText).arg(itemCount);
     if (!layer.visible) {
         text += LayerPanel::tr("  · Hidden");
     }

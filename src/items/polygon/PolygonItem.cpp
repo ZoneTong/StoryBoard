@@ -2,6 +2,7 @@
 
 #include "app/I18n.h"
 #include "items/CanvasItemVisitor.h"
+#include "items/geometry/ShapeHitGeometry.h"
 #include "items/geometry/ShapePainter.h"
 
 #include <QPainter>
@@ -473,6 +474,9 @@ bool PolygonItem::ApplyCustomHandleDrag(int handle, const QPointF& scenePos)
 
     QPainterPath normalized = rebuilt;
     normalized.translate(-shift.x(), -shift.y());
+    // 路径先换掉、尺寸后写：SetContentSize 在尺寸没变化时不会发 prepareGeometryChange，
+    // 那种情况下路径已经变了却没人通知场景，画面上会留下旧边界的残影。
+    prepareGeometryChange();
     m_layers[0].path = normalized;
     m_baseSize = newBase;
     SetContentSize(newContent);
@@ -525,9 +529,12 @@ QPainterPath PolygonItem::GeometryPaintedShape() const
 {
     QPainterPath shape;
     for (const Layer& layer : m_layers) {
-        if (layer.filled) {
-            shape.addPath(layer.path);
-        }
+        // 每层按自己能不能遮住下层来算：填充层看填充样式（无填充 / 网格纹理都不遮内部），
+        // 描线层只遮描边扫过的一条带。旧写法只看 filled，无填充的多边形会整块挡住
+        // 下面的图元，点在空白处也会选中它。
+        const FillStyle layerFill = layer.filled ? m_fillStyle : FillStyle::NONE;
+        shape.addPath(ShapeHitGeometry::PaintedShape(layer.path, shapeType(), layerFill, layer.fill, layer.strokeWidth,
+                                                     m_strokeStyle));
     }
     return LayerTransform().map(shape);
 }

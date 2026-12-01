@@ -181,7 +181,14 @@ void LayerPanel::SyncSceneSelection()
         ids.append(item->LayerId());
     }
     ids = SortedUnique(ids);
-    const int topId = ids.last();
+    // 叠放顺序看图层在列表里的位置（LayerBaseZ = 索引 × 步长），不是 id 大小：
+    // 上下移层只置换列表里的 id，重排后数值最大的那个未必在最上层。
+    int topId = ids.first();
+    for (int id : std::as_const(ids)) {
+        if (m_scene->LayerIndex(id) > m_scene->LayerIndex(topId)) {
+            topId = id;
+        }
+    }
 
     m_syncingScene = true;
     if (!complete && m_scene->HasLayer(topId) && topId != CanvasScene::BackgroundLayerId &&

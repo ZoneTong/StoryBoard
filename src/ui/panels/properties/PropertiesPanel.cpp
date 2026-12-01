@@ -281,6 +281,25 @@ QList<TextItem*> PropertiesPanel::SelectedTexts() const
     return texts;
 }
 
+QList<ShapeAbstractItem*> PropertiesPanel::WritableShapes() const
+{
+    QList<ShapeAbstractItem*> shapes = SelectedShapes();
+    // 锁定的图元只允许选中与解锁：改动入口先按可编辑过滤，锁一上就不该再被属性面板改值。
+    if (m_scene) {
+        shapes.removeIf([this](ShapeAbstractItem* shape) { return !m_scene->IsItemEditable(shape); });
+    }
+    return shapes;
+}
+
+QList<TextItem*> PropertiesPanel::WritableTexts() const
+{
+    QList<TextItem*> texts = SelectedTexts();
+    if (m_scene) {
+        texts.removeIf([this](TextItem* text) { return !m_scene->IsItemEditable(text); });
+    }
+    return texts;
+}
+
 void PropertiesPanel::ScheduleRefresh()
 {
     if (m_refreshing) {

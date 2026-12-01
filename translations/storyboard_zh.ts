@@ -358,7 +358,8 @@
         <source>Could not open the shapes folder</source>
         <translation>无法打开 shapes 目录</translation>
     </message><message>
-        <source>其它</source>
+        <location filename="../src/ui/panels/customshape/CustomShapePanel.cpp" line="225"/>
+        <source>Others</source>
         <translation>其它</translation>
     </message><message>
         <source>%1 shape file(s) could not be read</source>
@@ -1424,7 +1425,11 @@
     </message>
 </context>
 <context>
-    <name>LayerPanel</name><message>
+    <name>LayerPanel</name>
+    <message>
+        <source>Layer %1</source>
+        <translation>图层 %1</translation>
+    </message><message>
         <location filename="../src/ui/panels/layers/LayerPanel.cpp" line="48"/>
         <source>Top layer first · multi-select</source>
         <translation>上层在前 · 可多选</translation>
@@ -3752,7 +3757,11 @@ Recover them now?</source>
         <source>Untitled canvas 1</source>
         <translation>未命名画布 1</translation>
     </message>
-</context>
+<message>
+        <source>The current layer is locked or hidden; lines cannot be inserted. Unlock or switch layers in the layer panel first.</source>
+        <translation>当前图层已锁定或已隐藏，无法在该图层插入线条。请先在右侧图层面板解锁或切换图层。</translation>
+    </message>
+    </context>
 <context>
     <name>QCoreApplication</name><message>
         <location filename="../src/items/CanvasTypes.h" line="75"/>
@@ -4211,7 +4220,47 @@ Recover them now?</source>
     </message>
 </context>
 <context>
-    <name>StoryBoard</name><message>
+    <name>StoryBoard</name>
+    <message>
+        <source>Background</source>
+        <translation>背景</translation>
+    </message>
+    <message>
+        <source>Group %1</source>
+        <translation>组 %1</translation>
+    </message>
+    <message>
+        <source>Too many Excalidraw elements; imported only the first %1 of %2.</source>
+        <translation>Excalidraw 元素过多，只导入前 %1 个（共 %2 个）</translation>
+    </message>
+    <message>
+        <source>Too many points (%1); kept only the first %2.</source>
+        <translation>点过多（%1），只取前 %2 个</translation>
+    </message>
+    <message>
+        <source>Skipped image element (bitmap preservation is off).</source>
+        <translation>跳过 image 元素（未勾选位图保留）</translation>
+    </message>
+    <message>
+        <source>Image element has no dataURL; skipped.</source>
+        <translation>image 元素缺少 dataURL，已跳过</translation>
+    </message>
+    <message>
+        <source>Unsupported fillStyle %1; filled solid instead.</source>
+        <translation>fillStyle %1 不支持，按实心填充</translation>
+    </message>
+    <message>
+        <source>Skipped unsupported Excalidraw element type %1.</source>
+        <translation>跳过不支持的 Excalidraw 元素类型 %1</translation>
+    </message>
+    <message>
+        <source>%1 exported as rectangle</source>
+        <translation>%1 导出为矩形</translation>
+    </message>
+    <message>
+        <source>Image fill of %1 item(s) exported as a solid color</source>
+        <translation>%1 个图元的图片填充导出为纯色</translation>
+    </message><message>
         <source>Angle line</source>
         <translation>角度线</translation>
     </message><message>

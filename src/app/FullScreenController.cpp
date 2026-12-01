@@ -318,7 +318,13 @@ void FullScreenController::RegisterActionShortcuts()
             continue;
         }
         seen.insert(action);
-        m_window->m_view->addAction(action);
+        // 挂到窗口而不是当前视图：全屏里切画布会换掉 m_view，挂在旧视图上的动作
+        // 随视图一起失效（隐藏页里的动作不参与快捷键派发），切一次就等于快捷键全废。
+        // 窗口级挂载与激活的是哪个视图无关，切画布不用重新注册。
+        if (m_window->actions().contains(action)) {
+            continue;
+        }
+        m_window->addAction(action);
         m_extraShortcutActions.append(action);
     }
 }
@@ -326,7 +332,7 @@ void FullScreenController::RegisterActionShortcuts()
 void FullScreenController::UnregisterActionShortcuts()
 {
     for (QAction* action : std::as_const(m_extraShortcutActions)) {
-        m_window->m_view->removeAction(action);
+        m_window->removeAction(action);
     }
     m_extraShortcutActions.clear();
 }

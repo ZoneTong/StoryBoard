@@ -21,7 +21,7 @@
 void PropertiesPanel::ChangeSelectedTexts(const QString& text, const std::function<void(TextItemState&)>& mutate,
                                           const std::function<bool(TextItem*)>& filter)
 {
-    const QList<TextItem*> texts = SelectedTexts();
+    const QList<TextItem*> texts = WritableTexts();
     if (texts.isEmpty() || !m_scene || !m_scene->UndoStack()) {
         return;
     }

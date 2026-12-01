@@ -3,6 +3,7 @@
 #include "items/properties/FillAttributes.h"
 
 #include <QColor>
+#include <QCoreApplication>
 #include <QHash>
 #include <QJsonDocument>
 #include <QRectF>
@@ -223,7 +224,7 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
                 QJsonObject custom = StyleCustomData(item);
                 custom.insert(QStringLiteral("storyboardShapeType"), shapeType);
                 element.insert(QStringLiteral("customData"), custom);
-                degrade = QStringLiteral("%1 导出为矩形").arg(shapeType);
+                degrade = QCoreApplication::translate("StoryBoard", "%1 exported as rectangle").arg(shapeType);
             }
         } else if (kind == QStringLiteral("text")) {
             element = BaseElement(item, ElementId(item, index));
@@ -335,9 +336,7 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
                                bindingValid(endBinding) ? QJsonValue(endBinding) : QJsonValue(QJsonValue::Null));
                 element.insert(QStringLiteral("lastCommittedPoint"), QJsonValue::Null);
             }
-            element.insert(QStringLiteral("points"), RelativePoints(item.value(QStringLiteral("segments")).toArray(),
-                                                                    NumberOr(item, QStringLiteral("x"), 0.0),
-                                                                    NumberOr(item, QStringLiteral("y"), 0.0)));
+            element.insert(QStringLiteral("points"), RelativePoints(item.value(QStringLiteral("segments")).toArray()));
             const QJsonObject headCustom = HeadCustomData(item);
             if (!headCustom.isEmpty()) {
                 element.insert(QStringLiteral("customData"), headCustom);
@@ -416,7 +415,8 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
         }
     }
     if (fillImageCount > 0 && warnings) {
-        warnings->append(QStringLiteral("%1 个图元的图片填充导出为纯色").arg(fillImageCount));
+        warnings->append(QCoreApplication::translate("StoryBoard", "Image fill of %1 item(s) exported as a solid color")
+                             .arg(fillImageCount));
     }
 
     QJsonObject scene;

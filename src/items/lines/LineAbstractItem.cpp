@@ -171,7 +171,20 @@ bool LineAbstractItem::MoveEndpoint(bool start, const QPointF& scenePoint)
         };
         straight = offChord(segment.c1) <= 1e-3 && offChord(segment.c2) <= 1e-3;
     }
-    const QPointF local = mapFromScene(scenePoint);
+    // 场景 → 内容坐标（mapFromScene 已含旋转与图层缩放），再换回基坐标：
+    // 1) 先剥掉镜像（自反变换），否则翻转过的图元拖左会跑到右边；
+    // 2) 再按 content/base 的缩放倒推，否则改过尺寸的图元会跳：NormalizeGeometry
+    //    会把 baseSize 重置成新包围盒、ContentSize=baseSize，缩放比突然变 1，
+    //    拖拽第一帧的落点就与指针错开。
+    QPointF local = mapFromScene(scenePoint);
+    if (FlipX() || FlipY()) {
+        local = MirrorTransform().map(local);
+    }
+    const QSizeF content = ContentSize();
+    if (!m_baseSize.isEmpty() && content.width() > 0.0 && content.height() > 0.0) {
+        local.setX(local.x() * m_baseSize.width() / content.width());
+        local.setY(local.y() * m_baseSize.height() / content.height());
+    }
     if (start) {
         const QPointF delta = local - segment.p0;
         segment.p0 = local;
@@ -363,8 +376,7 @@ QPainterPath LineAbstractItem::GeometryPaintedShape() const
     if (m_strokeColor.alpha() == 0) {
         return QPainterPath();
     }
-    const QPainterPath centerLine = GeometryOutline();
-    return StrokeGeometry::Painted(centerLine, m_baseSize, ContentSize(), m_strokeWidth);
+    return StrokeGeometry::Painted(m_path, m_baseSize, ContentSize(), m_strokeWidth);
 }
 
 QPainterPath LineAbstractItem::shape() const
@@ -373,7 +385,9 @@ QPainterPath LineAbstractItem::shape() const
 
     // 手柄与旋转钮落在内容框角上或框外，描线本身不会经过它们；统一并入命中形状，
     // 否则曲线族的旋转钮、弧线端点这类自定义手柄点不到（§D11）。
-    result.addPath(SelectionHandleShape());
+    // 用 united 而不是 addPath：子路径叠加在重叠处会互相挖洞，端点手柄正好压在
+    // 描线带与角柄的重叠区上，挖洞后就成了“看得见、点不到”。
+    result = result.united(SelectionHandleShape());
     return result;
 }
 

@@ -221,7 +221,11 @@ QJsonObject ArcItem::ToJson() const
 void ArcItem::FromJson(const QJsonObject& json)
 {
     LineAbstractItem::FromJson(json);
+    // 角度与外接框都读回来之后再统一重建一次（ReadArcAngleJson 不触发重建）：
+    // 若先经 SetArcAngles 钩子重建，会用默认 refFrame 重采样、把内容框压成笔迹包围盒，
+    // 随后恢复的 arcFrame 是按旧框归一的比例，套到缩小后的框上就缩水并漂移。
     ReadArcAngleJson(json);
+    m_sweepAngle = EllipseGeometry::ClampedSweep(m_sweepAngle);
     ReadArcFrameJson(json);
     Rebuild();
 }

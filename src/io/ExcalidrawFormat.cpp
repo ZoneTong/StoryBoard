@@ -2,8 +2,10 @@
 
 #include "io/ExcalidrawFormatInternal.h"
 #include "items/text/TextItem.h"
+#include "scene/SceneConstants.h"
 
 #include <QColor>
+#include <QCoreApplication>
 #include <QHash>
 #include <QJsonDocument>
 #include <QRectF>
@@ -41,7 +43,8 @@ QJsonArray ElementsToItems(const QJsonArray& elements, QStringList* warnings, QJ
     constexpr int MAX_ELEMENTS = 20000;
     if (elements.size() > MAX_ELEMENTS) {
         if (warnings) {
-            warnings->append(QStringLiteral("Excalidraw 元素过多，只导入前 %1 个（共 %2 个）")
+            warnings->append(QCoreApplication::translate(
+                                 "StoryBoard", "Too many Excalidraw elements; imported only the first %1 of %2.")
                                  .arg(MAX_ELEMENTS)
                                  .arg(elements.size()));
         }
@@ -191,7 +194,7 @@ QJsonArray ElementsToItems(const QJsonArray& elements, QStringList* warnings, QJ
     if (layers) {
         QJsonObject base;
         base.insert(QStringLiteral("id"), 1);
-        base.insert(QStringLiteral("name"), QStringLiteral("图层 1"));
+        base.insert(QStringLiteral("name"), scene_constants::DefaultLayerName(scene_constants::FIRST_USER_LAYER_ID));
         base.insert(QStringLiteral("visible"), true);
         base.insert(QStringLiteral("locked"), false);
         // 按层号排序：默认层在最前，frame 层从 2 号起顺序追加。

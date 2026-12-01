@@ -300,7 +300,7 @@ bool CanvasScene::FromJson(const QJsonObject& root, QString* errorMessage)
         entry.visible = layerJson.value(QStringLiteral("visible")).toBool(true);
         entry.locked = layerJson.value(QStringLiteral("locked")).toBool(false);
         if (entry.name.isEmpty()) {
-            entry.name = QStringLiteral("图层 %1").arg(id);
+            entry.name = scene_constants::DefaultLayerName(id);
         }
         state.layers.append(entry);
         used.insert(id);
@@ -317,7 +317,7 @@ bool CanvasScene::FromJson(const QJsonObject& root, QString* errorMessage)
         const bool exists = std::any_of(state.layers.cbegin(), state.layers.cend(),
                                         [layerId](const CanvasLayer& entry) { return entry.id == layerId; });
         if (!exists) {
-            state.layers.append({layerId, QStringLiteral("图层 %1").arg(layerId)});
+            state.layers.append({layerId, scene_constants::DefaultLayerName(layerId)});
         }
     }
 
@@ -328,6 +328,9 @@ bool CanvasScene::FromJson(const QJsonObject& root, QString* errorMessage)
             item->SetLayerId(m_layerDomain.ActiveLayerId());
         }
         addItem(item);
+        if (!item->Uid().isEmpty()) {
+            m_itemByUid.insert(item->Uid(), item);
+        }
     }
 
     m_groups.Reset();

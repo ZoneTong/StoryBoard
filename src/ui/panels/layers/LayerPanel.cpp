@@ -150,6 +150,13 @@ void LayerPanel::SetScene(CanvasScene* scene)
     if (m_scene) {
         disconnect(m_scene, nullptr, this, nullptr);
     }
+    // 图元级连接不属于场景信号，得按图元逐个断开：否则旧会话的图元会一直回调本面板。
+    for (const QPointer<CanvasItem>& item : std::as_const(m_connectedItems)) {
+        if (item) {
+            disconnect(item, &CanvasItem::PresentationChanged, this, &LayerPanel::ScheduleRefresh);
+        }
+    }
+    m_connectedItems.clear();
     m_scene = scene;
     if (m_actions) {
         m_actions->SetScene(scene);
@@ -240,6 +247,9 @@ QListWidgetItem* LayerPanel::CreateItemRow(const LayerTreeRow& spec)
     m_itemRows.insert(row, QPointer<CanvasItem>(item));
     // 名称 / 图层 / 高度改写不走 contentChanged，直接按图元信号合并刷新。
     connect(item, &CanvasItem::PresentationChanged, this, &LayerPanel::ScheduleRefresh, Qt::UniqueConnection);
+    if (!m_connectedItems.contains(item)) {
+        m_connectedItems.append(item);
+    }
     return row;
 }
 

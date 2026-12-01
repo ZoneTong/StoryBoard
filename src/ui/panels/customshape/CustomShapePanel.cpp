@@ -25,8 +25,10 @@ namespace {
 
 constexpr int COLUMNS = 4;
 constexpr int ICON_SIZE = 40;
-const QString OTHER_TITLE = QStringLiteral("其它");
-const QString ORDER_FILE = QStringLiteral("顺序.txt");
+// 「其它」页的键必须与语言无关：它由 title 派生会被一起翻译，切语言后页签记忆对不上。
+const QString OTHER_KEY = QStringLiteral("|other");
+// 磁盘上的顺序文件名固定写英文，不跟随界面语言。
+const QString ORDER_FILE = QStringLiteral("order.txt");
 
 using CachedTemplate = CustomShapePanel::CachedTemplate;
 
@@ -54,7 +56,7 @@ bool LoadTemplateCached(QHash<QString, CachedTemplate>& cache, const QFileInfo& 
     return true;
 }
 
-// 「顺序.txt」每行一个文件夹名，空行与 # 注释忽略；未列出的目录按本地化名称排在后面。
+// 「order.txt」每行一个文件夹名，空行与 # 注释忽略；未列出的目录按本地化名称排在后面。
 QStringList ReadOrderFile(const QString& rootPath)
 {
     QFile file(QDir(rootPath).filePath(ORDER_FILE));
@@ -219,8 +221,9 @@ QList<CustomShapePanel::Folder> CustomShapePanel::ScanFolders()
 
     if (!looseItems.isEmpty() || !looseErrors.isEmpty()) {
         Folder other;
-        other.key = QStringLiteral("|") + OTHER_TITLE;
-        other.title = OTHER_TITLE;
+        other.key = OTHER_KEY;
+        // 标题走翻译，英文界面不再中英混排。
+        other.title = tr("Others");
         other.items = looseItems;
         other.errors = looseErrors;
         folders.append(other); // 根目录散文件固定最后一页

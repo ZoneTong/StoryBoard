@@ -2,6 +2,7 @@
 #include "scene/CanvasScene.h"
 #include "scene/Commands.h"
 
+#include <QCoreApplication>
 #include <QHash>
 #include <QList>
 #include <QRectF>
@@ -128,7 +129,7 @@ QString CanvasScene::SuggestGroupName(const QString& base) const
     const QString trimmed = base.trimmed();
     if (trimmed.isEmpty()) {
         for (int n = 1;; ++n) {
-            const QString candidate = QStringLiteral("组 %1").arg(n);
+            const QString candidate = QCoreApplication::translate("StoryBoard", "Group %1").arg(n);
             if (IsGroupNameAvailable(candidate)) {
                 return candidate;
             }

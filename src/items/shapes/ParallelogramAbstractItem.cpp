@@ -121,7 +121,9 @@ void ParallelogramAbstractItem::WriteJsonExtra(QJsonObject& json) const
 void ParallelogramAbstractItem::ReadJsonExtra(const QJsonObject& json)
 {
     if (shapeType() == ShapeType::PARALLELOGRAM) {
+        // 读盘钳制必须与写入侧（ApplyParallelogramAngleRaw 的 5–175）一致：两边范围不同，
+        // 存档里 5–15 / 165–175 的内角每次打开都会被悄悄收窄，形状随之漂移。
         m_parallelogramAngle =
-            qBound<qreal>(15.0, json.value(QStringLiteral("parallelogramAngle")).toDouble(60.0), 165.0);
+            qBound<qreal>(5.0, json.value(QStringLiteral("parallelogramAngle")).toDouble(60.0), 175.0);
     }
 }

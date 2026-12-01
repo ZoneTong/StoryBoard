@@ -2,6 +2,7 @@
 
 #include "items/properties/ItemPropertyCatalog.h"
 #include "scene/CanvasScene.h"
+#include "scene/SceneConstants.h"
 #include "ui/widgets/RowMetrics.h"
 
 #include <QComboBox>
@@ -36,9 +37,9 @@ QString LayerDescriptionText(const CanvasScene* scene, int layerId)
             }
         }
     }
-    const QString defaultName = TrRow("Layer %1").arg(index);
-    if (layerName.isEmpty() || layerName == defaultName) {
-        return defaultName;
+    // 默认名（Layer N 与旧文件的「图层 N」）直接显示翻译后的序号，用户改过名的才带上原名。
+    if (layerName.isEmpty() || scene_constants::IsDefaultLayerName(layerName, layerId)) {
+        return TrRow("Layer %1").arg(index);
     }
     return TrRow("Layer %1 · %2").arg(index).arg(layerName);
 }
@@ -66,17 +67,13 @@ QToolButton* AddRowIcon(QHBoxLayout* layout, IconId id, QWidget* parent, const Q
     return button;
 }
 
-class CompactSpin : public QDoubleSpinBox
-{
-public:
+class CompactSpin : public QDoubleSpinBox {
+  public:
     using QDoubleSpinBox::QDoubleSpinBox;
 
     // QAbstractSpinBox 的最小宽度按最长数字加后缀算，位置 / 尺寸 / 中心三行各放两个，
     // 一撑就是 460px。这里只报一个够显示两位整数加后缀的下界，余量交给 Expanding。
-    QSize minimumSizeHint() const override
-    {
-        return QSize(RowMetrics::GlyphSize() * 5, sizeHint().height());
-    }
+    QSize minimumSizeHint() const override { return QSize(RowMetrics::GlyphSize() * 5, sizeHint().height()); }
 };
 
 QDoubleSpinBox* MakeSpin(QWidget* parent, const QString& objectName, int decimals, qreal minimum, qreal maximum,

@@ -3,6 +3,7 @@
 #include "items/properties/TextAttributes.h"
 
 #include <QColor>
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
@@ -50,7 +51,10 @@ QList<QPointF> AbsolutePoints(const QJsonObject& element, QStringList* warnings)
         // freedraw 的点可能成千上万，超出上限后不再解析。
         if (points.size() >= MAX_POINTS) {
             if (warnings) {
-                warnings->append(QStringLiteral("点过多（%1），只取前 %2 个").arg(raw.size()).arg(MAX_POINTS));
+                warnings->append(
+                    QCoreApplication::translate("StoryBoard", "Too many points (%1); kept only the first %2.")
+                        .arg(raw.size())
+                        .arg(MAX_POINTS));
             }
             break;
         }
@@ -117,7 +121,8 @@ QJsonObject ElementToItem(const QJsonObject& element, int z, int layer, QStringL
         // 勾选位图保留时，按 Excalidraw 的 dataURL 落成图片图元；否则跳过并提示。
         if (!keepImages) {
             if (warnings) {
-                warnings->append(QStringLiteral("跳过 image 元素（未勾选位图保留）"));
+                warnings->append(
+                    QCoreApplication::translate("StoryBoard", "Skipped image element (bitmap preservation is off)."));
             }
             return {};
         }
@@ -128,7 +133,7 @@ QJsonObject ElementToItem(const QJsonObject& element, int z, int layer, QStringL
         const int comma = dataUrl.indexOf(QLatin1Char(','));
         if (comma < 0) {
             if (warnings) {
-                warnings->append(QStringLiteral("image 元素缺少 dataURL，已跳过"));
+                warnings->append(QCoreApplication::translate("StoryBoard", "Image element has no dataURL; skipped."));
             }
             return {};
         }
@@ -178,7 +183,9 @@ QJsonObject ElementToItem(const QJsonObject& element, int z, int layer, QStringL
                     sourceStyle != QStringLiteral("hachure") && sourceStyle != QStringLiteral("cross-hatch") &&
                     sourceStyle != QStringLiteral("zigzag") && sourceStyle != QStringLiteral("zigzag-line") &&
                     sourceStyle != QStringLiteral("dots") && sourceStyle != QStringLiteral("dashed") && warnings) {
-                    warnings->append(QStringLiteral("fillStyle %1 不支持，按实心填充").arg(sourceStyle));
+                    warnings->append(
+                        QCoreApplication::translate("StoryBoard", "Unsupported fillStyle %1; filled solid instead.")
+                            .arg(sourceStyle));
                 }
             }
         }
@@ -343,7 +350,8 @@ QJsonObject ElementToItem(const QJsonObject& element, int z, int layer, QStringL
     }
 
     if (warnings && type != QStringLiteral("frame")) {
-        warnings->append(QStringLiteral("跳过不支持的 Excalidraw 元素类型 %1").arg(type));
+        warnings->append(
+            QCoreApplication::translate("StoryBoard", "Skipped unsupported Excalidraw element type %1.").arg(type));
     }
     return {};
 }
@@ -403,7 +411,10 @@ QJsonObject BaseElement(const QJsonObject& item, const QString& id)
     return element;
 }
 
-QJsonArray RelativePoints(const QJsonArray& segments, qreal originX, qreal originY)
+// segments 已经是图元本地坐标（导入时按 lineBounds.topLeft() 归一，ItemBase 单独记 x/y），
+// 写进 points 前不能再按 x/y 平移一次：那样整条线会被推成 (-x,-y) 的偏移。
+// 元素自身的 x/y 已经由 BaseElement 写入，points 只放本地值。
+QJsonArray RelativePoints(const QJsonArray& segments)
 {
     QList<QPointF> points;
     for (const QJsonValue& value : segments) {
@@ -417,8 +428,8 @@ QJsonArray RelativePoints(const QJsonArray& segments, qreal originX, qreal origi
     QJsonArray result;
     for (const QPointF& point : std::as_const(points)) {
         QJsonArray pair;
-        pair.append(point.x() - originX);
-        pair.append(point.y() - originY);
+        pair.append(point.x());
+        pair.append(point.y());
         result.append(pair);
     }
     return result;

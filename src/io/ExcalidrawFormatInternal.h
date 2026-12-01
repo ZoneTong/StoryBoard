@@ -36,11 +36,11 @@ QRectF BoundsOf(const QList<QPointF>& points);
 QString CustomText(const QJsonObject& element, const QString& key);
 qreal CustomNumber(const QJsonObject& element, const QString& key, qreal fallback);
 QString ImportHeadStyle(const QJsonObject& element, const QString& key);
-QJsonObject ElementToItem(const QJsonObject& element, int z, int layer, QStringList* warnings,
-                          const QJsonObject& files, bool keepImages);
+QJsonObject ElementToItem(const QJsonObject& element, int z, int layer, QStringList* warnings, const QJsonObject& files,
+                          bool keepImages);
 QJsonObject StoryBoardShape(const QJsonObject& item);
 QJsonObject BaseElement(const QJsonObject& item, const QString& id);
-QJsonArray RelativePoints(const QJsonArray& segments, qreal originX, qreal originY);
+QJsonArray RelativePoints(const QJsonArray& segments);
 
 } // namespace ExcalidrawFormatDetail
 

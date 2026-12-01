@@ -77,6 +77,9 @@ class LayerPanel : public QWidget {
     QLabel* m_summaryLabel = nullptr;
     // 图元行 → 图元。QPointer 在行存活期内自动置空，图元被删时不会留下悬垂指针。
     QHash<QListWidgetItem*, QPointer<CanvasItem>> m_itemRows;
+    // 已连上 PresentationChanged 的图元：切场景时要逐个断开，否则旧会话的图元还在
+    // 通知本面板刷新（信号槽比场景生命周期长，多余刷新只是浪费，但连接会一直累积）。
+    QList<QPointer<CanvasItem>> m_connectedItems;
     bool m_refreshing = false;
     bool m_syncingScene = false;
     bool m_refreshPending = false;

@@ -357,6 +357,12 @@ CanvasItem* CanvasScene::ItemByUid(const QString& uid) const
     if (uid.isEmpty()) {
         return nullptr;
     }
+    // 常规路径走增量索引：绑定同步在鼠标移动里按 uid 查图元，不能每次全场景扫。
+    const auto it = m_itemByUid.constFind(uid);
+    if (it != m_itemByUid.constEnd() && it.value()) {
+        return it.value().data();
+    }
+    // 索引漏项（例如绕过 AttachItem 直接 addItem 的临时图元）时退化成一次线性扫描。
     for (CanvasItem* item : CanvasItems()) {
         if (item && item->Uid() == uid) {
             return item;
@@ -524,6 +530,12 @@ void CanvasScene::SyncContainerText(TextItem* text)
         return;
     }
     const QRectF rect = container->mapRectToScene(container->ContentRect());
+    // 拖动任一图元时鼠标每动一像素都会走到这里：容器宽度与落点都没变就别再重排一次，
+    // 否则每个绑定文字每帧都要做一遍折行测量。
+    const QPointF targetPos(rect.left(), rect.center().y() - text->ContentSize().height() / 2.0);
+    if (qFuzzyCompare(rect.width(), text->ContentSize().width()) && text->pos() == targetPos) {
+        return;
+    }
     const QSizeF size = text->ContainerLayoutSize(rect.width());
     text->SetContentSize(size);
     text->setPos(QPointF(rect.left(), rect.center().y() - size.height() / 2.0));
@@ -533,8 +545,11 @@ void CanvasScene::SyncContainerTexts()
 {
     // 正在被拖动的容器文字先不动：用户可能正把它拖出图形来解绑，松手后再由交互层定归属。
     const QGraphicsItem* grabbed = mouseGrabberItem();
-    for (CanvasItem* canvasItem : CanvasItems()) {
-        if (auto* text = dynamic_cast<TextItem*>(canvasItem)) {
+    // 这里只需要"场景里所有图元"，不需要叠放顺序：CanvasItems() 每次会按栈序排序，
+    // 拖拽时每帧调用就是一次 O(n log n)，换成 items() 的原始遍历。
+    const QList<QGraphicsItem*> allItems = items();
+    for (QGraphicsItem* graphicsItem : allItems) {
+        if (auto* text = dynamic_cast<TextItem*>(graphicsItem)) {
             if (text != grabbed) {
                 SyncContainerText(text);
             }

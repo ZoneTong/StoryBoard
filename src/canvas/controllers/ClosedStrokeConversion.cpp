@@ -24,6 +24,9 @@ constexpr qreal MIN_SIDE = 8.0;
 constexpr int MAX_ELEMENTS = 4000;
 // 单块轮廓的顶点上限：超出后按等间隔抽稀，保证命中判定与布尔运算不会被上万个点拖慢。
 constexpr int MAX_RING_VERTICES = 512;
+// 自交判定的逐对比较预算：一圈 1600 点大约 130 万对，正常笔迹远用不完，
+// 超长笔画到这里就放弃自交判定，收笔不至于因为 O(n²) 停顿。
+constexpr int MAX_PAIR_CHECKS = 400000;
 
 // 首尾点距：路径元素的首点与末点就是笔迹的起止点。
 bool EndPointGap(const QPainterPath& path, qreal* gap)
@@ -83,8 +86,14 @@ bool SelfCrossing(const QPainterPath& path, QPolygonF* ring, int* tailIndex, QPo
     }
     // 整条笔迹都算"之前的轨迹"：只要有一对不相邻的线段相交就判相交，
     // 外接框先做一次廉价排除，避免长笔迹逐对做线段求交。
+    // 判定是 O(n²)：超长笔画（几千个拍平点）会在这里卡住界面，给不了结论就按"没自交"处理，
+    // 让调用方走首尾靠拢那条口径，宁可少转一次多边形，也不能收笔时顿一下。
+    int budget = MAX_PAIR_CHECKS;
     for (int i = count - 2; i >= 1; --i) {
         for (int j = 0; j <= i - 2; ++j) {
+            if (--budget < 0) {
+                return false;
+            }
             if (!BoxesOverlap(longest->at(i), longest->at(i + 1), longest->at(j), longest->at(j + 1))) {
                 continue;
             }

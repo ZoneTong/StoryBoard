@@ -177,8 +177,12 @@ void SectorBase::WriteArcAngleJson(QJsonObject& json) const
 
 void SectorBase::ReadArcAngleJson(const QJsonObject& json)
 {
-    SetArcAngles(json.value(QStringLiteral("startAngle")).toDouble(30.0),
-                 json.value(QStringLiteral("sweepAngle")).toDouble(120.0));
+    // 反序列化只写字段、不触发 ArcAnglesChanged：重建必须等 arcFrame 也读回来之后
+    // 统一做一次。早一步重建会先用默认 refFrame(0,0,1,1) 重采样、把内容框压缩成
+    // 笔迹包围盒，随后恢复的 arcFrame 是按旧框归一的比例，再套到已缩小的框上，
+    // 每次打开都会缩水并漂移。
+    m_startAngle = qBound<qreal>(-360.0, json.value(QStringLiteral("startAngle")).toDouble(30.0), 360.0);
+    m_sweepAngle = qBound<qreal>(-360.0, json.value(QStringLiteral("sweepAngle")).toDouble(120.0), 360.0);
 }
 
 void SectorBase::WriteArcFrameJson(QJsonObject& json) const

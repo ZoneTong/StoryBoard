@@ -39,6 +39,8 @@ void UiMenuBuilder::BuildShapeMenu()
             m_window->m_shapeMenu->addAction(ShapeIcons::Make(type, QColor(58, 64, 80), 18), ShapeTypes::Name(type));
         action->setObjectName(QStringLiteral("ShapeAction_%1").arg(ShapeTypeToString(type)));
         action->setData(static_cast<int>(type));
+        // 切语言时按这个属性重生成文字：线条族 / 预置项没有形状类型，不能拿 data 反推。
+        action->setProperty("menuShapeType", static_cast<int>(type));
         action->setToolTip(MainWindow::tr("Insert %1 (uses the current brush color)").arg(ShapeTypes::Name(type)));
         QObject::connect(action, &QAction::triggered, m_window, [this, type]() { m_window->InsertShape(type); });
 
@@ -51,6 +53,9 @@ void UiMenuBuilder::BuildShapeMenu()
             roundedPreset->setObjectName(QStringLiteral("ShapePreset_roundedRect"));
             roundedPreset->setData(static_cast<int>(type));
             roundedPreset->setToolTip(MainWindow::tr("Insert a rectangle whose corners follow 16% of the short side"));
+            roundedPreset->setProperty("menuTextKey", QStringLiteral("Rounded rectangle"));
+            roundedPreset->setProperty("menuTipKey",
+                                       QStringLiteral("Insert a rectangle whose corners follow 16% of the short side"));
             QObject::connect(roundedPreset, &QAction::triggered, m_window,
                              [this]() { m_window->InsertShape(ShapeType::RECTANGLE, -1.0, -1.0, 0.16); });
         }
@@ -64,6 +69,8 @@ void UiMenuBuilder::BuildShapeMenu()
             line->setObjectName(QStringLiteral("ShapeAction_line"));
             line->setData(-1);
             line->setToolTip(MainWindow::tr("Insert a line (uses the current brush color)"));
+            line->setProperty("menuTextKey", QStringLiteral("Straight Line"));
+            line->setProperty("menuTipKey", QStringLiteral("Insert a line (uses the current brush color)"));
             QObject::connect(line, &QAction::triggered, m_window,
                              [this]() { m_window->InsertCurve(LineGlyph::STRAIGHT); });
 
@@ -75,6 +82,8 @@ void UiMenuBuilder::BuildShapeMenu()
             lineArrow->setObjectName(QStringLiteral("ShapePreset_lineArrow"));
             lineArrow->setData(-1);
             lineArrow->setToolTip(MainWindow::tr("Insert a line with an open arrow head at its end"));
+            lineArrow->setProperty("menuTextKey", QStringLiteral("Line Arrow"));
+            lineArrow->setProperty("menuTipKey", QStringLiteral("Insert a line with an open arrow head at its end"));
             QObject::connect(lineArrow, &QAction::triggered, m_window, [this]() {
                 m_window->InsertCurve(LineGlyph::STRAIGHT, ArrowStyle::NONE, ArrowStyle::OPEN_ARROW);
             });
@@ -84,6 +93,9 @@ void UiMenuBuilder::BuildShapeMenu()
             arc->setObjectName(QStringLiteral("ShapeAction_arc"));
             arc->setData(-1);
             arc->setToolTip(MainWindow::tr("Insert an arc (start angle and sweep are editable in the Edit panel)"));
+            arc->setProperty("menuTextKey", QStringLiteral("Arc"));
+            arc->setProperty("menuTipKey",
+                             QStringLiteral("Insert an arc (start angle and sweep are editable in the Edit panel)"));
             QObject::connect(arc, &QAction::triggered, m_window, [this]() { m_window->InsertCurve(LineGlyph::ARC); });
 
             // 需求 5：角度线紧跟弧线，默认 30° 起始、120° 扫过，角度行与弧线 / 扇形共用。
@@ -93,6 +105,10 @@ void UiMenuBuilder::BuildShapeMenu()
             angle->setData(-1);
             angle->setToolTip(
                 MainWindow::tr("Insert an angle line (start angle and sweep are editable in the Edit panel)"));
+            angle->setProperty("menuTextKey", QStringLiteral("Angle line"));
+            angle->setProperty("menuTipKey",
+                               QStringLiteral("Insert an angle line (start angle and sweep are editable in the Edit "
+                                              "panel)"));
             QObject::connect(angle, &QAction::triggered, m_window,
                              [this]() { m_window->InsertCurve(LineGlyph::ANGLE); });
 
@@ -102,6 +118,10 @@ void UiMenuBuilder::BuildShapeMenu()
             sine->setData(-1);
             sine->setToolTip(
                 MainWindow::tr("Insert a sine wave (cycles and amplitude are editable in the Edit panel)"));
+            sine->setProperty("menuTextKey", QStringLiteral("Sine wave"));
+            sine->setProperty(
+                "menuTipKey",
+                QStringLiteral("Insert a sine wave (cycles and amplitude are editable in the Edit panel)"));
             QObject::connect(sine, &QAction::triggered, m_window, [this]() { m_window->InsertCurve(LineGlyph::SINE); });
 
             // 需求 13：左花括号移到正弦波之后；右括号（左括号旋转 180°）已从菜单移除。
@@ -111,6 +131,8 @@ void UiMenuBuilder::BuildShapeMenu()
             braceLeft->setObjectName(QStringLiteral("ShapePreset_braceLeft"));
             braceLeft->setData(-1);
             braceLeft->setToolTip(MainWindow::tr("Insert a left brace (draggable and resizable)"));
+            braceLeft->setProperty("menuTextKey", QStringLiteral("Left brace"));
+            braceLeft->setProperty("menuTipKey", QStringLiteral("Insert a left brace (draggable and resizable)"));
             QObject::connect(braceLeft, &QAction::triggered, m_window, [this]() { m_window->InsertBrace(true); });
         }
 
@@ -126,6 +148,9 @@ void UiMenuBuilder::BuildShapeMenu()
             preset45->setData(static_cast<int>(type));
             preset45->setToolTip(MainWindow::tr("Right triangle 45°: short side horizontal, base adjustable, "
                                                 "angles locked at 90° / 45°"));
+            preset45->setProperty("menuTextKey", QStringLiteral("Right triangle 45°"));
+            preset45->setProperty("menuTipKey", QStringLiteral("Right triangle 45°: short side horizontal, base "
+                                                               "adjustable, angles locked at 90° / 45°"));
             QObject::connect(preset45, &QAction::triggered, m_window,
                              [this]() { m_window->InsertShape(ShapeType::TRIANGLE, 90.0, 45.0); });
         }

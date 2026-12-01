@@ -121,6 +121,15 @@ CanvasTabsController::CanvasTabsController(MainWindow* window) : m_window(window
             document->PromptRenameCanvas();
         }
     });
+
+    // 标签可拖动，会话表是按页号排的平行数组：换位后必须同步搬同一个元素，
+    // 否则切换 / 关闭 / 改名 / 跳号都会按过期下标绑到别的画布上。
+    QObject::connect(m_tabs->tabBar(), &QTabBar::tabMoved, m_window, [this](int from, int to) {
+        if (from == to || from < 0 || to < 0 || from >= m_sessions.size() || to >= m_sessions.size()) {
+            return;
+        }
+        m_sessions.move(from, to);
+    });
 }
 
 void CanvasTabsController::AdoptSession(CanvasSession* session)
@@ -224,6 +233,11 @@ void CanvasTabsController::ActivateIndex(int index)
     if (!session || session == m_current) {
         return;
     }
+    // 切走前把画笔模式下没落笔的那一笔收掉：视图被隐藏后收不到松手事件，
+    // 笔画会一直停在「进行中」，切回来再点鼠标会把新点接到旧笔迹上，画出一条跨画布的长线。
+    if (m_current && m_current->View()) {
+        m_current->View()->CancelCurrentStroke();
+    }
     m_switching = true;
     m_current = session;
     if (m_window) {
@@ -266,12 +280,19 @@ void CanvasTabsController::RemoveSession(CanvasSession* session)
         return;
     }
     const bool wasCurrent = session == m_current;
+    // 关闭的会话里若有没落笔的笔画，先摘掉再切视图，避免控制器攥着即将销毁的图元。
+    if (session->View()) {
+        session->View()->CancelCurrentStroke();
+    }
     // 先把「当前场景 / 视图」挪到接替者，再删旧会话：否则窗口的 m_view 会指向
     // 已释放的视图，构造期排队的 FitAll 之类延迟调用就会踩空。
+    // 接替者取相邻页：删第 0 页时是右侧第 1 页，其余取左侧 index-1。
+    // 原来写成 qBound(0, index - 1, size - 2)，index==0 时算回 0（即自己），
+    // ActivateSession 绑的还是待删会话，删完窗口就持着悬空指针。
     if (wasCurrent && m_sessions.size() == 1) {
         CreateSession(true);
     } else if (wasCurrent) {
-        CanvasSession* next = m_sessions.at(qBound(0, index - 1, m_sessions.size() - 2));
+        CanvasSession* next = m_sessions.at(index == 0 ? 1 : index - 1);
         m_current = next;
         if (m_window) {
             m_window->ActivateSession(next);
@@ -282,9 +303,6 @@ void CanvasTabsController::RemoveSession(CanvasSession* session)
     m_tabs->removeTab(index);
     m_sessions.removeAt(index);
     m_switching = false;
-    if (session == m_current) {
-        m_current = nullptr;
-    }
     const QString logLabel = session->LogLabel();
     const QString logUid = session->LogUid();
     LifecycleLog::LogCanvas(logUid, logLabel, QStringLiteral("Close"), session->FilePath());
@@ -304,8 +322,16 @@ void CanvasTabsController::RemoveSession(CanvasSession* session)
         return;
     }
     if (wasCurrent) {
-        const int targetIndex = qBound(0, index - 1, m_sessions.size() - 1);
-        m_tabs->setCurrentIndex(targetIndex);
+        // 删页后按新下标重新绑定：removeTab 期间的 currentChanged 被 m_switching 吞掉，
+        // 而 setCurrentIndex 在索引不变时不发信号，这里必须显式补一次。
+        // 与上面选接替者的规则保持一致：删第 0 页取右侧邻居（新下标仍是 0），
+        // 其余取左邻（删掉 index 后它就落在 index-1）。
+        const int targetIndex = index == 0 ? 0 : index - 1;
+        if (m_tabs->currentIndex() != targetIndex) {
+            m_tabs->setCurrentIndex(targetIndex);
+        } else {
+            ActivateIndex(targetIndex);
+        }
     } else if (m_current) {
         m_tabs->setCurrentWidget(m_current->View());
     }

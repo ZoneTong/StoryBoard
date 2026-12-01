@@ -133,8 +133,12 @@ void MainWindowInsertController::InsertTextAtCursor()
     }
 
     auto* item = new TextItem();
+    // 画笔色允许带 alpha（样式面板放开了透明通道），全透明的画笔写进文字会得到一行看不见的字；
+    // 与其他插入路径一致，透明时退回深灰。
+    const QColor textColor =
+        m_window->m_brushColor.alpha() < 8 ? QColor(QStringLiteral("#1E293B")) : m_window->m_brushColor;
     // 空正文起步：输入框直接盖在图元上，输入非空才成为画布上的一条文字。
-    item->SetTextFormat(QString(), item->TextFont(), m_window->m_brushColor);
+    item->SetTextFormat(QString(), item->TextFont(), textColor);
     item->setPos(TextTopLeft(item->ContentSize()));
 
     m_window->SetToolMode(ToolMode::EDIT);
@@ -229,6 +233,13 @@ void MainWindowInsertController::InsertShape(ShapeType type, qreal triangleAngle
 void MainWindow::InsertCurve(LineGlyph glyph, ArrowStyle startArrow, ArrowStyle endArrow)
 {
     if (!m_view || !m_scene) {
+        return;
+    }
+    // 与形状 / 文字 / 花括号一致：活动图层锁定或隐藏时不许插进看不见、改不动的层。
+    if (!m_scene->IsActiveLayerWritable()) {
+        statusBar()->showMessage(MainWindow::tr("The current layer is locked or hidden; lines cannot be inserted. "
+                                                "Unlock or switch layers in the layer panel first."),
+                                 5000);
         return;
     }
     // 线条族同样按“插入即进编辑模式”处理，插入后可以直接拖动/改手柄。

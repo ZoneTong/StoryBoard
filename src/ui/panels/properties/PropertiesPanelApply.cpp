@@ -38,7 +38,7 @@
 
 void PropertiesPanel::ChangeSelectedShapes(const QString& text, const std::function<void(ShapeAbstractItem*)>& mutate)
 {
-    const QList<ShapeAbstractItem*> shapes = SelectedShapes();
+    const QList<ShapeAbstractItem*> shapes = WritableShapes();
     if (shapes.isEmpty() || !m_scene || !m_scene->UndoStack()) {
         return;
     }
@@ -144,7 +144,9 @@ void PropertiesPanel::ApplyFillMutation(const QString& text, const std::function
     QList<CanvasItem*> items;
     QList<FillAttributes*> fills;
     for (CanvasItem* item : SelectedItems()) {
-        if (auto* fill = dynamic_cast<FillAttributes*>(item)) {
+        // 锁定的图元只允许选中与解锁：先过滤再收集，三个快照表长度才会一致，
+        // 否则锁定项被 mutate 改了值、表格不等长又让整批撤销失效。
+        if (auto* fill = dynamic_cast<FillAttributes*>(item); fill && m_scene->IsItemEditable(item)) {
             items.append(item);
             fills.append(fill);
         }
@@ -207,7 +209,8 @@ void PropertiesPanel::ApplyStrokeMutation(const QString& text, const std::functi
     QList<CanvasItem*> items;
     QList<StrokeAttributes*> strokes;
     for (CanvasItem* item : SelectedItems()) {
-        if (auto* stroke = dynamic_cast<StrokeAttributes*>(item)) {
+        // 同填充：先按可编辑过滤，锁定图元不再被描线改动，撤销快照也保持三表等长。
+        if (auto* stroke = dynamic_cast<StrokeAttributes*>(item); stroke && m_scene->IsItemEditable(item)) {
             items.append(item);
             strokes.append(stroke);
         }

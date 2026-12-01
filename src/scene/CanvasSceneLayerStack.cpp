@@ -12,7 +12,7 @@ bool CanvasScene::AddLayerWithUndo(const QString& name)
     const int id = m_layerDomain.NextId();
     CanvasLayer entry;
     entry.id = id;
-    entry.name = name.trimmed().isEmpty() ? QStringLiteral("图层 %1").arg(id) : name.trimmed();
+    entry.name = name.trimmed().isEmpty() ? scene_constants::DefaultLayerName(id) : name.trimmed();
 
     LayerStackState after = before;
     after.layers.append(entry);
@@ -174,7 +174,7 @@ LayerStackState CanvasScene::SanitizedLayerState(const LayerStackState& state) c
         }
         CanvasLayer entry = source;
         if (entry.name.trimmed().isEmpty()) {
-            entry.name = QStringLiteral("图层 %1").arg(entry.id);
+            entry.name = scene_constants::DefaultLayerName(entry.id);
         }
         result.layers.append(entry);
         used.insert(entry.id);
@@ -185,7 +185,7 @@ LayerStackState CanvasScene::SanitizedLayerState(const LayerStackState& state) c
         while (used.contains(fallbackId)) {
             ++fallbackId;
         }
-        result.layers.append({fallbackId, QStringLiteral("图层 %1").arg(fallbackId), true, false});
+        result.layers.append({fallbackId, scene_constants::DefaultLayerName(fallbackId), true, false});
     }
 
     result.activeLayerId = state.activeLayerId;

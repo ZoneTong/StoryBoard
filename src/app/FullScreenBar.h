@@ -10,6 +10,7 @@ class QActionGroup;
 class QHideEvent;
 class QShowEvent;
 class QLabel;
+class QMenu;
 class QToolButton;
 class QSpinBox;
 
@@ -56,5 +57,7 @@ class FullScreenBar : public QWidget {
     QToolButton* m_strokeColorButton = nullptr;
     QLabel* m_nameLabel = nullptr;
     QToolButton* m_modeBadge = nullptr;
+    // 徽标的模式菜单只建一次：QToolButton::setMenu 不接管所有权，每次刷新都新建会累积泄漏。
+    QMenu* m_modeMenu = nullptr;
     QSpinBox* m_widthSpin = nullptr;
 };

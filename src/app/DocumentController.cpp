@@ -10,6 +10,7 @@
 #include "canvas/CanvasView.h"
 #include "io/ExcalidrawFormat.h"
 #include "scene/CanvasScene.h"
+#include "scene/SceneConstants.h"
 #include "ui/icons/IconFactory.h"
 #include "ui/mainwindow/MainWindow.h"
 
@@ -793,7 +794,7 @@ void DocumentController::ExportCustomShape()
     root.insert(QStringLiteral("background"), background);
     QJsonObject layer;
     layer.insert(QStringLiteral("id"), 1);
-    layer.insert(QStringLiteral("name"), QStringLiteral("图层 1"));
+    layer.insert(QStringLiteral("name"), scene_constants::DefaultLayerName(scene_constants::FIRST_USER_LAYER_ID));
     layer.insert(QStringLiteral("visible"), true);
     layer.insert(QStringLiteral("locked"), false);
     root.insert(QStringLiteral("layers"), QJsonArray{layer});

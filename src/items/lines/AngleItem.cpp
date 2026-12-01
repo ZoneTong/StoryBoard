@@ -250,6 +250,7 @@ QJsonObject AngleItem::ToJson() const
 void AngleItem::FromJson(const QJsonObject& json)
 {
     LineAbstractItem::FromJson(json);
+    // 同弧线：角度与外接框都就位后再重建一次，避免先用默认框重采样导致打开即缩水 / 漂移。
     ReadArcAngleJson(json);
     ReadArcFrameJson(json);
     Rebuild();

@@ -355,6 +355,9 @@ class CanvasScene : public QGraphicsScene {
     bool HeightUsedByOther(int layerId, int height, const CanvasItem* except) const;
     qreal LayerBaseZ(int layerId) const;
     ItemStackList ItemStackSnapshot(const QList<CanvasItem*>& items) const;
+    // uid → 图元索引：绑定同步、剪贴板与属性面板按 uid 找图元，不能每次都全场景线性扫。
+    // 挂载 / 摘除时增量维护，载入时整体重建；查不到再退化成一次线性扫描兜底。
+    QHash<QString, QPointer<CanvasItem>> m_itemByUid;
 
     QUndoStack* m_undoStack = nullptr;
     QString m_logLabel;

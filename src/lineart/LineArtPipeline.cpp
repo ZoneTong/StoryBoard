@@ -92,12 +92,13 @@ Result ExtractAtSide(const QImage& base, const Options& options, int side)
     std::stable_sort(candidates.begin(), candidates.end(), [&regions](int first, int second) {
         return regions.regions.at(first).area > regions.regions.at(second).area;
     });
+    // 候选色块数量必须在按 maxRegions 截断之前统计：自适应降采样拿它跟
+    // adaptiveRegionLimit 比，统计晚一步就永远只会看到截断后的上限值，降采样失效。
+    result.candidateCount = candidates.size();
     if (options.maxRegions > 0 && candidates.size() > options.maxRegions) {
         candidates.resize(options.maxRegions);
         result.truncated = true;
     }
-    // 候选色块数量（截断与描边之前的实测值），自适应降采样据此判断要不要重算。
-    result.candidateCount = candidates.size();
     candidates.squeeze();
 
 

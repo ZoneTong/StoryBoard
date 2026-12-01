@@ -176,7 +176,8 @@ CanvasScene::CanvasScene(QObject* parent) : QGraphicsScene(parent)
     m_canvasUid = QUuid::createUuid().toString(QUuid::WithoutBraces);
     m_layerDomain.Reset();
     m_layerDomain.SetLayers({{BackgroundLayerId, scene_constants::BACKGROUND_LAYER_NAME, true, true},
-                             {scene_constants::FIRST_USER_LAYER_ID, QStringLiteral("图层 1"), true, false}});
+                             {scene_constants::FIRST_USER_LAYER_ID,
+                              scene_constants::DefaultLayerName(scene_constants::FIRST_USER_LAYER_ID), true, false}});
     m_layerDomain.SetActiveLayerId(scene_constants::FIRST_USER_LAYER_ID);
 
     setBackgroundBrush(Qt::NoBrush);
@@ -331,11 +332,13 @@ void CanvasScene::ResetDocument()
 
     clear();
     ClearOrphans();
+    m_itemByUid.clear();
     m_selectionOrder.clear();
     m_background = CanvasBackground();
     m_layerDomain.Reset();
     m_layerDomain.SetLayers({{BackgroundLayerId, scene_constants::BACKGROUND_LAYER_NAME, true, true},
-                             {scene_constants::FIRST_USER_LAYER_ID, QStringLiteral("图层 1"), true, false}});
+                             {scene_constants::FIRST_USER_LAYER_ID,
+                              scene_constants::DefaultLayerName(scene_constants::FIRST_USER_LAYER_ID), true, false}});
     m_layerDomain.SetActiveLayerId(scene_constants::FIRST_USER_LAYER_ID);
     m_groups.Reset();
     m_canvasOrigin = QPointF(0.0, 0.0);

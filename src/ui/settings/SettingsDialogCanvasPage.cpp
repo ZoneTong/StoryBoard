@@ -159,8 +159,10 @@ void SettingsDialogCanvasPage::Reset(const AppSettings& defaults)
     m_canvasHeightSpin->setValue(static_cast<int>(defaults.canvasSize.height()));
     m_canvasColor = defaults.canvasColor;
     RefreshColorButton(m_canvasColorButton, m_canvasColor);
-    m_originalDir = AppSettings::DefaultCanvasesDir();
-    SetCanvasesDirectory(m_originalDir);
+    // m_originalDir 记的是“打开对话框时实际用的旧目录”，迁移判定的可用性、条目计数
+    // 都以它为基准（真正搬迁的源目录由 SettingsDialog 另存）。恢复默认只该改目标目录，
+    // 连基准一起写回默认值会让判定按一个错误（甚至不存在）的目录算。
+    SetCanvasesDirectory(AppSettings::DefaultCanvasesDir());
 }
 
 void SettingsDialogCanvasPage::SetCanvasColor(const QColor& color)

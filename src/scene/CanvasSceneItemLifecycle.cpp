@@ -81,6 +81,9 @@ void CanvasScene::AttachItem(CanvasItem* item)
     if (newlyAttached) {
         addItem(item);
     }
+    if (!item->Uid().isEmpty()) {
+        m_itemByUid.insert(item->Uid(), item);
+    }
 
     if (!HasLayer(item->LayerId()) || item->LayerId() == BackgroundLayerId) {
         item->SetLayerId(m_layerDomain.ActiveLayerId());
@@ -138,6 +141,9 @@ void CanvasScene::DetachItem(CanvasItem* item)
     if (item->scene() == this) {
         removeItem(item);
         LifecycleLog::LogItem(LogUid(), m_logLabel, QStringLiteral("Destroy"), *item);
+    }
+    if (!item->Uid().isEmpty()) {
+        m_itemByUid.remove(item->Uid());
     }
     if (!m_orphans.contains(item)) {
         m_orphans.append(item);
@@ -314,6 +320,7 @@ void CanvasScene::AddItemsWithUndo(const QList<CanvasItem*>& items, const QStrin
     // attached, so a multi-image drop keeps the same top-to-bottom order it
     // had when it was created.
     QHash<int, QSet<int>> usedHeights;
+    QHash<int, int> nextHeights;
     const QList<CanvasItem*> existing = CanvasItems();
     for (const CanvasItem* item : existing) {
         usedHeights[item->LayerId()].insert(item->ZOrder());
@@ -330,16 +337,26 @@ void CanvasScene::AddItemsWithUndo(const QList<CanvasItem*>& items, const QStrin
         QSet<int>& used = usedHeights[item->LayerId()];
         int height = item->ZOrder();
         if (height < 0 || height > scene_constants::MAX_ITEM_HEIGHT || used.contains(height)) {
-            height = NextHeight(item->LayerId());
-            while (height >= 0 && height < scene_constants::MAX_ITEM_HEIGHT && used.contains(height)) {
+            // 每层缓存"下一个可用高度"，批量导入成千上万图元时不再逐件全场景扫一遍。
+            int& next = nextHeights[item->LayerId()];
+            if (next <= 0) {
+                next = qMax(1, NextHeight(item->LayerId()));
+            }
+            height = next;
+            while (height < scene_constants::MAX_ITEM_HEIGHT && used.contains(height)) {
                 ++height;
             }
-            if (height < 0 || used.contains(height)) {
+            if (used.contains(height)) {
                 height = 0;
             }
+            next = qMin(height + 1, scene_constants::MAX_ITEM_HEIGHT);
         }
         item->SetZOrder(qBound(0, height, scene_constants::MAX_ITEM_HEIGHT));
         used.insert(item->ZOrder());
+        auto nextIt = nextHeights.find(item->LayerId());
+        if (nextIt != nextHeights.end() && nextIt.value() <= item->ZOrder()) {
+            nextIt.value() = qMin(item->ZOrder() + 1, scene_constants::MAX_ITEM_HEIGHT);
+        }
         if (item->GroupId() > 0) {
             m_groups.ObserveId(item->GroupId());
         }
