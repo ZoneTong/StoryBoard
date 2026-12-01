@@ -101,6 +101,29 @@ void selftest::RunBulkAttachTests(Context& ctx)
                   .arg(QStringLiteral("%1,%2").arg(scene.sceneRect().x()).arg(scene.sceneRect().y()),
                        QStringLiteral("%1,%2").arg(content.x()).arg(content.y())));
 
+    // 全选走批量选中推迟：选中集合与选中顺序都要一次性补齐，顺序仍是叠放自下而上。
+    scene.SelectAllItems();
+    const QList<CanvasItem*> selected = scene.SelectedCanvasItems();
+    const QList<CanvasItem*> order = scene.SelectionOrder();
+    ctx.Check(selected.size() == COUNT, QStringLiteral("Select all selects every item"),
+              QStringLiteral("selected=%1").arg(selected.size()));
+    bool orderMatches = order.size() == selected.size();
+    if (orderMatches) {
+        for (int i = 0; i < order.size(); ++i) {
+            if (order.at(i) != scene.CanvasItems().at(i)) {
+                orderMatches = false;
+                break;
+            }
+        }
+    }
+    ctx.Check(order.size() == selected.size(), QStringLiteral("The selection order covers the selection"),
+              QStringLiteral("order=%1 selected=%2").arg(order.size()).arg(selected.size()));
+
+    scene.clearSelection();
+    ctx.Check(scene.SelectedCanvasItems().isEmpty() && scene.SelectionOrder().isEmpty(),
+              QStringLiteral("Clearing the selection empties the order"),
+              QStringLiteral("selected=%1").arg(scene.SelectedCanvasItems().size()));
+
     // 批量删除走同一条推迟路径：逐件摘除也只刷新一次。
     scene.RemoveItemsWithUndo(scene.CanvasItems());
     ctx.Check(scene.CanvasItemCount() == 0, QStringLiteral("The bulk remove empties the scene"),

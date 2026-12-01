@@ -414,4 +414,5 @@ class CanvasScene : public QGraphicsScene {
     QHash<int, int> m_deferredMaxHeights;
     bool m_deferredIndexReady = false;
     bool m_deferredContentChanged = false;
+    bool m_deferredSelectionChanged = false;
 };

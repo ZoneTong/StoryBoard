@@ -77,6 +77,7 @@ bool CanvasScene::SelectGroupOfItem(CanvasItem* item)
         return false;
     }
     clearSelection();
+    DeferredUpdateScope scope(this);
     for (CanvasItem* member : ItemsInGroupTree(groupId)) {
         if (IsItemEditable(member)) {
             member->setSelected(true);
@@ -603,6 +604,7 @@ void CanvasScene::SelectGroupById(int groupId)
         return;
     }
     clearSelection();
+    DeferredUpdateScope scope(this);
     for (CanvasItem* member : ItemsInGroupTree(groupId)) {
         if (IsItemEditable(member)) {
             member->setSelected(true);

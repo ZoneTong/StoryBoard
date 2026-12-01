@@ -8,6 +8,7 @@
 #include <QStringList>
 #include <QUndoStack>
 #include <QUuid>
+#include <algorithm>
 
 namespace {
 // 新建 / 删除命令已经由 AttachItem / DetachItem 写过图元生命周期，不再重复一条“编辑”。
@@ -186,6 +187,10 @@ CanvasScene::CanvasScene(QObject* parent) : QGraphicsScene(parent)
     // 选择变化会改写选中黄色轮廓的范围；整场景重绘一次，避免 cosmetic 笔宽
     // 超出图元自身 update 区域留下残影。
     connect(this, &QGraphicsScene::selectionChanged, this, [this]() {
+        if (m_deferDepth > 0) {
+            m_deferredSelectionChanged = true;
+            return;
+        }
         RefreshSelectionOrder();
         update();
     });
@@ -228,8 +233,7 @@ void CanvasScene::RefreshSelectionOrder()
             known.insert(m_selectionOrder.at(i).data());
         }
     }
-    // selectedCanvasItems 按场景叠放顺序返回，因此同一批框选进来的图元
-    // 天然是「最底层在前」，正好满足剪除以最底层为底的要求。
+    // selectedItems 自带顺序沿用原实现，避免在这一步改变选中次序口径。
     for (CanvasItem* item : selected) {
         if (!known.contains(item)) {
             m_selectionOrder.append(item);

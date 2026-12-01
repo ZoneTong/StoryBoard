@@ -193,6 +193,7 @@ void CanvasScene::SelectAllItems()
         return;
     }
     const QList<CanvasItem*> allItems = CanvasItems();
+    DeferredUpdateScope scope(this);
     for (CanvasItem* item : allItems) {
         if (IsItemEditable(item)) {
             item->setSelected(true);

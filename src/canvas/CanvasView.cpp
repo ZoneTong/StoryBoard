@@ -538,6 +538,8 @@ void CanvasView::SelectItemsInsideBand(const QPoint& from, const QPoint& to)
     // Qt 的框选判定用 shape()，含描边外扩与手柄；框线贴着图形时会被判成“没框全”。
     // 这里按图元实际外框（frameRect）再判一次“整框包含”，作为补漏。
     const QRectF sceneRect = mapToScene(viewRect).boundingRect();
+    // 框选一次动辄几百件，逐件 setSelected 每次重建选中表是平方级，这里整批刷新一次。
+    CanvasScene::DeferredUpdateScope scope(m_scene);
     for (QGraphicsItem* graphicsItem : m_scene->items()) {
         auto* item = qgraphicsitem_cast<CanvasItem*>(graphicsItem);
         if (!item || !item->isVisible() || !item->IsEditable()) {

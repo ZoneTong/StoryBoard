@@ -83,18 +83,30 @@ void CanvasScene::EndDeferredUpdates()
     if (--m_deferDepth > 0) {
         return;
     }
-    if (!m_deferredContentChanged) {
+    const bool contentTouched = m_deferredContentChanged;
+    const bool selectionTouched = m_deferredSelectionChanged;
+    if (!contentTouched && !selectionTouched) {
         return;
     }
     m_deferredContentChanged = false;
+    m_deferredSelectionChanged = false;
     // 批量结束即丢弃索引，下一次批量按当时的图元集合重新建表，避免增量维护出错。
     m_deferredIndexReady = false;
     m_deferredUsedHeights.clear();
     m_deferredMaxHeights.clear();
     m_deferredNameIndex = ItemNameService::NameIndex();
-    UpdateSceneExtent();
+    // 全选 / 框选上千件时，逐件 setSelected 每次都重建一次选中表是平方级；
+    // 推迟到最后按当前选中集合重排一次即可。
+    if (selectionTouched) {
+        RefreshSelectionOrder();
+    }
+    if (contentTouched) {
+        UpdateSceneExtent();
+    }
     update();
-    emit contentChanged();
+    if (contentTouched) {
+        emit contentChanged();
+    }
 }
 
 CanvasScene::DeferredUpdateScope::DeferredUpdateScope(CanvasScene* scene) : m_scene(scene)
@@ -398,6 +410,7 @@ int CanvasScene::DuplicateSelectedItems()
 
     AddItemsWithUndo(copies, tr("Duplicate selected items"));
     clearSelection();
+    DeferredUpdateScope selectScope(this);
     for (CanvasItem* copy : copies) {
         if (IsItemEditable(copy)) {
             copy->setSelected(true);
