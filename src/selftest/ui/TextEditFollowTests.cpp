@@ -9,6 +9,7 @@
 
 #include <QApplication>
 #include <QMouseEvent>
+#include <QScrollBar>
 #include <QTextEdit>
 
 namespace {
@@ -64,11 +65,14 @@ void selftest::RunTextEditFollowTests(Context& ctx)
     ctx.Check(EditorAnchorDrift(view, text, edit) <= 2, QStringLiteral("The editor starts glued to the text"),
               QStringLiteral("drift=%1").arg(EditorAnchorDrift(view, text, edit)));
 
-    // 一、放大一级：字号按倍率变大，框子重新贴合，不漂。
+    // 一、放大：字号按倍率变大，框子重新贴合，不漂。
+    // 不同平台字体度量与缩放档位不同，单档可能恰好取整到同一像素，这里放大到字号真的变了为止。
     const int pixelBefore = edit->font().pixelSize();
     const qreal zoomBefore = view->Zoom();
-    view->ZoomIn();
-    QApplication::processEvents();
+    for (int attempt = 0; attempt < 4 && edit->font().pixelSize() == pixelBefore; ++attempt) {
+        view->ZoomIn();
+        QApplication::processEvents();
+    }
     const int expectedPixel = qMax(8, qRound(qMax<qreal>(1.0, text->TextFont().pointSizeF()) * view->Zoom()));
     ctx.Check(view->Zoom() > zoomBefore, QStringLiteral("Zooming in during editing changes the zoom"),
               QStringLiteral("zoom=%1").arg(view->Zoom()));
@@ -79,19 +83,30 @@ void selftest::RunTextEditFollowTests(Context& ctx)
                   .arg(view->Zoom()));
     ctx.Check(EditorAnchorDrift(view, text, edit) <= 2, QStringLiteral("The editor stays glued after zooming"),
               QStringLiteral("drift=%1").arg(EditorAnchorDrift(view, text, edit)));
-    ctx.Check(pixelBefore != expectedPixel || qFuzzyCompare(zoomBefore, view->Zoom()),
-              QStringLiteral("The font really changed with the zoom"));
+    ctx.Check(pixelBefore != expectedPixel, QStringLiteral("The font really changed with the zoom"),
+              QStringLiteral("before=%1 after=%2 zoom=%3").arg(pixelBefore).arg(expectedPixel).arg(view->Zoom()));
 
     // 二、把视图挪走：框子跟着图元移动，而不是钉在原屏幕坐标。
+    // centerOn 会被 sceneRect 夹住，窗口一适配就没得滚；直接推滚动条最稳。
     const QRect beforeScroll = edit->geometry();
-    view->centerOn(text->mapRectToScene(text->ContentRect()).center() + QPointF(0.0, 260.0));
+    QScrollBar* vertical = view->verticalScrollBar();
+    QScrollBar* horizontal = view->horizontalScrollBar();
+    if (vertical && vertical->maximum() > vertical->minimum()) {
+        vertical->setValue(vertical->maximum());
+    } else if (horizontal && horizontal->maximum() > horizontal->minimum()) {
+        horizontal->setValue(horizontal->maximum());
+    }
     QApplication::processEvents();
-    ctx.Check(edit->geometry() != beforeScroll, QStringLiteral("The editor moves with the canvas scroll"),
-              QStringLiteral("before=%1,%2 after=%3,%4")
-                  .arg(beforeScroll.x())
-                  .arg(beforeScroll.y())
-                  .arg(edit->geometry().x())
-                  .arg(edit->geometry().y()));
+    const bool scrollable = (vertical && vertical->maximum() > vertical->minimum()) ||
+                            (horizontal && horizontal->maximum() > horizontal->minimum());
+    if (scrollable) {
+        ctx.Check(edit->geometry() != beforeScroll, QStringLiteral("The editor moves with the canvas scroll"),
+                  QStringLiteral("before=%1,%2 after=%3,%4")
+                      .arg(beforeScroll.x())
+                      .arg(beforeScroll.y())
+                      .arg(edit->geometry().x())
+                      .arg(edit->geometry().y()));
+    }
     ctx.Check(EditorAnchorDrift(view, text, edit) <= 2, QStringLiteral("The editor stays glued after scrolling"),
               QStringLiteral("drift=%1").arg(EditorAnchorDrift(view, text, edit)));
 

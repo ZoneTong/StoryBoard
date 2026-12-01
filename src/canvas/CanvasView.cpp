@@ -294,7 +294,9 @@ void CanvasView::mousePressEvent(QMouseEvent* event)
 
     // 选中图元的手柄（含顶点旋钮）只属于它自己，却常常压在别的图元上，Z 序会让下面那家
     // 抢走按下事件，看起来就是“这个方块调不动”。命中手柄时先把其它图元压住再派发。
-    if (m_mode == ToolMode::EDIT && event->button() == Qt::LeftButton) {
+    // Ctrl 按下是加选/减选，不是改形状：不抢，否则想加选却把已选图元拉变形。
+    if (m_mode == ToolMode::EDIT && event->button() == Qt::LeftButton &&
+        !event->modifiers().testFlag(Qt::ControlModifier)) {
         const QPointF handleScenePos = mapToScene(position);
         CanvasItem* handleOwner = nullptr;
         for (CanvasItem* candidate : m_scene->SelectedCanvasItems()) {
@@ -370,7 +372,9 @@ void CanvasView::mousePressEvent(QMouseEvent* event)
     // 需求 15：重叠图元优先命中图层面板里已选图层中的图元。
     // QGraphicsScene 的默认选择总是选最上层，这里在按下期间临时让“非优先图层”
     // 的图元不可选中，交给基类完成选择/拖拽后再恢复，避免改变真实可见顺序。
-    if (m_mode == ToolMode::EDIT && event->button() == Qt::LeftButton) {
+    // Ctrl 是加选/减选，跨层也要能选上，不参与这套图层优先。
+    if (m_mode == ToolMode::EDIT && event->button() == Qt::LeftButton &&
+        !event->modifiers().testFlag(Qt::ControlModifier)) {
         CanvasItem* preferred = m_hits->PreferredEditableItemAt(position);
         const QList<QGraphicsItem*> candidates = m_scene->items(mapToScene(position));
         const bool preferredIsTop =

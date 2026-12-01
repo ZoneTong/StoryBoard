@@ -413,12 +413,16 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
                       textItem.value(QStringLiteral("opacity")).toDouble() < 0.4,
                   QStringLiteral("Import text opacity"),
                   QStringLiteral("opacity=%1").arg(textItem.value(QStringLiteral("opacity")).toDouble()));
+        // 居中只是把文字框平移到与外框视觉中心重合：外框比文字窄时 x 会是负数，
+        // 直接断言 x>0 会把平台字体宽度的差异当成缺陷，这里按视觉中心核对。
+        const qreal textCenter =
+            textItem.value(QStringLiteral("x")).toDouble() + textItem.value(QStringLiteral("w")).toDouble() / 2.0;
         ctx.Check(textItem.value(QStringLiteral("fontFamily")).toString().contains(QStringLiteral("Cascadia")) &&
-                      textItem.value(QStringLiteral("x")).toDouble() > 0.0,
-                  QStringLiteral("Import text font index and the centred offset"),
-                  QStringLiteral("family=%1 x=%2")
+                      qAbs(textCenter - 40.0) < 1.5,
+                  QStringLiteral("Import text keeps the centred visual position"),
+                  QStringLiteral("family=%1 center=%2")
                       .arg(textItem.value(QStringLiteral("fontFamily")).toString())
-                      .arg(textItem.value(QStringLiteral("x")).toDouble()));
+                      .arg(textCenter));
 
         QJsonObject styledShape;
         styledShape.insert(QStringLiteral("kind"), QStringLiteral("shape"));

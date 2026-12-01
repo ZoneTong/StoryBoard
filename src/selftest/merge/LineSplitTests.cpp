@@ -246,13 +246,27 @@ void selftest::RunLineSplitTests(Context& ctx)
         const QPointF curveScenePos =
             strokePoints.isEmpty() ? crossStart : curveItem->mapToScene(strokePoints.at(strokePoints.size() / 2));
         const QPoint curveClick = view->mapFromScene(curveScenePos);
+        QStringList hitTypes;
+        for (QGraphicsItem* graphicsItem : mainScene->items(view->mapToScene(curveClick))) {
+            if (auto* canvasItem = qgraphicsitem_cast<CanvasItem*>(graphicsItem)) {
+                hitTypes.append(QString::fromLatin1(canvasItem->metaObject()->className()));
+            }
+        }
         SendMouseEvent(view->viewport(), QEvent::MouseButtonPress, curveClick, Qt::LeftButton, Qt::LeftButton,
                        Qt::ControlModifier);
         QApplication::processEvents();
         {
             const QList<CanvasItem*> pressed = mainScene->SelectedCanvasItems();
+            QGraphicsItem* grabber = mainScene->mouseGrabberItem();
             ctx.Check(pressed.size() == 2, QStringLiteral("Ctrl press selects the rectangle and the curve together"),
-                      QStringLiteral("pressed=%1").arg(pressed.size()));
+                      QStringLiteral("grabber=%1 pressed=%2 click=%3,%4 hits=%5")
+                          .arg(grabber && grabber->toGraphicsObject()
+                                   ? QString::fromLatin1(grabber->toGraphicsObject()->metaObject()->className())
+                                   : QStringLiteral("-"))
+                          .arg(pressed.size())
+                          .arg(curveClick.x())
+                          .arg(curveClick.y())
+                          .arg(hitTypes.join(QLatin1Char(' '))));
         }
         SendMouseEvent(view->viewport(), QEvent::MouseButtonRelease, curveClick, Qt::LeftButton, Qt::NoButton,
                        Qt::ControlModifier);
