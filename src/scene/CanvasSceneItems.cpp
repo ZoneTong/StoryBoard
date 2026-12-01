@@ -273,7 +273,7 @@ void CanvasScene::PushRotation(CanvasItem* item, qreal before, qreal after, cons
     } else {
         item->SetRotationAngle(after);
     }
-    UpdateSceneExtent();
+    UpdateSceneExtentForItems({item});
 }
 
 void CanvasScene::PushGroupRotation(const QList<CanvasItem*>& items, const QList<qreal>& anglesBefore,
@@ -299,7 +299,7 @@ void CanvasScene::PushGroupRotation(const QList<CanvasItem*>& items, const QList
             }
         }
     }
-    UpdateSceneExtent();
+    UpdateSceneExtentForItems(items);
 }
 
 int CanvasScene::RotateSelected(qreal degrees, const QString& commandText)

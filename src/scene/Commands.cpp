@@ -335,7 +335,15 @@ void RotationCommand::Apply(const QList<qreal>& angles, const ItemPlacementList&
         }
     }
     if (m_scene) {
-        m_scene->UpdateSceneExtent();
+        // 旋转只改这批图元的外包，同样不必重算整个场景的内容包围框。
+        QList<CanvasItem*> touched;
+        touched.reserve(m_items.size());
+        for (const QPointer<CanvasItem>& item : std::as_const(m_items)) {
+            if (item) {
+                touched.append(item.data());
+            }
+        }
+        m_scene->UpdateSceneExtentForItems(touched);
         m_scene->update();
     }
 }
