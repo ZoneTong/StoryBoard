@@ -371,6 +371,9 @@ int CanvasScene::DuplicateSelectedItems()
         }
     }
     QHash<int, int> copyGroupIds;
+    QHash<QString, QString> uidRemap;
+    const GroupState groupsBefore = GroupSnapshot();
+    GroupState groupsAfter = groupsBefore;
 
     QList<CanvasItem*> copies;
     QSet<QString> reservedNames;
@@ -380,14 +383,28 @@ int CanvasScene::DuplicateSelectedItems()
             continue;
         }
         copy->FromJson(source->ToJson());
+        // 与粘贴同一条规则：副本换新 uid，旧 uid 记下来供绑定 / 容器引用改写。
+        const QString sourceUid = source->Uid();
         copy->AssignNewUid();
+        if (!sourceUid.isEmpty()) {
+            uidRemap.insert(sourceUid, copy->Uid());
+        }
         copy->SetGroupId(0);
 
         const int sourceGroupId = source->GroupId();
         if (sourceGroupId > 0 && selectedGroupCounts.value(sourceGroupId) == groupMembers.value(sourceGroupId).size() &&
             groupMembers.value(sourceGroupId).size() >= 2) {
             if (!copyGroupIds.contains(sourceGroupId)) {
-                copyGroupIds.insert(sourceGroupId, m_groups.NextId());
+                const int newGroupId = m_groups.NextId();
+                copyGroupIds.insert(sourceGroupId, newGroupId);
+                // 新组也要有名字：旧实现只发 id 不登记组名，图层面板里副本组是空名。
+                const QString suggested = SuggestGroupName(GroupName(sourceGroupId));
+                QString groupName = suggested;
+                for (int n = 2; !IsGroupNameAvailable(groupName) || groupsAfter.names.values().contains(groupName);
+                     ++n) {
+                    groupName = QStringLiteral("%1 %2").arg(suggested).arg(n);
+                }
+                groupsAfter.names.insert(newGroupId, groupName);
             }
             copy->SetGroupId(copyGroupIds.value(sourceGroupId));
         }
@@ -409,7 +426,18 @@ int CanvasScene::DuplicateSelectedItems()
         return 0;
     }
 
-    AddItemsWithUndo(copies, tr("Duplicate selected items"));
+    // 父组也一起复制时，子组副本挂到父组副本下，层级结构跟原组一致；父组没复制就自成最外层。
+    for (auto it = copyGroupIds.cbegin(); it != copyGroupIds.cend(); ++it) {
+        const int parentCopy = copyGroupIds.value(ParentGroup(it.key()));
+        if (parentCopy > 0) {
+            groupsAfter.parents.insert(it.value(), parentCopy);
+        }
+    }
+
+    // 箭头绑定与容器文字引用改指到副本：只换 uid 不改引用，复制出来的箭头仍指回原图元。
+    RemapCopiedReferences(copies, uidRemap);
+
+    AddItemsWithUndo(copies, tr("Duplicate selected items"), groupsBefore, groupsAfter);
     clearSelection();
     DeferredUpdateScope selectScope(this);
     for (CanvasItem* copy : copies) {
@@ -423,7 +451,8 @@ int CanvasScene::DuplicateSelectedItems()
     return copies.size();
 }
 
-void CanvasScene::AddItemsWithUndo(const QList<CanvasItem*>& items, const QString& text)
+void CanvasScene::AddItemsWithUndo(const QList<CanvasItem*>& items, const QString& text, const GroupState& groupsBefore,
+                                   const GroupState& groupsAfter)
 {
     if (items.isEmpty()) {
         return;
@@ -489,16 +518,19 @@ void CanvasScene::AddItemsWithUndo(const QList<CanvasItem*>& items, const QStrin
     }
 
     if (m_undoStack) {
-        if (items.size() == 1) {
+        if (items.size() == 1 && groupsBefore == groupsAfter) {
             m_undoStack->push(new AddItemCommand(this, items.constFirst(), text));
         } else {
             // 整批一条命令：撤销 / 重做都在这条命令内部一次性摘除或挂回，
             // 不再逐件重算包围框（此前宏里每件一条命令，撤销是平方级）。
-            m_undoStack->push(new AddItemsCommand(this, items, text));
+            m_undoStack->push(new AddItemsCommand(this, items, text, groupsBefore, groupsAfter));
         }
     } else {
         for (CanvasItem* item : items) {
             AttachItem(item);
+        }
+        if (groupsBefore != groupsAfter) {
+            ApplyGroupRecords(groupsAfter);
         }
     }
 }

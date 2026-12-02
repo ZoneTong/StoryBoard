@@ -520,8 +520,10 @@ void AddItemCommand::redo()
     }
 }
 
-AddItemsCommand::AddItemsCommand(CanvasScene* scene, const QList<CanvasItem*>& items, const QString& text)
-    : m_scene(scene)
+AddItemsCommand::AddItemsCommand(CanvasScene* scene, const QList<CanvasItem*>& items, const QString& text,
+                                 const GroupState& groupsBefore, const GroupState& groupsAfter)
+    : m_scene(scene), m_groupsBefore(groupsBefore), m_groupsAfter(groupsAfter),
+      m_groupTouched(groupsBefore != groupsAfter)
 {
     setText(text);
     for (CanvasItem* item : items) {
@@ -540,6 +542,10 @@ void AddItemsCommand::undo()
             m_scene->DetachItem(item);
         }
     }
+    if (m_groupTouched) {
+        // 复制 / 粘贴顺手建出来的组随图元一起消失，重做时再按 after 恢复。
+        m_scene->ApplyGroupRecords(m_groupsBefore);
+    }
 }
 
 void AddItemsCommand::redo()
@@ -552,6 +558,9 @@ void AddItemsCommand::redo()
         if (item) {
             m_scene->AttachItem(item);
         }
+    }
+    if (m_groupTouched) {
+        m_scene->ApplyGroupRecords(m_groupsAfter);
     }
 }
 

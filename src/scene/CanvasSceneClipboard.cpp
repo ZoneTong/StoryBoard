@@ -59,6 +59,52 @@ QJsonObject CanvasScene::ClipboardPayload() const
     return payload;
 }
 
+void CanvasScene::RemapCopiedReferences(const QList<CanvasItem*>& copies, const QHash<QString, QString>& uidRemap)
+{
+    // 箭头端点绑定与容器文字引用都按 uid 查表：副本已经换新 uid，这里必须把旧 uid
+    // 改写成副本的新 uid；既不在副本里、也不在目标画布里的目标视为悬空，直接清掉，
+    // 避免留下永远匹配不上的关系。复制与粘贴共用这一份规则。
+    const auto remapBinding = [this, &uidRemap](const QJsonObject& binding) {
+        if (binding.isEmpty()) {
+            return binding;
+        }
+        const QString target = binding.value(QStringLiteral("elementId")).toString();
+        if (target.isEmpty()) {
+            return binding;
+        }
+        QJsonObject result = binding;
+        const QString mapped = uidRemap.value(target);
+        if (!mapped.isEmpty()) {
+            result.insert(QStringLiteral("elementId"), mapped);
+            return result;
+        }
+        if (ItemByUid(target)) {
+            return result;
+        }
+        return QJsonObject();
+    };
+    for (CanvasItem* copy : copies) {
+        if (!copy) {
+            continue;
+        }
+        if (auto* line = dynamic_cast<LineAbstractItem*>(copy)) {
+            line->SetStartBinding(remapBinding(line->StartBinding()));
+            line->SetEndBinding(remapBinding(line->EndBinding()));
+        } else if (auto* text = dynamic_cast<TextItem*>(copy)) {
+            const QString containerUid = text->ContainerUid();
+            if (containerUid.isEmpty()) {
+                continue;
+            }
+            const QString mapped = uidRemap.value(containerUid);
+            if (!mapped.isEmpty()) {
+                text->SetContainerUid(mapped);
+            } else if (!ItemByUid(containerUid)) {
+                text->SetContainerUid(QString());
+            }
+        }
+    }
+}
+
 int CanvasScene::PasteClipboardItems(const QJsonArray& items, const QJsonObject& images)
 {
     if (items.isEmpty()) {
@@ -111,45 +157,8 @@ int CanvasScene::PasteClipboardItems(const QJsonArray& items, const QJsonObject&
         return 0;
     }
 
-    // 箭头端点绑定与容器文字引用都按 uid 查表：复制侧已经换新 uid，这里必须把
-    // 旧 uid 改写成副本的新 uid；既不在副本里、也不在目标画布里的目标视为悬空，
-    // 直接清掉引用，避免留下永远匹配不上的关系。
-    const auto remapBinding = [this, &uidRemap](const QJsonObject& binding) {
-        if (binding.isEmpty()) {
-            return binding;
-        }
-        const QString target = binding.value(QStringLiteral("elementId")).toString();
-        if (target.isEmpty()) {
-            return binding;
-        }
-        QJsonObject result = binding;
-        const QString mapped = uidRemap.value(target);
-        if (!mapped.isEmpty()) {
-            result.insert(QStringLiteral("elementId"), mapped);
-            return result;
-        }
-        if (ItemByUid(target)) {
-            return result;
-        }
-        return QJsonObject();
-    };
-    for (CanvasItem* copy : std::as_const(copies)) {
-        if (auto* line = dynamic_cast<LineAbstractItem*>(copy)) {
-            line->SetStartBinding(remapBinding(line->StartBinding()));
-            line->SetEndBinding(remapBinding(line->EndBinding()));
-        } else if (auto* text = dynamic_cast<TextItem*>(copy)) {
-            const QString containerUid = text->ContainerUid();
-            if (containerUid.isEmpty()) {
-                continue;
-            }
-            const QString mapped = uidRemap.value(containerUid);
-            if (!mapped.isEmpty()) {
-                text->SetContainerUid(mapped);
-            } else if (!ItemByUid(containerUid)) {
-                text->SetContainerUid(QString());
-            }
-        }
-    }
+    // 描边绑定与容器引用统一按 uid 表改写，规则与"复制所选"共用。
+    RemapCopiedReferences(copies, uidRemap);
 
     // 需求 2：粘贴落点是视口中心；整块内容超过画布 72% 时先等比缩到 72%，再夹回画布内。
     const QRectF canvas = CanvasRect();

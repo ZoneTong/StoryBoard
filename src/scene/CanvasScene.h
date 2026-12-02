@@ -254,7 +254,11 @@ class CanvasScene : public QGraphicsScene {
                             const QString& commandText = QString());
     void ApplyTextState(TextItem* item, const TextItemState& state);
 
-    void AddItemsWithUndo(const QList<CanvasItem*>& items, const QString& text);
+    void AddItemsWithUndo(const QList<CanvasItem*>& items, const QString& text,
+                          const GroupState& groupsBefore = GroupState(), const GroupState& groupsAfter = GroupState());
+    // 副本内的箭头绑定与容器文字引用按 uidRemap 改指到副本的新 uid；
+    // 副本外、但当前场景里存在的目标保留（同文档复制），两边都没有的引用清空。
+    void RemapCopiedReferences(const QList<CanvasItem*>& copies, const QHash<QString, QString>& uidRemap);
     void CommitNewItem(CanvasItem* item, const QString& text);
     // 批量挂载 / 摘除期间推迟场景包围框重算与重绘通知，整批结束后统一补一次，
     // 避免成千上万图元逐件触发一次全场景 ContentRect。

@@ -41,13 +41,19 @@ class AddItemCommand : public QUndoCommand {
 // AddItemCommand 组成宏时，撤销每件都会重算一次全场景包围框，3200 件要几十秒。
 class AddItemsCommand : public QUndoCommand {
   public:
-    AddItemsCommand(CanvasScene* scene, const QList<CanvasItem*>& items, const QString& text);
+    // 组记录快照可省略：批量复制会顺带建新组，撤销时组名 / 父子关系必须一起回退，
+    // 重做时再整体恢复，否则副本会留下没有名字的组。
+    AddItemsCommand(CanvasScene* scene, const QList<CanvasItem*>& items, const QString& text,
+                    const GroupState& groupsBefore = GroupState(), const GroupState& groupsAfter = GroupState());
     void undo() override;
     void redo() override;
 
   private:
     CanvasScene* m_scene = nullptr;
     QList<QPointer<CanvasItem>> m_items;
+    GroupState m_groupsBefore;
+    GroupState m_groupsAfter;
+    bool m_groupTouched = false;
 };
 
 class RemoveItemsCommand : public QUndoCommand {

@@ -324,6 +324,59 @@ void selftest::RunGroupTests(Context& ctx)
         groupView.close();
         QApplication::processEvents();
     }
+
+    // 整组复制：副本自成新组、组名跟着建出来；撤销时组记录随图元一起回退。
+    {
+        CanvasScene copyScene;
+        copyScene.ApplyCanvasSize(QSizeF(800.0, 600.0));
+        copyScene.SetMode(ToolMode::EDIT);
+        QUndoStack copyUndo;
+        copyScene.SetUndoStack(&copyUndo);
+
+        auto* copySourceA = ShapeFactory::Create(ShapeType::RECTANGLE);
+        copySourceA->SetContentSize(QSizeF(120.0, 80.0));
+        copySourceA->setPos(QPointF(60.0, 80.0));
+        auto* copySourceB = ShapeFactory::Create(ShapeType::ELLIPSE);
+        copySourceB->SetContentSize(QSizeF(90.0, 70.0));
+        copySourceB->setPos(QPointF(320.0, 240.0));
+        copyScene.AddItemsWithUndo({copySourceA, copySourceB}, QStringLiteral("Add group sources"));
+        copySourceA->setSelected(true);
+        copySourceB->setSelected(true);
+        const int groupedCount = copyScene.GroupSelectedItems();
+        // 注意 GroupSelectedItems 返回的是成员数，组号要从图元上取。
+        const int sourceGroup = copySourceA->GroupId();
+        const QString sourceGroupName = copyScene.GroupName(sourceGroup);
+        const int countBeforeCopy = copyScene.CanvasItemCount();
+
+        copyScene.clearSelection();
+        copySourceA->setSelected(true);
+        copySourceB->setSelected(true);
+        const int duplicated = copyScene.DuplicateSelectedItems();
+        QList<CanvasItem*> groupCopies;
+        for (CanvasItem* item : copyScene.CanvasItems()) {
+            if (item != copySourceA && item != copySourceB) {
+                groupCopies.append(item);
+            }
+        }
+        const int copyGroupId = groupCopies.size() == 2 ? groupCopies.constFirst()->GroupId() : 0;
+        const QString copyGroupName = copyGroupId > 0 ? copyScene.GroupName(copyGroupId) : QString();
+        ctx.Check(groupedCount == 2 && duplicated == 2 && copyGroupId > 0 && copyGroupId != sourceGroup &&
+                      !copyGroupName.isEmpty() && copyGroupName != sourceGroupName &&
+                      groupCopies.constLast()->GroupId() == copyGroupId,
+                  QStringLiteral("A duplicated group becomes a new named group"),
+                  QStringLiteral("group=%1:%2 copy=%3:%4")
+                      .arg(sourceGroup)
+                      .arg(sourceGroupName)
+                      .arg(copyGroupId)
+                      .arg(copyGroupName));
+
+        copyUndo.undo();
+        ctx.Check(copyScene.CanvasItemCount() == countBeforeCopy &&
+                      (copyGroupId <= 0 || copyScene.GroupName(copyGroupId).isEmpty()),
+                  QStringLiteral("Undo drops the duplicated group and its name"));
+        copyUndo.redo();
+        ctx.Check(copyScene.CanvasItemCount() == countBeforeCopy + 2, QStringLiteral("Redo brings the copies back"));
+    }
 }
 
 void selftest::RunRubberBandTests(Context& ctx)
