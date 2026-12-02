@@ -456,19 +456,31 @@ void LayerPanel::Refresh()
     m_list->setItemWidget(backgroundRow, CreateRow(m_scene->layer(CanvasScene::BackgroundLayerId), 0, 0));
 
     // 先恢复当前行（不改变选择），再恢复多选。
+    // 只有图层行参与“当前行 / 选中”的恢复：组行与图元行的 UserRole 分别是 groupId 与 -1，
+    // 和图层 id 混在一个循环里比，会让与某图层同号的组行、或固定为 -1 的图元行顶掉当前行，
+    // 还会把选中打到只读的背景行上。
     int currentRow = -1;
     for (int row = 0; row < m_list->count(); ++row) {
-        const int id = m_list->item(row)->data(Qt::UserRole).toInt();
+        QListWidgetItem* entry = m_list->item(row);
+        if (!entry || entry->data(ROLE_ROW_TYPE).toInt() != ROW_LAYER) {
+            continue;
+        }
+        const int id = entry->data(Qt::UserRole).toInt();
         if (id == activeId) {
             currentRow = row;
         }
+        if (id <= CanvasScene::BackgroundLayerId) {
+            continue;
+        }
         if (previouslySelected.contains(id) || (previouslySelected.isEmpty() && id == previousCurrent)) {
-            m_list->item(row)->setSelected(true);
+            entry->setSelected(true);
         }
     }
     if (currentRow < 0) {
         for (int row = 0; row < m_list->count(); ++row) {
-            if (m_list->item(row)->data(Qt::UserRole).toInt() == previousCurrent) {
+            QListWidgetItem* entry = m_list->item(row);
+            if (entry && entry->data(ROLE_ROW_TYPE).toInt() == ROW_LAYER &&
+                entry->data(Qt::UserRole).toInt() == previousCurrent) {
                 currentRow = row;
                 break;
             }
@@ -478,9 +490,11 @@ void LayerPanel::Refresh()
         m_list->setCurrentRow(currentRow, QItemSelectionModel::NoUpdate);
     }
 
-    if (currentRow >= 0) {
-        if (SelectedLayerIds().isEmpty() && activeId > CanvasScene::BackgroundLayerId) {
-            m_list->item(currentRow)->setSelected(true);
+    if (currentRow >= 0 && SelectedLayerIds().isEmpty() && activeId > CanvasScene::BackgroundLayerId) {
+        QListWidgetItem* current = m_list->item(currentRow);
+        if (current && current->data(ROLE_ROW_TYPE).toInt() == ROW_LAYER &&
+            current->data(Qt::UserRole).toInt() == activeId) {
+            current->setSelected(true);
         }
     }
 

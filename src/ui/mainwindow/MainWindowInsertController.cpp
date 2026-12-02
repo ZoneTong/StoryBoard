@@ -408,10 +408,6 @@ void MainWindowInsertController::InsertCompositeShape(ShapeType type)
 
 void MainWindowInsertController::InsertBrace(bool left)
 {
-    if (m_window->m_view->mode() != ToolMode::EDIT) {
-        m_window->SetToolMode(ToolMode::EDIT);
-    }
-
     if (!m_window->m_scene->IsActiveLayerWritable()) {
         m_window->statusBar()->showMessage(
             MainWindow::tr("The current layer is locked or hidden; shapes cannot be "
@@ -442,6 +438,11 @@ void MainWindowInsertController::InsertBrace(bool left)
         item->SetRotationAngle(180.0);
     }
 
+    // 插入成功才切到编辑模式：图层不可写或被拒时不白白把用户从查看模式拽出来。
+    if (m_window->m_view->mode() != ToolMode::EDIT) {
+        m_window->SetToolMode(ToolMode::EDIT);
+    }
+
     m_window->m_scene->clearSelection();
     m_window->m_scene->AddItemsWithUndo(
         {item}, MainWindow::tr("Insert %1").arg(left ? MainWindow::tr("Left brace") : MainWindow::tr("Right brace")));
@@ -454,10 +455,6 @@ void MainWindowInsertController::InsertBrace(bool left)
 
 void MainWindowInsertController::InsertCustomShape(const QString& filePath)
 {
-    if (m_window->m_view->mode() != ToolMode::EDIT) {
-        m_window->SetToolMode(ToolMode::EDIT);
-    }
-
     if (!m_window->m_scene->IsActiveLayerWritable()) {
         m_window->statusBar()->showMessage(
             MainWindow::tr("The current layer is locked or hidden; shapes cannot be "
@@ -545,6 +542,11 @@ void MainWindowInsertController::InsertCustomShape(const QString& filePath)
 
     if (items.isEmpty()) {
         return;
+    }
+
+    // 模板读成功、确有图元要落时才切编辑模式：读文件失败或空模板不改变用户当前模式。
+    if (m_window->m_view->mode() != ToolMode::EDIT) {
+        m_window->SetToolMode(ToolMode::EDIT);
     }
 
     // 插入自定义图形总是落到当前活动图层：模板文件里记录的 layer 是导出时刻的
