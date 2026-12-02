@@ -287,7 +287,23 @@ void CanvasView::mousePressEvent(QMouseEvent* event)
         }
     }
 
-    if (m_mode == ToolMode::EDIT && event->button() == Qt::LeftButton && m_resize->BeginResize(position)) {
+    // 图形贴边时顶点旋钮常常正好压在画布边缘的缩放柄上：旋钮是改形状的唯一入口，
+    // 优先级必须高于画布缩放，否则贴边那个顶点永远拖不动。
+    bool onCustomHandle = false;
+    if (m_mode == ToolMode::EDIT && event->button() == Qt::LeftButton &&
+        !event->modifiers().testFlag(Qt::ControlModifier)) {
+        const QPointF handleScenePos = mapToScene(position);
+        for (CanvasItem* candidate : m_scene->SelectedCanvasItems()) {
+            if (candidate && candidate->isVisible() && m_scene->IsItemEditable(candidate) &&
+                candidate->HandleAtScene(handleScenePos) >= int(CanvasItem::CUSTOM_0)) {
+                onCustomHandle = true;
+                break;
+            }
+        }
+    }
+
+    if (!onCustomHandle && m_mode == ToolMode::EDIT && event->button() == Qt::LeftButton &&
+        m_resize->BeginResize(position)) {
         event->accept();
         return;
     }

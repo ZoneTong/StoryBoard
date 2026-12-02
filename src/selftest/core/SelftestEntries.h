@@ -68,6 +68,10 @@ void RunImageFillTests(Context& ctx);
 void RunClosedStrokeTests(Context& ctx);
 // 多边形 JSON 存读与设计/显示尺寸的对齐。
 void RunPolygonJsonTests(Context& ctx);
+// 双击建文字后 Esc、插入失败不切模式、刀线切口宽度这三条按真实操作顺序验证。
+void RunInteractionRegressionTests(Context& ctx);
+void RunLayerPanelCurrentRowTests(Context& ctx);
+void RunAutoSaveRecoveryTests(Context& ctx);
 void RunCropImageTests(Context& ctx);
 void RunImageCompressionTests(Context& ctx);
 

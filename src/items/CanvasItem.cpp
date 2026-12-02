@@ -506,6 +506,9 @@ void CanvasItem::RefreshViewDependentGeometry()
 QPainterPath CanvasItem::shape() const
 {
     QPainterPath path;
+    // 手柄方块与内容矩形必然重叠；默认的奇偶填充会把重叠处算成“洞”，
+    // 压在图元轮廓上的顶点旋钮就变成看得见却点不到的方块。
+    path.setFillRule(Qt::WindingFill);
     path.addRect(ContentRect());
     path.addPath(SelectionHandleShape());
     return path;

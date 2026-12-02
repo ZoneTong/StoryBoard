@@ -224,6 +224,7 @@ int CanvasItemHandles::HitAt(const QPointF& pos) const
 QPainterPath CanvasItemHandles::SelectionShape() const
 {
     QPainterPath path;
+    path.setFillRule(Qt::WindingFill);
     if (!m_item->isSelected() || !m_item->IsEditable() || !m_item->HasSingleSelection()) {
         return path;
     }

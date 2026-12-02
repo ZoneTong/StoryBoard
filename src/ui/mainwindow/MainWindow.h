@@ -38,6 +38,7 @@ void RunMainWindowShapeMenuTests(Context& ctx);
 void RunDockPanelMainWindowTests(Context& ctx);
 void RunRecentCanvasTests(Context& ctx);
 void RunToolStylePersistenceTests(Context& ctx);
+void RunInteractionRegressionTests(Context& ctx);
 } // namespace selftest
 class PropertiesPanel;
 class LayerPanel;
@@ -178,6 +179,8 @@ class MainWindow : public QMainWindow {
     friend void selftest::RunRecentCanvasTests(selftest::Context&);
     // 自检要核对工具栏填充 / 描线样式的落盘与“无 → 纯色 / 实线”的自动切换。
     friend void selftest::RunToolStylePersistenceTests(selftest::Context&);
+    // 自检要按真实顺序驱动“插入失败不切模式”与双击建文字的 Esc 收回。
+    friend void selftest::RunInteractionRegressionTests(selftest::Context&);
 
   private:
     void CreateActions();

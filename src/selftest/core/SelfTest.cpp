@@ -128,6 +128,9 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunMultiCanvasTests(ctx);
     selftest::RunCanvasDuplicateTests(ctx);
     selftest::RunTranslationAuditTests(ctx);
+    selftest::RunInteractionRegressionTests(ctx);
+    selftest::RunLayerPanelCurrentRowTests(ctx);
+    selftest::RunAutoSaveRecoveryTests(ctx);
 
     int passCount = 0;
     for (const QString& line : ctx.lines) {
