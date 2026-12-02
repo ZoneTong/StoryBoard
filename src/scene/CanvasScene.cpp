@@ -287,7 +287,9 @@ void CanvasScene::SetUndoStack(QUndoStack* stack)
             }
             const QUndoCommand* commandObject =
                 index > previous ? m_undoStack->command(index - 1) : m_undoStack->command(index);
-            if (IsLifecycleOnlyCommand(commandObject)) {
+            // 清零（打开 / 新建文档）时栈内已无命令，command(0) 是空指针：它不是一次编辑，
+            // 不记日志。旧实现把它当普通命令，写出一条 detail 为空的幽灵 Undo。
+            if (!commandObject || IsLifecycleOnlyCommand(commandObject)) {
                 return;
             }
             const bool undoing = index < previous;
@@ -341,6 +343,8 @@ void CanvasScene::ResetDocument()
     if (m_undoStack) {
         m_undoStack->clear();
     }
+    // 清栈后索引与"上一条已记日志的命令"都归零，换文件后第一条编辑不会被当成撤销。
+    m_lastUndoIndex = 0;
 
     clear();
     ClearOrphans();
