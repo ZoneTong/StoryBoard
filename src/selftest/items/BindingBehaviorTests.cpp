@@ -605,6 +605,45 @@ void selftest::RunBindingBehaviorTests(Context& ctx)
                   QStringLiteral("text=%1 old=%2").arg(text->ContainerUid(), oldUid));
     }
 
+    // 换类型不改层 / 层内高度 / 组归属：新对象从 CanvasItem 默认值出发（layer=0、
+    // zOrder=-1、groupId=0），必须在 Attach 之前把原值带过去。
+    {
+        CanvasScene scene;
+        scene.ApplyCanvasSize(QSizeF(800.0, 600.0));
+        scene.SetMode(ToolMode::EDIT);
+        QUndoStack undo;
+        scene.SetUndoStack(&undo);
+        scene.AddLayerWithUndo(QStringLiteral("Layer 2"));
+        const int secondLayer = scene.Layers().constLast().id;
+
+        auto* sector = ShapeFactory::Create(ShapeType::SECTOR);
+        sector->SetContentSize(QSizeF(140.0, 140.0));
+        sector->setPos(QPointF(80.0, 80.0));
+        sector->SetLayerId(secondLayer);
+        sector->SetZOrder(7);
+        auto* rect = ShapeFactory::Create(ShapeType::RECTANGLE);
+        rect->SetContentSize(QSizeF(120.0, 90.0));
+        rect->setPos(QPointF(320.0, 80.0));
+        rect->SetLayerId(secondLayer);
+        rect->SetZOrder(8);
+        scene.AddItemsWithUndo({sector, rect}, QStringLiteral("Add pair on layer 2"));
+        const int groupId =
+            scene.AssignNewGroupWithUndo({sector, rect}, nullptr, QStringLiteral("Pair"), QStringLiteral("Group pair"));
+
+        const int layerBefore = sector->LayerId();
+        const int zBefore = sector->ZOrder();
+        CanvasItem* arc = scene.ConvertItemType(sector, QStringLiteral("arc"));
+        ctx.Check(arc && arc->LayerId() == layerBefore && arc->ZOrder() == zBefore && arc->GroupId() == groupId,
+                  QStringLiteral("A type switch keeps the layer, the stacking height and the group"),
+                  QStringLiteral("layer=%1/%2 z=%3/%4 group=%5/%6")
+                      .arg(arc ? arc->LayerId() : -1)
+                      .arg(layerBefore)
+                      .arg(arc ? arc->ZOrder() : -1)
+                      .arg(zBefore)
+                      .arg(arc ? arc->GroupId() : -1)
+                      .arg(groupId));
+    }
+
     // 已绑定的文字拖回原容器内：松手立刻拉回容器中心，不产生位移撤销记录。
     {
         CanvasScene scene;
@@ -864,5 +903,54 @@ void selftest::RunBindingBehaviorTests(Context& ctx)
         ctx.Check(line->LineRoute() == StraightLineItem::RouteMode::DIRECT && line->StrokePoints().size() == 2,
                   QStringLiteral("Back to straight leaves two endpoints"),
                   QStringLiteral("points=%1").arg(line->StrokePoints().size()));
+    }
+
+    // 复制所选：副本换了新 uid，副本里的绑定必须改指副本，原箭头仍指原图元。
+    {
+        CanvasScene scene;
+        scene.ApplyCanvasSize(QSizeF(800.0, 600.0));
+        scene.SetMode(ToolMode::EDIT);
+        QUndoStack undo;
+        scene.SetUndoStack(&undo);
+
+        auto* rect = ShapeFactory::Create(ShapeType::RECTANGLE);
+        rect->SetContentSize(QSizeF(160.0, 120.0));
+        rect->setPos(QPointF(200.0, 150.0));
+        auto* line = new StraightLineItem();
+        line->SetEndpoints(QPointF(200.0, 320.0), QPointF(360.0, 320.0), QColor(QStringLiteral("#1E293B")), 2.0);
+        QJsonObject binding;
+        binding.insert(QStringLiteral("elementId"), rect->Uid());
+        binding.insert(QStringLiteral("gap"), 4.0);
+        line->SetStartBinding(binding);
+        scene.AddItemsWithUndo({rect, line}, QStringLiteral("Add bound pair"));
+        scene.SyncArrowBindings();
+
+        const QString rectUid = rect->Uid();
+        const QString lineUid = line->Uid();
+        scene.clearSelection();
+        rect->setSelected(true);
+        line->setSelected(true);
+        const int duplicated = scene.DuplicateSelectedItems();
+
+        CanvasItem* rectCopy = nullptr;
+        auto* lineCopy = static_cast<StraightLineItem*>(nullptr);
+        for (CanvasItem* item : scene.CanvasItems()) {
+            if (item == rect || item == line) {
+                continue;
+            }
+            if (auto* copyLine = dynamic_cast<StraightLineItem*>(item)) {
+                lineCopy = copyLine;
+            } else {
+                rectCopy = item;
+            }
+        }
+        const QString copyTarget =
+            lineCopy ? lineCopy->StartBinding().value(QStringLiteral("elementId")).toString() : QString();
+        const QString originalTarget = line->StartBinding().value(QStringLiteral("elementId")).toString();
+        ctx.Check(duplicated == 2 && rectCopy && lineCopy && rectCopy->Uid() != rectUid && lineCopy->Uid() != lineUid &&
+                      copyTarget == rectCopy->Uid() && originalTarget == rectUid,
+                  QStringLiteral("A duplicated arrow binds to the duplicated target, not the original"),
+                  QStringLiteral("copy=%1 rectCopy=%2 original=%3")
+                      .arg(copyTarget, rectCopy ? rectCopy->Uid() : QString(), originalTarget));
     }
 }

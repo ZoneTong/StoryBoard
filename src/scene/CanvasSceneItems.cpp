@@ -420,6 +420,12 @@ CanvasItem* CanvasScene::ConvertItemType(CanvasItem* item, const QString& target
     if (!converted) {
         return nullptr;
     }
+    // 互换是"原地换壳"：新对象从 CanvasItem 默认值出发（layerId=0 / zOrder=-1 / groupId=0），
+    // AttachItem 的兜底会把它塞进活动层顶层，看起来就是图元跳层、跳叠放、甚至脱组。
+    // 这里把层、层内高度、组归属原样带过去，DetachItem 之后位置正好空着。
+    converted->SetLayerId(item->LayerId());
+    converted->SetZOrder(item->ZOrder());
+    converted->SetGroupId(item->GroupId());
     // 原图元带容器文字：转换是新建对象、uid 变了，文字必须一起改指到新 uid，
     // 否则会留下指向不存在图元的孤儿文字。
     QList<TextItem*> containerTexts;
