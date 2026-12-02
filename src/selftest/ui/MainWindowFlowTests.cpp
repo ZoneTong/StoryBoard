@@ -165,6 +165,42 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
             ctx.Check(modeBar->actions().at(0)->text() == MWText("View mode"),
                       QStringLiteral("Switching back restores Chinese"));
 
+            // 形状菜单的 8 个预置项：菜单名与 tooltip 都是按 key 重译的，译文只存在于 ts 的
+            // MainWindow 上下文里。运行期切回中文后必须仍是中文，落回英文说明 UiText 只查了
+            // StoryBoard 一个上下文。
+            {
+                const QStringList presetNames{
+                    QStringLiteral("ShapePreset_roundedRect"), QStringLiteral("ShapeAction_line"),
+                    QStringLiteral("ShapePreset_lineArrow"),   QStringLiteral("ShapeAction_arc"),
+                    QStringLiteral("ShapeAction_angle"),       QStringLiteral("ShapeAction_sine_wave"),
+                    QStringLiteral("ShapePreset_braceLeft"),   QStringLiteral("ShapePreset_triangle45")};
+                const auto hasCjk = [](const QString& text) {
+                    for (const QChar& ch : text) {
+                        if (ch.unicode() >= 0x4E00 && ch.unicode() <= 0x9FFF) {
+                            return true;
+                        }
+                    }
+                    return false;
+                };
+                QStringList untranslated;
+                for (const QString& name : presetNames) {
+                    QAction* action = window.findChild<QAction*>(name);
+                    if (!action) {
+                        untranslated.append(name + QStringLiteral("(missing)"));
+                        continue;
+                    }
+                    if (!hasCjk(action->text())) {
+                        untranslated.append(name + QStringLiteral(":text=") + action->text());
+                    }
+                    if (!hasCjk(action->toolTip())) {
+                        untranslated.append(name + QStringLiteral(":tip=") + action->toolTip());
+                    }
+                }
+                ctx.Check(untranslated.isEmpty(),
+                          QStringLiteral("Shape presets and their tooltips come back in Chinese"),
+                          untranslated.join(QStringLiteral(" | ")));
+            }
+
             // 线稿化模块已改成标准 tr()：译文走各自类名的上下文，中文界面下必须仍是中文。
             {
                 LineArtDialog lineArtDialog{AppSettings()};

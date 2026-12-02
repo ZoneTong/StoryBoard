@@ -320,6 +320,17 @@ void UiInitializeLanguage()
 
 QString UiText(const QString& english)
 {
+    // 运行期改语言时菜单项是按 key 重译的：形状预设名与 8 个 tooltip 当年是在
+    // MainWindow 上下文里 tr() 出来的，只查 StoryBoard 上下文会原样落回英文。
+    // 先走按 ts 全上下文收集的正续表，再退回 StoryBoard 上下文。
+    if (english.isEmpty() || UiIsEnglish()) {
+        return english;
+    }
+    EnsureTranslatorLoaded();
+    const auto forward = g_forwardTranslations.constFind(english);
+    if (forward != g_forwardTranslations.constEnd()) {
+        return forward.value();
+    }
     return TranslateToCurrent(english);
 }
 
