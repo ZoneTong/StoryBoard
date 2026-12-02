@@ -161,7 +161,7 @@ bool ExportWriter::WriteVectorPdf(const QString& path, const QList<VectorPage>& 
 }
 
 bool ExportWriter::WriteSvg(const QString& path, CanvasScene* scene, const QRectF& area, qreal scale, int layerId,
-                            QString* errorOut, const PageStyle& style)
+                            QString* errorOut, const PageStyle& style, int index, int total)
 {
     const QSize contentSize = PixelSizeFor(area, scale);
     const QSize pixelSize = PageDecoration::DecoratedSize(contentSize, style);
@@ -190,7 +190,7 @@ bool ExportWriter::WriteSvg(const QString& path, CanvasScene* scene, const QRect
     const int band = style.Active() ? PageDecoration::BandHeightFor(contentSize) : 0;
     const QRectF contentRect(QPointF(0.0, band), QSizeF(contentSize));
     scene->RenderVector(&painter, area, contentRect, layerId);
-    PageDecoration::Paint(&painter, QRectF(QPointF(0.0, 0.0), QSizeF(pixelSize)), contentRect, style, 1, 1);
+    PageDecoration::Paint(&painter, QRectF(QPointF(0.0, 0.0), QSizeF(pixelSize)), contentRect, style, index, total);
     painter.end();
 
     if (QFileInfo(path).size() <= 0) {

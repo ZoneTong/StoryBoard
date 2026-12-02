@@ -119,8 +119,8 @@ bool BatchPageExport::WriteSequence()
         QString error;
         bool writtenOk = false;
         if (keepVector) {
-            writtenOk =
-                ExportWriter::WriteSvg(page.path, page.scene, page.area, page.scale, -1, &error, m_options.style);
+            writtenOk = ExportWriter::WriteSvg(page.path, page.scene, page.area, page.scale, -1, &error,
+                                               m_options.style, i + 1, m_options.pages.size());
         } else {
             const QImage raw = ExportWriter::RenderPage(page.scene, page.area, page.scale);
             if (raw.isNull()) {

@@ -337,10 +337,12 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
                 element.insert(QStringLiteral("lastCommittedPoint"), QJsonValue::Null);
             }
             element.insert(QStringLiteral("points"), RelativePoints(item.value(QStringLiteral("segments")).toArray()));
-            const QJsonObject headCustom = HeadCustomData(item);
-            if (!headCustom.isEmpty()) {
-                element.insert(QStringLiteral("customData"), headCustom);
-            }
+            // 描边透明度也得跟着走：strokeColor 只能写 RGB（HexRgb），半透明箭头 / 曲线
+            // 进出一次 Excalidraw 就变成实线。导入侧按同一个键回填 alpha。
+            QJsonObject lineCustom = HeadCustomData(item);
+            lineCustom.insert(QStringLiteral("strokeAlpha"),
+                              ColorOr(item, QStringLiteral("color"), QColor(30, 41, 59)).alpha());
+            element.insert(QStringLiteral("customData"), lineCustom);
         } else {
             continue;
         }

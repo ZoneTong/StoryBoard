@@ -321,8 +321,15 @@ QJsonObject ElementToItem(const QJsonObject& element, int z, int layer, QStringL
         const QString lineKind =
             type == QStringLiteral("freedraw") ? QStringLiteral("freehand") : QStringLiteral("straightline");
         QJsonObject item = ItemBase(lineKind, lineBounds, z, layer);
-        item.insert(QStringLiteral("color"),
-                    ColorOr(element, QStringLiteral("strokeColor"), QColor(30, 41, 59)).name(QColor::HexArgb));
+        QColor lineColor = ColorOr(element, QStringLiteral("strokeColor"), QColor(30, 41, 59));
+        // 外部文件没有这个键：strokeColor 自带的不透明度就是全部信息。
+        const QJsonObject lineCustom = element.value(QStringLiteral("customData")).toObject();
+        if (lineCustom.contains(QStringLiteral("strokeAlpha"))) {
+            const qreal lineAlpha =
+                lineCustom.value(QStringLiteral("strokeAlpha")).toDouble(static_cast<qreal>(lineColor.alpha()));
+            lineColor.setAlpha(static_cast<int>(qBound<qreal>(0.0, lineAlpha, 255.0)));
+        }
+        item.insert(QStringLiteral("color"), lineColor.name(QColor::HexArgb));
         item.insert(QStringLiteral("width"), qMax<qreal>(0.5, NumberOr(element, QStringLiteral("strokeWidth"), 2.0)));
         item.insert(QStringLiteral("strokeStyle"),
                     PenStyleFromExcalidraw(element.value(QStringLiteral("strokeStyle"))));

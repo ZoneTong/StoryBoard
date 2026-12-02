@@ -386,6 +386,49 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
                       .arg(reimportedStroke.alpha()));
     }
 
+    // 线条的半透明描边：strokeColor 只能写 RGB，alpha 走 customData.strokeAlpha 往返。
+    {
+        QJsonObject line;
+        line.insert(QStringLiteral("kind"), QStringLiteral("straightline"));
+        line.insert(QStringLiteral("x"), 0.0);
+        line.insert(QStringLiteral("y"), 0.0);
+        line.insert(QStringLiteral("w"), 80.0);
+        line.insert(QStringLiteral("h"), 40.0);
+        line.insert(QStringLiteral("segments"), QJsonArray{QJsonArray{0.0, 0.0, 80.0, 40.0}});
+        line.insert(QStringLiteral("color"), QStringLiteral("#80ff0000"));
+        line.insert(QStringLiteral("width"), 4.0);
+        line.insert(QStringLiteral("startArrow"), QStringLiteral("none"));
+        line.insert(QStringLiteral("endArrow"), QStringLiteral("arrow"));
+        QJsonObject document;
+        document.insert(QStringLiteral("format"), QStringLiteral("StoryBoardCanvas"));
+        document.insert(QStringLiteral("items"), QJsonArray{line});
+        const QJsonObject exported = Excalidraw::StoryBoardToScene(document, nullptr);
+        const QJsonObject element = exported.value(QStringLiteral("elements")).toArray().at(0).toObject();
+        const QJsonObject custom = element.value(QStringLiteral("customData")).toObject();
+        // 导入侧单独造一个带 customData.strokeAlpha 的 Excalidraw 箭头，验证 alpha 回填。
+        QJsonObject arrowElement = Element(QStringLiteral("arrow"), 0, 0, 80, 40);
+        arrowElement.insert(QStringLiteral("points"), QJsonArray{QJsonArray{0.0, 0.0}, QJsonArray{80.0, 40.0}});
+        arrowElement.insert(QStringLiteral("strokeColor"), QStringLiteral("#ff0000"));
+        QJsonObject arrowCustom;
+        arrowCustom.insert(QStringLiteral("strokeAlpha"), 128);
+        arrowElement.insert(QStringLiteral("customData"), arrowCustom);
+        const QJsonObject imported = Excalidraw::SceneToStoryBoard(Scene(QJsonArray{arrowElement}), nullptr);
+        const QColor back(imported.value(QStringLiteral("items"))
+                              .toArray()
+                              .at(0)
+                              .toObject()
+                              .value(QStringLiteral("color"))
+                              .toString());
+        ctx.Check(element.value(QStringLiteral("strokeColor")).toString() == QStringLiteral("#ff0000") &&
+                      custom.value(QStringLiteral("strokeAlpha")).toInt() == 128 && back.alpha() == 128,
+                  QStringLiteral("A translucent line writes and restores its stroke alpha"),
+                  QStringLiteral("stroke=%1 alpha=%2 back=%3")
+                      .arg(element.value(QStringLiteral("strokeColor")).toString())
+                      .arg(custom.value(QStringLiteral("strokeAlpha")).toInt())
+                      .arg(back.alpha()));
+    }
+
+
     // 线型 / 透明度 / 圆角：Excalidraw 的 dashed / dotted 落到画板笔型，
     // line/text 的 opacity 不再丢，圆角导出为合法的 roundness 对象。
     {

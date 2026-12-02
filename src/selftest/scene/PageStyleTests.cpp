@@ -114,6 +114,18 @@ void selftest::RunPageStyleTests(Context& ctx)
     } else {
         ctx.Check(false, QStringLiteral("The SVG file reads back"), styledSvg);
     }
+    // SVG 也要接收页序：批量导出第 2 / 3 页时页脚写的是真页码，不是固定的 1 / 1。
+    const QString numberedSvg = QDir(dir).filePath(QStringLiteral("numbered.svg"));
+    ctx.Check(ExportWriter::WriteSvg(numberedSvg, &scene, area, 1.0, -1, &error, style, 2, 3),
+              QStringLiteral("Write the SVG with a page number"), error);
+    QFile numberedFile(numberedSvg);
+    if (numberedFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        const QString xml = QString::fromUtf8(numberedFile.readAll());
+        ctx.Check(xml.contains(QStringLiteral("2 / 3")), QStringLiteral("The SVG footer carries the real page number"),
+                  xml.right(600));
+    } else {
+        ctx.Check(false, QStringLiteral("The numbered SVG reads back"), numberedSvg);
+    }
 
     // 有内容的单页：内容整体下移一个页边，页眉页脚不压图。
     CanvasScene contentScene;

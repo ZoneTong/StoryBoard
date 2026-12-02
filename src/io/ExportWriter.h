@@ -35,6 +35,7 @@ class ExportWriter {
     static bool WriteVectorPdf(const QString& path, const QList<VectorPage>& pages, const QString& title,
                                QString* errorOut, const PageStyle& style = PageStyle());
     // SVG 矢量图：单页，坐标按 96 DPI 的像素口径写出，便于再编辑或贴进文档。
+    // index/total 与 WriteImage 同口径：批量导出时页眉页码才能写出 “2 / 5”。
     static bool WriteSvg(const QString& path, CanvasScene* scene, const QRectF& area, qreal scale, int layerId,
-                         QString* errorOut, const PageStyle& style = PageStyle());
+                         QString* errorOut, const PageStyle& style = PageStyle(), int index = 1, int total = 1);
 };
