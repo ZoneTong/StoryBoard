@@ -577,18 +577,49 @@ void AppSettings::EnsureCanvasesDir()
     QDir().mkpath(CanvasesDir());
 }
 
+QStringList AppSettings::RecoveryDirCandidates()
+{
+    // 便携版把 StoryBoard.ini 放在 exe 旁，恢复目录也应跟着配置走；
+    // 旧版本固定写用户配置目录，两个位置都算候选，升级后上一份崩溃备份才找得到。
+    QStringList candidates;
+    const QString configDir = QFileInfo(SettingsFilePath()).absolutePath();
+    if (!configDir.isEmpty()) {
+        candidates.append(QDir::cleanPath(QDir(configDir).filePath(QStringLiteral("recovery"))));
+    }
+    const QString userBase = UserConfigDirectory();
+    const QString userRecovery = userBase.isEmpty()
+                                     ? QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("recovery"))
+                                     : QDir(userBase).filePath(QStringLiteral("recovery"));
+    if (!userRecovery.isEmpty() && !candidates.contains(userRecovery)) {
+        candidates.append(userRecovery);
+    }
+    return candidates;
+}
+
 QString AppSettings::RecoveryDir()
 {
-    const QString base = UserConfigDirectory();
-    if (base.isEmpty()) {
-        return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("recovery"));
+    // 取第一个能建出来的候选：配置文件同级优先，只读安装目录会自然落到用户配置目录。
+    const QStringList candidates = RecoveryDirCandidates();
+    for (const QString& candidate : candidates) {
+        if (candidate.isEmpty()) {
+            continue;
+        }
+        if (!QDir(candidate).exists() && !QDir().mkpath(candidate)) {
+            continue;
+        }
+        if (QFileInfo(candidate).isWritable()) {
+            return candidate;
+        }
     }
-    return QDir(base).filePath(QStringLiteral("recovery"));
+    return candidates.isEmpty() ? QString() : candidates.constFirst();
 }
 
 void AppSettings::EnsureRecoveryDir()
 {
-    QDir().mkpath(RecoveryDir());
+    const QString dir = RecoveryDir();
+    if (!dir.isEmpty()) {
+        QDir().mkpath(dir);
+    }
 }
 
 QString AppSettings::ShapesDir()

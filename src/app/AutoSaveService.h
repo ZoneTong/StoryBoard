@@ -1,10 +1,14 @@
 #pragma once
 
+#include <QAtomicInt>
 #include <QHash>
 #include <QJsonObject>
+#include <QList>
 #include <QObject>
 #include <QThreadPool>
 #include <QTimer>
+#include <atomic>
+#include <memory>
 
 class CanvasSession;
 class MainWindow;
@@ -34,6 +38,10 @@ class AutoSaveService : public QObject {
     // 自检入口：把间隔改成 0 毫秒，下一轮事件循环立即到点。
     void SetIntervalForTest(int milliseconds);
     void TriggerNowForTest() { Fire(); }
+    // 自检入口：让写盘线程在落地前停在闸门上（非空且非 0 时自旋），用来验证取消能叫停在途快照。
+    static void SetWriteGateForTest(std::atomic<int>* gate);
+    // 自检入口：按候选目录汇总可恢复条目（ScanOnStartup 在自检模式里跳过弹窗）。
+    QList<QJsonObject> CollectRecoverableForTest() const { return CollectRecoverable(); }
 
   private:
     struct State {
@@ -43,6 +51,9 @@ class AutoSaveService : public QObject {
         quint64 generation = 0;
         bool dirty = false;
         bool writing = false;
+        // 取消令牌：写盘线程落地前后各查一次；关闭 / 保存 / 丢弃时置位，
+        // 让在途快照作废并自删，不会把已结束的会话又写回恢复目录。
+        std::shared_ptr<QAtomicInt> cancelToken;
     };
 
     void Fire();
@@ -50,6 +61,8 @@ class AutoSaveService : public QObject {
     bool NeedsBackup(const State& state) const;
     void WriteSnapshot(const QString& id, const State& state);
     void OnWritten(const QString& id, quint64 generation, quint64 revision);
+    // 置位当前令牌并换一枚新的：在途写盘作废（并自删），后续写盘照常可用。
+    static void CancelInFlight(State& state);
     void RemoveFiles(const QString& id);
     // 返回需要恢复的条目；同时清理过期文件。
     QList<QJsonObject> CollectRecoverable() const;

@@ -18,11 +18,15 @@
 #include <QMessageBox>
 #include <QPointer>
 #include <QSaveFile>
+#include <QThread>
 #include <QUndoStack>
 
 namespace {
 
 // 恢复文件扩展名：场景本体与元数据成对出现，按会话 uuid 命名。
+// 自检闸门：非空且非 0 时，写盘线程在落地前自旋等待，用于验证取消语义。
+std::atomic<int>* g_writeGateForTest = nullptr;
+
 const char* const SCENE_SUFFIX = ".sbcanvas";
 const char* const META_SUFFIX = ".json";
 const int MAX_AGE_DAYS = 7;
@@ -67,6 +71,7 @@ void AutoSaveService::Watch(CanvasSession* session)
     State state;
     state.session = session;
     state.dirty = session->HasUnsavedChanges();
+    state.cancelToken = std::make_shared<QAtomicInt>(0);
     m_states.insert(id, state);
 
     CanvasScene* scene = session->Scene();
@@ -87,6 +92,8 @@ void AutoSaveService::Watch(CanvasSession* session)
         it->dirty = !clean;
         if (clean) {
             // 回到已保存状态：备份已无意义，立即清掉，别等下一轮。
+            // 在途快照一起作废，否则它落盘后会把这页重新写进恢复目录。
+            CancelInFlight(*it);
             RemoveFiles(id);
             it->backedUpRevision = it->contentRevision;
         }
@@ -101,8 +108,13 @@ void AutoSaveService::Forget(CanvasSession* session)
         return;
     }
     const QString id = session->RecoveryId();
+    auto it = m_states.find(id);
+    if (it != m_states.end()) {
+        // 关标签 / 丢弃改动时可能正有一份快照在写：先作废它，再删已有文件。
+        CancelInFlight(*it);
+        m_states.erase(it);
+    }
     RemoveFiles(id);
-    m_states.remove(id);
     Evaluate();
 }
 
@@ -112,8 +124,11 @@ void AutoSaveService::MarkSaved(CanvasSession* session)
         return;
     }
     const QString id = session->RecoveryId();
-    RemoveFiles(id);
     auto it = m_states.find(id);
+    if (it != m_states.end()) {
+        CancelInFlight(*it);
+    }
+    RemoveFiles(id);
     if (it != m_states.end()) {
         it->dirty = session->HasUnsavedChanges();
         it->backedUpRevision = it->contentRevision;
@@ -123,11 +138,30 @@ void AutoSaveService::MarkSaved(CanvasSession* session)
 
 void AutoSaveService::ForgetAll()
 {
+    for (State& state : m_states) {
+        // 关窗路径：在途写盘必须先作废，否则 waitForDone 之后文件又冒出来。
+        CancelInFlight(state);
+    }
     for (const State& state : std::as_const(m_states)) {
         RemoveFiles(state.session ? state.session->RecoveryId() : QString());
     }
     m_states.clear();
     m_timer.stop();
+}
+
+void AutoSaveService::CancelInFlight(State& state)
+{
+    if (state.cancelToken) {
+        state.cancelToken->storeRelaxed(1);
+    }
+    state.cancelToken = std::make_shared<QAtomicInt>(0);
+    // 被作废的写盘不会再回调 OnWritten，这里自己把"在写"放下，否则这页从此不再备份。
+    state.writing = false;
+}
+
+void AutoSaveService::SetWriteGateForTest(std::atomic<int>* gate)
+{
+    g_writeGateForTest = gate;
 }
 
 void AutoSaveService::SetIntervalForTest(int milliseconds)
@@ -208,12 +242,28 @@ void AutoSaveService::WriteSnapshot(const QString& id, const State& state)
 
     const quint64 generation = state.generation;
     const quint64 revision = state.contentRevision;
+    // 令牌随状态共享指针复制进线程池任务：关闭 / 保存时主线程置位即可叫停在途写盘。
+    const std::shared_ptr<QAtomicInt> cancelToken = state.cancelToken;
     QPointer<AutoSaveService> guard(this);
-    m_pool.start([guard, id, generation, revision, scenePath, metaPath, sceneJson, meta]() {
+    m_pool.start([guard, cancelToken, id, generation, revision, scenePath, metaPath, sceneJson, meta]() {
+        const auto cancelled = [&cancelToken]() { return cancelToken && cancelToken->loadRelaxed() != 0; };
+        if (cancelled()) {
+            return;
+        }
+        while (g_writeGateForTest && g_writeGateForTest->load(std::memory_order_relaxed) != 0) {
+            QThread::msleep(2);
+        }
         const QByteArray sceneBytes = QJsonDocument(sceneJson).toJson(QJsonDocument::Compact);
         const QByteArray metaBytes = QJsonDocument(meta).toJson(QJsonDocument::Compact);
         const bool sceneOk = WriteAtomically(scenePath, sceneBytes);
         const bool metaOk = sceneOk && WriteAtomically(metaPath, metaBytes);
+        if (cancelled()) {
+            // 写盘期间被取消（关标签 / 保存 / 丢改动）：把刚落下的这对文件收掉，
+            // 免得下一轮启动又把已经结束的会话列成"可恢复"。
+            QFile::remove(scenePath);
+            QFile::remove(metaPath);
+            return;
+        }
         if (!sceneOk || !metaOk) {
             qWarning("auto-save failed for %s", qUtf8Printable(id));
         }
@@ -248,49 +298,59 @@ void AutoSaveService::RemoveFiles(const QString& id)
     if (id.isEmpty()) {
         return;
     }
-    const QString dir = AppSettings::RecoveryDir();
-    QDir(dir).remove(id + QString::fromLatin1(SCENE_SUFFIX));
-    QDir(dir).remove(id + QString::fromLatin1(META_SUFFIX));
+    // 新快照写在首个可写候选里，旧版本可能在另一个候选里留了同名残片：两个都要清。
+    for (const QString& candidate : AppSettings::RecoveryDirCandidates()) {
+        if (candidate.isEmpty()) {
+            continue;
+        }
+        QDir dir(candidate);
+        dir.remove(id + QString::fromLatin1(SCENE_SUFFIX));
+        dir.remove(id + QString::fromLatin1(META_SUFFIX));
+    }
 }
 
 QList<QJsonObject> AutoSaveService::CollectRecoverable() const
 {
     QList<QJsonObject> result;
-    const QString dirPath = AppSettings::RecoveryDir();
-    QDir dir(dirPath);
-    if (!dir.exists()) {
-        return result;
-    }
     const QDateTime now = QDateTime::currentDateTime();
-    const QStringList metas = dir.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
-    for (const QString& name : metas) {
-        const QString path = dir.filePath(name);
-        QFile file(path);
-        if (!file.open(QIODevice::ReadOnly)) {
+    QStringList seenIds;
+    // 配置同级与用户配置目录都可能有一份，按 id 去重，先出现的优先。
+    for (const QString& dirPath : AppSettings::RecoveryDirCandidates()) {
+        QDir dir(dirPath);
+        if (!dir.exists()) {
             continue;
         }
-        const QJsonObject meta = QJsonDocument::fromJson(file.readAll()).object();
-        file.close();
-        const QString id = meta.value(QStringLiteral("sessionUuid")).toString();
-        if (id.isEmpty()) {
-            continue;
+        const QStringList metas = dir.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
+        for (const QString& name : metas) {
+            const QString path = dir.filePath(name);
+            QFile file(path);
+            if (!file.open(QIODevice::ReadOnly)) {
+                continue;
+            }
+            const QJsonObject meta = QJsonDocument::fromJson(file.readAll()).object();
+            file.close();
+            const QString id = meta.value(QStringLiteral("sessionUuid")).toString();
+            if (id.isEmpty() || seenIds.contains(id)) {
+                continue;
+            }
+            const QString scenePath = dir.filePath(id + QString::fromLatin1(SCENE_SUFFIX));
+            const QFileInfo info(scenePath);
+            if (!info.exists()) {
+                // 只剩元数据：没有可恢复内容，清掉这对残片。
+                dir.remove(name);
+                continue;
+            }
+            const QDateTime savedAt = info.lastModified();
+            if (savedAt.isValid() && savedAt.daysTo(now) > MAX_AGE_DAYS) {
+                dir.remove(name);
+                dir.remove(scenePath);
+                continue;
+            }
+            seenIds.append(id);
+            QJsonObject entry = meta;
+            entry.insert(QStringLiteral("_scenePath"), scenePath);
+            result.append(entry);
         }
-        const QString scenePath = dir.filePath(id + QString::fromLatin1(SCENE_SUFFIX));
-        const QFileInfo info(scenePath);
-        if (!info.exists()) {
-            // 只剩元数据：没有可恢复内容，清掉这对残片。
-            dir.remove(name);
-            continue;
-        }
-        const QDateTime savedAt = info.lastModified();
-        if (savedAt.isValid() && savedAt.daysTo(now) > MAX_AGE_DAYS) {
-            dir.remove(name);
-            dir.remove(scenePath);
-            continue;
-        }
-        QJsonObject entry = meta;
-        entry.insert(QStringLiteral("_scenePath"), scenePath);
-        result.append(entry);
     }
     return result;
 }

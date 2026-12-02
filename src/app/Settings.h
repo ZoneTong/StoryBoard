@@ -92,10 +92,12 @@ class AppSettings {
     static QString DefaultCanvasesDir();
     static QString CanvasesDir();
     static void EnsureCanvasesDir();
-    // 自定义图形模板目录：与 StoryBoard.ini 同级，固定叫 shapes。
-    // 未保存改动临时备份目录：配置目录同级的 recovery/（便携版跟着配置走）。
+    // 未保存改动临时备份目录：配置文件同级优先（便携版跟着配置走），其次是用户配置目录。
+    // 两个候选都要扫：旧版本只写用户配置目录，升级后那批残片仍要能被发现。
+    static QStringList RecoveryDirCandidates();
     static QString RecoveryDir();
     static void EnsureRecoveryDir();
+    // 自定义图形模板目录：与 StoryBoard.ini 同级，固定叫 shapes。
     static QString ShapesDir();
     // 程序部署目录（可执行文件所在目录）下的 shapes 子目录，便携版可直接往里放模板。
     static QString BundledShapesDir();
