@@ -110,7 +110,7 @@ void TextAttributes::SetTextFormat(const QString& text, const QFont& font, const
 
 TextAttributesState TextAttributes::TextAttributeState() const
 {
-    return TextAttributesState{m_text, m_font, m_color, m_baseSize, m_align, m_vertical};
+    return TextAttributesState{m_text, m_font, m_color, m_baseSize, m_align, m_vertical, m_alignExplicit};
 }
 
 void TextAttributes::ApplyTextAttributeState(const TextAttributesState& state)
@@ -119,7 +119,9 @@ void TextAttributes::ApplyTextAttributeState(const TextAttributesState& state)
     m_font = NormalizedFont(state.font);
     m_color = NormalizedColor(state.color);
     m_align = state.align;
-    m_alignExplicit = true;
+    // 显式与否随状态一起来：撤销一次"容器文字自动居中"不能把用户的左 / 右对齐判成没选过，
+    // 反过来也不能把从没选过的对齐洗成显式。
+    m_alignExplicit = state.alignExplicit;
     m_vertical = state.vertical;
     m_baseSize = state.baseSize.isEmpty() ? Measure(m_text, m_font, m_vertical) : state.baseSize;
     TextChanged();
@@ -136,6 +138,9 @@ void TextAttributes::WriteTextJson(QJsonObject& json) const
     json.insert(QStringLiteral("underline"), m_font.underline());
     json.insert(QStringLiteral("strikeOut"), m_font.strikeOut());
     json.insert(QStringLiteral("textAlign"), AlignKey(m_align));
+    // 对齐是"用户选的"还是"容器文字兜底居中"必须落盘，否则重载后容器文字会把
+    // 用户显式选过的对齐重新当成未选过。
+    json.insert(QStringLiteral("textAlignExplicit"), m_alignExplicit);
     json.insert(QStringLiteral("vertical"), m_vertical);
     json.insert(QStringLiteral("baseWidth"), m_baseSize.width());
     json.insert(QStringLiteral("baseHeight"), m_baseSize.height());
@@ -159,7 +164,10 @@ void TextAttributes::ReadTextJson(const QJsonObject& json, TextAlign fallbackAli
         m_color = QColor(30, 41, 59);
     }
 
-    m_alignExplicit = json.contains(QStringLiteral("textAlign"));
+    // 有键按键；旧文件没有这个键，但写了 textAlign 的说明当年由设置器写入（显式），
+    // 只有两者都没有才是纯兜底值。
+    m_alignExplicit =
+        json.value(QStringLiteral("textAlignExplicit")).toBool(json.contains(QStringLiteral("textAlign")));
     m_align = AlignFromKey(json.value(QStringLiteral("textAlign")).toString(), fallbackAlign);
     m_vertical = json.value(QStringLiteral("vertical")).toBool(false);
 

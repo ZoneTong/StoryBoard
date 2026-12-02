@@ -111,10 +111,13 @@ void PropertiesPanel::ApplyTextAlign(int align)
     }
     const TextAlign mode = static_cast<TextAlign>(align);
     ChangeSelectedTexts(tr("Align text"), [mode](TextItemState& state) {
-        if (state.align == mode) {
+        if (state.align == mode && state.alignExplicit) {
             return;
         }
         state.align = mode;
+        // 面板点选即"用户显式选过"：这个标记要跟着状态进撤销栈和画布 JSON，
+        // 否则容器文字下次刷新排版又会把对齐拉回居中。
+        state.alignExplicit = true;
     });
 }
 

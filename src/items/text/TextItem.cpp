@@ -250,6 +250,7 @@ TextItemState TextItem::State() const
     result.baseSize = text.baseSize;
     result.align = text.align;
     result.vertical = text.vertical;
+    result.alignExplicit = text.alignExplicit;
     result.pos = pos();
     result.size = ContentSize();
     return result;
@@ -257,8 +258,8 @@ TextItemState TextItem::State() const
 
 void TextItem::ApplyState(const TextItemState& state)
 {
-    ApplyTextAttributeState(
-        TextAttributesState{state.text, state.font, state.color, state.baseSize, state.align, state.vertical});
+    ApplyTextAttributeState(TextAttributesState{state.text, state.font, state.color, state.baseSize, state.align,
+                                                state.vertical, state.alignExplicit});
     setPos(state.pos);
     SetContentSize(state.size.isEmpty() ? TextNaturalSize() : state.size);
     update();

@@ -106,9 +106,15 @@ void selftest::RunTextLayoutTests(Context& ctx)
         const TextItemState before = item->State();
         TextItemState after = before;
         after.align = TextAlign::CENTER;
+        after.alignExplicit = true;
         undo.push(new TextItemCommand(&scene, item, before, after, QStringLiteral("Align text")));
         undo.undo();
         ctx.Check(item->TextAlignMode() == TextAlign::LEFT, QStringLiteral("The alignment change can be undone"));
+        // 显式标记必须跟着撤销 / 重做走：重做后仍算"用户选过"，撤销后回到未显式。
+        undo.redo();
+        const TextItemState redone = item->State();
+        ctx.Check(redone.align == TextAlign::CENTER && redone.alignExplicit,
+                  QStringLiteral("The explicit alignment flag survives redo"));
     }
 
     // 6) 离屏渲染一遍竖排，确认绘制路径真的跑通并落下深色像素。

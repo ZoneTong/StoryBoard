@@ -20,11 +20,12 @@ struct TextAttributesState {
     QSizeF baseSize;
     TextAlign align = TextAlign::LEFT;
     bool vertical = false;
+    bool alignExplicit = false;
 
     bool operator==(const TextAttributesState& other) const
     {
         return text == other.text && font == other.font && color == other.color && baseSize == other.baseSize &&
-               align == other.align && vertical == other.vertical;
+               align == other.align && vertical == other.vertical && alignExplicit == other.alignExplicit;
     }
     bool operator!=(const TextAttributesState& other) const { return !(*this == other); }
 };
@@ -40,11 +41,13 @@ struct TextItemState {
     QSizeF baseSize;
     TextAlign align = TextAlign::LEFT;
     bool vertical = false;
+    bool alignExplicit = false;
 
     bool operator==(const TextItemState& other) const
     {
         return text == other.text && font == other.font && color == other.color && pos == other.pos &&
-               size == other.size && baseSize == other.baseSize && align == other.align && vertical == other.vertical;
+               size == other.size && baseSize == other.baseSize && align == other.align && vertical == other.vertical &&
+               alignExplicit == other.alignExplicit;
     }
     bool operator!=(const TextItemState& other) const { return !(*this == other); }
 };
@@ -73,7 +76,7 @@ class TextAttributes {
     void ApplyTextAttributeState(const TextAttributesState& state);
 
     // JSON 键沿用 text / color / fontFamily / fontSize / fontWeight / italic /
-    // underline / strikeOut / baseWidth / baseHeight，另有 textAlign / vertical；
+    // underline / strikeOut / baseWidth / baseHeight，另有 textAlign / textAlignExplicit / vertical；
     // 旧画布不需要迁移，缺 textAlign 时按调用方给的兜底值。
     void WriteTextJson(QJsonObject& json) const;
     void ReadTextJson(const QJsonObject& json, TextAlign fallbackAlign = TextAlign::LEFT);

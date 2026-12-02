@@ -626,14 +626,26 @@ void CanvasView::mouseDoubleClickEvent(QMouseEvent* event)
                     event->accept();
                     return;
                 }
-                containerText = new TextItem();
-                containerText->SetTextFormat(tr("Text"), TextItem::DefaultFont(), QColor(30, 41, 59));
-                containerText->SetContainerUid(canvasItem->Uid());
+                // 空正文 + 草稿挂场景，与文字工具同一条通道：输入非空才补 "Add text" 记录，
+                // Esc / 空提交由编辑器自己 removeItem + delete。旧实现预填 tr("Text") 并立刻
+                // AddItemsWithUndo，双击后按 Esc 会白留一行 "Text" 和一条撤销记录。
+                auto* draft = new TextItem();
+                draft->SetTextFormat(QString(), TextItem::DefaultFont(), QColor(30, 41, 59));
+                draft->SetContainerUid(canvasItem->Uid());
                 const QRectF container = canvasItem->mapRectToScene(canvasItem->ContentRect());
-                const QSizeF size = containerText->ContainerLayoutSize(container.width());
-                containerText->SetContentSize(size);
-                containerText->setPos(QPointF(container.left(), container.center().y() - size.height() / 2.0));
-                m_scene->AddItemsWithUndo({containerText}, tr("Add text"));
+                const QSizeF size = draft->ContainerLayoutSize(container.width());
+                draft->SetContentSize(size);
+                draft->setPos(QPointF(container.left(), container.center().y() - size.height() / 2.0));
+                m_scene->AttachItem(draft);
+                m_scene->clearSelection();
+                draft->setSelected(true);
+                if (!BeginNewTextEdit(draft)) {
+                    m_scene->removeItem(draft);
+                    delete draft;
+                    setFocus();
+                }
+                event->accept();
+                return;
             }
             m_scene->clearSelection();
             containerText->setSelected(true);
