@@ -72,26 +72,17 @@ bool KnifeFromPath(const QPainterPath& path, Knife* out)
 }
 
 // 收集切刀几何（场景坐标）：直线图元取 outlineShape 的线段，曲线取中心线。
-// 需求 21：曲线同时返回完整轨迹路径，供按轨迹切分使用。
-bool CollectKnife(CanvasItem* item, Knife* out, QPainterPath* trajectoryPath)
+bool CollectKnife(CanvasItem* item, Knife* out)
 {
     if (auto* curve = dynamic_cast<LineAbstractItem*>(item)) {
-        const QPainterPath scenePath = curve->mapToScene(curve->OutlineShape());
-        if (trajectoryPath) {
-            *trajectoryPath = scenePath;
-        }
-        return KnifeFromPath(scenePath, out);
+        return KnifeFromPath(curve->mapToScene(curve->OutlineShape()), out);
     }
     if (auto* shape = dynamic_cast<ShapeAbstractItem*>(item)) {
         // 多边形按内部图层切开（见下方分支），普通闭合图形的轮廓整体当刀线。
         if (PolygonAccess::As(item)) {
             return false;
         }
-        const QPainterPath scenePath = shape->mapToScene(shape->OutlineShape());
-        if (trajectoryPath) {
-            *trajectoryPath = scenePath;
-        }
-        return KnifeFromPath(scenePath, out);
+        return KnifeFromPath(shape->mapToScene(shape->OutlineShape()), out);
     }
     return false;
 }
@@ -256,7 +247,6 @@ bool Apply(CanvasScene* scene, const QString& commandText)
     }
     Knife knife;
     CanvasItem* knifeItem = nullptr;
-    QPainterPath knifeTrajectory;
     bool trajectoryKnife = false;
     struct Target {
         CanvasItem* item = nullptr;
@@ -274,7 +264,7 @@ bool Apply(CanvasScene* scene, const QString& commandText)
             if (!target.fill.isEmpty()) {
                 targets.append(target);
             }
-        } else if (IsKnifeItem(item) && !knifeItem && CollectKnife(item, &knife, &knifeTrajectory)) {
+        } else if (IsKnifeItem(item) && !knifeItem && CollectKnife(item, &knife)) {
             knifeItem = item;
             // 刀线全部是曲线族：弧线、正弦的轨迹是弯的，统一按轨迹条带切。
             trajectoryKnife = true;
@@ -284,19 +274,15 @@ bool Apply(CanvasScene* scene, const QString& commandText)
         return false;
     }
     // 需求 21：直线刀线沿用"端点切向延伸到画布边界"的半区切法，切口是笔直
-    // 的直线；曲线刀线按完整轨迹切——沿刀线中心线取一条与刀线同宽的条带，
+    // 的直线；曲线刀线按完整轨迹切——沿刀线取一条与可见笔迹同宽的条带，
     // 从被切填充里挖掉条带后按互不相连拆块，切口贴合曲线走向。
     QList<QPainterPath> regions;
     QPainterPath knifeBand;
     if (trajectoryKnife) {
-        auto* curveKnife = dynamic_cast<LineAbstractItem*>(knifeItem);
-        auto* shapeKnife = dynamic_cast<ShapeAbstractItem*>(knifeItem);
-        QPainterPathStroker stroker;
-        stroker.setWidth(
-            qMax<qreal>(1.0, curveKnife ? curveKnife->StrokeWidth() : (shapeKnife ? shapeKnife->StrokeWidth() : 1.0)));
-        stroker.setCapStyle(Qt::RoundCap);
-        stroker.setJoinStyle(Qt::RoundJoin);
-        knifeBand = stroker.createStroke(knifeTrajectory);
+        // 带宽必须取"可见笔迹"：基坐标按真实笔宽描边、再按内容尺寸缩放并镜像后的轮廓
+        // （PaintedShape 与遮挡 / 命中同一条链）。直接对已缩放的场景中心线按未缩放笔宽
+        // 描边，放大或缩小过的刀会切出与画面线宽不符的缝。
+        knifeBand = knifeItem->mapToScene(knifeItem->PaintedShape());
         if (knifeBand.isEmpty()) {
             return false;
         }
