@@ -3,6 +3,7 @@
 #include "app/CanvasSession.h"
 #include "app/DocumentController.h"
 #include "app/LifecycleLog.h"
+#include "app/PathUtils.h"
 #include "app/Settings.h"
 #include "canvas/CanvasView.h"
 #include "items/CanvasItem.h"
@@ -205,8 +206,10 @@ CanvasSession* CanvasTabsController::FindByPath(const QString& path) const
     if (path.isEmpty()) {
         return nullptr;
     }
+    // 同一个文件可能以相对路径、不同大小写或带 /./ 的写法进来，逐字符相等会把它们
+    // 当成两个文件开两个标签；统一走 PathUtils 的 canonical + 平台大小写口径。
     for (CanvasSession* session : m_sessions) {
-        if (session && session->FilePath() == path) {
+        if (session && PathUtils::SamePath(session->FilePath(), path)) {
             return session;
         }
     }

@@ -1,6 +1,7 @@
 #include "app/Settings.h"
 
 #include "app/I18n.h"
+#include "app/PathUtils.h"
 
 #include <QCoreApplication>
 #include <QDesktopServices>
@@ -497,16 +498,12 @@ void AppSettings::RememberRecent(const QString& path)
     if (absolute.isEmpty()) {
         return;
     }
-    // 同一文件重复打开只留一条；比较用绝对路径，Windows 上大小写不敏感。
+    // 同一文件重复打开只留一条；比较走 PathUtils（canonical + 平台大小写口径），
+    // 相对路径、不同大小写、带 /./ 的写法不会再各占一条。
     QStringList filtered;
     filtered.reserve(recentCanvases.size());
     for (const QString& entry : recentCanvases) {
-#ifdef Q_OS_WIN
-        const bool same = entry.compare(absolute, Qt::CaseInsensitive) == 0;
-#else
-        const bool same = entry == absolute;
-#endif
-        if (!same) {
+        if (!PathUtils::SamePath(entry, absolute)) {
             filtered.append(entry);
         }
     }
@@ -526,12 +523,7 @@ void AppSettings::ReplaceRecent(const QString& oldPath, const QString& newPath)
     }
     // 改名 / 迁移都发生在“这一条已经存在”的前提下：只换内容，不改变列表顺序。
     for (QString& entry : recentCanvases) {
-#ifdef Q_OS_WIN
-        const bool same = entry.compare(oldAbsolute, Qt::CaseInsensitive) == 0;
-#else
-        const bool same = entry == oldAbsolute;
-#endif
-        if (same) {
+        if (PathUtils::SamePath(entry, oldAbsolute)) {
             entry = newAbsolute;
         }
     }

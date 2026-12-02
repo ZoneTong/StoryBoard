@@ -5,6 +5,7 @@
 #include "app/CanvasSession.h"
 #include "app/CanvasTabsController.h"
 #include "app/LifecycleLog.h"
+#include "app/PathUtils.h"
 #include "app/Settings.h"
 #include "app/TestMode.h"
 #include "canvas/CanvasView.h"
@@ -432,27 +433,6 @@ bool DocumentController::SaveCanvasAs()
 std::function<bool(const QString&, QString*)> DocumentController::s_renamePrompt;
 std::function<bool(int)> DocumentController::s_migrateConfirm;
 
-namespace {
-
-#ifdef Q_OS_WIN
-constexpr Qt::CaseSensitivity PATH_CASE = Qt::CaseInsensitive;
-#else
-constexpr Qt::CaseSensitivity PATH_CASE = Qt::CaseSensitive;
-#endif
-
-// 绝对路径比较：Windows 上大小写不敏感，Linux / macOS 区分。
-bool SamePath(const QString& left, const QString& right)
-{
-    if (left.isEmpty() || right.isEmpty()) {
-        return false;
-    }
-    const QString a = QDir::cleanPath(QFileInfo(left).absoluteFilePath());
-    const QString b = QDir::cleanPath(QFileInfo(right).absoluteFilePath());
-    return a.compare(b, PATH_CASE) == 0;
-}
-
-} // namespace
-
 void DocumentController::SetMigrateConfirmForTest(std::function<bool(int)> confirm)
 {
     s_migrateConfirm = std::move(confirm);
@@ -462,7 +442,7 @@ void DocumentController::MigrateCanvasesDirectory(const QString& fromDir, const 
 {
     const QString from = QFileInfo(fromDir).absoluteFilePath();
     const QString to = QFileInfo(toDir).absoluteFilePath();
-    if (from.isEmpty() || to.isEmpty() || SamePath(from, to) || !QDir(from).exists()) {
+    if (from.isEmpty() || to.isEmpty() || PathUtils::SamePath(from, to) || !QDir(from).exists()) {
         return;
     }
     const int entryCount = QDir(from).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).size();
@@ -635,7 +615,7 @@ bool DocumentController::RenameCanvas(CanvasSession* session, const QString& raw
     if (target == QFileInfo(oldPath).absoluteFilePath()) {
         return true;
     }
-    if (QFileInfo::exists(target) && !SamePath(target, oldPath)) {
+    if (QFileInfo::exists(target) && !PathUtils::SamePath(target, oldPath)) {
         return fail(MainWindow::tr("A canvas file with this name already exists."));
     }
     if (!MoveCanvasFile(oldPath, target, errorOut)) {
@@ -650,7 +630,7 @@ bool DocumentController::RenameCanvas(CanvasSession* session, const QString& raw
     if (m_window->m_tabs) {
         m_window->m_tabs->UpdateTabLabel(session);
     }
-    if (SamePath(m_window->m_settings.lastCanvasPath, oldPath)) {
+    if (PathUtils::SamePath(m_window->m_settings.lastCanvasPath, oldPath)) {
         m_window->m_settings.lastCanvasPath = absoluteTarget;
     }
     m_window->m_settings.ReplaceRecent(oldPath, absoluteTarget);
