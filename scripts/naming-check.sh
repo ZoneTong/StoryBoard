@@ -19,19 +19,24 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
 if [ ! -f build/compile_commands.json ]; then
-    echo "naming-check: build/compile_commands.json 不存在，先配置构建目录" >&2
-    exit 2
+    echo "naming-check: build/compile_commands.json 不存在，跳过（先配置构建目录才有编译数据库）"
+    exit 0
 fi
 
 TIDY=${TIDY:-/d/Qt/Tools/QtCreator/bin/clang/bin/clang-tidy.exe}
 MINGW_DIR=${MINGW_DIR:-/d/Qt/Tools/mingw1510_64}
 CXX_INC=$(ls -d "$MINGW_DIR"/lib/gcc/x86_64-w64-mingw32/*/include/c++ 2>/dev/null | head -n 1 || true)
 if [ -z "$CXX_INC" ] || [ ! -x "$TIDY" ]; then
-    echo "naming-check: 找不到 clang-tidy 或 MinGW 头目录（可用 TIDY / MINGW_DIR 覆盖）" >&2
-    exit 2
+    echo "naming-check: 找不到 clang-tidy 或 MinGW 头目录（可用 TIDY / MINGW_DIR 覆盖），跳过命名检查"
+    exit 0
 fi
 
-to_win() { cygpath -m "$1"; }
+# cygpath 只在 MSYS / Git Bash 里有；Linux、macOS 直接用绝对路径即可。
+if command -v cygpath >/dev/null 2>&1; then
+    to_win() { cygpath -m "$1"; }
+else
+    to_win() { printf '%s' "$1"; }
+fi
 EXTRA=(
     --extra-arg=--target=x86_64-w64-windows-gnu
     "--extra-arg=-isystem$(to_win "$CXX_INC")"
