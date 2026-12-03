@@ -8,7 +8,7 @@
 
 特色能力在前，文件、视图与设置合并放末尾；快捷键见「快捷键」。
 
-- **常见图形与曲线**：工具栏与插入菜单提供 18 种图形和直线、箭头、花括号、弧线、正弦波，插入后可调大小、半轴、角度与描线。把 `.sbcanvas` 放进配置目录的 `shapes` 子目录即成自定义图形，随包附 25 个儿童简笔画。
+- **常见图形与曲线**：工具栏与插入菜单提供 17 种图形和直线、箭头、花括号、弧线、正弦波，插入后可调大小、半轴、角度与描线。把 `.sbcanvas` 放进配置目录的 `shapes` 子目录即成自定义图形，随包附 25 个儿童简笔画。
   ![工具栏上的常见图形按钮](docs/shape-toolbar.png)
 - **画笔与闭合**：画笔按描线样式画曲线，只按自己画过的轨迹成形，不吸附旁边的图元；`Ctrl+Shift+B` 简化拐点。收笔与已有轨迹相交、或首尾靠拢才算闭合，相交时按交点切出轨迹真正围出的那一环——环外的引线与尾巴不进填充区，交点也不留残线；两种闭合法都成立时取面积大的那个（圈内再画小圈仍取外圈）。结果按中心线内域转成多边形，只留外轮廓，填充为「无」时只不填色。
 - **文字与排版**：`T`（插入菜单「插入文字…」）在当前光标处内联输入，文字可绑定图形随容器折行，支持下划线、删除线、对齐与竖排；拐点可拖旋钮逐个改，旋钮只挑较尖的拐点、彼此留足间距，外框缩放方块与之重叠时优先认顶点。
@@ -174,7 +174,7 @@ QT_QPA_PLATFORM=offscreen ./build/bin/$APP --self-test build/selftest.txt
 | 项目 | 约定 |
 | --- | --- |
 | 代码规模 | 新 `.cpp` 按 `cloc` 控制在 500 行内；界面或控件类（`QWidget` 子类）800 行内，超限按职责拆分 |
-| 格式化 | 以根目录 `.clang-format` 为准（4 空格、120 列、函数大括号换行）；提交前统一格式化 |
+| 格式化 | 以根目录 `.clang-format` 为准（4 空格、120 列、函数大括号换行、枚举值一行一个）；统一用 clang-format 18.1.8，提交前跑 `scripts/check-format.sh` |
 | 命名检查 | `.clang-tidy` 只启用 `readability-identifier-naming`；`scripts/naming-check.sh` 可查指定文件或暂存改动，`.githooks/pre-commit` 随提交自动跑 |
 | 快捷键 | 一个动作一个主键，标准键可作副键；新动作按「文件 → 视图 → 编辑 → 插入 → 帮助」插入 |
 | 翻译 | `translations/*.ts` 手工维护，不直接跑 `lupdate`；`scripts/check-translations.py` 只读对账条目；打 tag 前先跑 `scripts/check-translation-coverage.py`，从源码串反推缺口并补齐再打包 |
@@ -196,8 +196,9 @@ Qt 虚函数覆盖、`signals` 与同名类型冲突的成员函数（`canvasSce
 
 ```bash
 find src -type f \( -name '*.cpp' -o -name '*.h' \) -print0 | xargs -0 clang-format -i
+bash scripts/check-format.sh               # 提交前格式对账（参考版本 clang-format 18.1.8）
 bash scripts/naming-check.sh src/ArcItem.cpp
-git config core.hooksPath .githooks        # 让命名检查随提交自动跑
+git config core.hooksPath .githooks        # 让格式与命名检查随提交自动跑
 ```
 
 用 `--fix` 改名时逐个 TU 串行，避免并行写同一头文件。
