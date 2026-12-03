@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# 提交前命名检查：只对暂存的 .cpp 跑 .clang-tidy 的 readability-identifier-naming。
-# 跳过：SKIP_NAMING_CHECK=1 git commit ...
+# 提交前检查：格式（scripts/check-format.sh）与命名（scripts/naming-check.sh）。
+# 跳过：SKIP_FORMAT_CHECK=1 / SKIP_NAMING_CHECK=1 git commit ...
 set -uo pipefail
 ROOT=$(git rev-parse --show-toplevel)
+bash "$ROOT/scripts/check-format.sh" || exit 1
 exec bash "$ROOT/scripts/naming-check.sh"
