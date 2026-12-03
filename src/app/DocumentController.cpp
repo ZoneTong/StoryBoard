@@ -434,12 +434,12 @@ bool DocumentController::SaveCanvasAs()
     return SaveToFile(path);
 }
 
-std::function<bool(const QString&, QString*)> DocumentController::s_renamePrompt;
-std::function<bool(int)> DocumentController::s_migrateConfirm;
+std::function<bool(const QString&, QString*)> DocumentController::g_renamePrompt;
+std::function<bool(int)> DocumentController::g_migrateConfirm;
 
 void DocumentController::SetMigrateConfirmForTest(std::function<bool(int)> confirm)
 {
-    s_migrateConfirm = std::move(confirm);
+    g_migrateConfirm = std::move(confirm);
 }
 
 void DocumentController::MigrateCanvasesDirectory(const QString& fromDir, const QString& toDir)
@@ -454,8 +454,8 @@ void DocumentController::MigrateCanvasesDirectory(const QString& fromDir, const 
         return;
     }
     bool confirmed = false;
-    if (s_migrateConfirm) {
-        confirmed = s_migrateConfirm(entryCount);
+    if (g_migrateConfirm) {
+        confirmed = g_migrateConfirm(entryCount);
     } else if (TestMode::IsSelfTestMode()) {
         // 离屏自检不能弹模态框，按已确认处理。
         confirmed = true;
@@ -570,7 +570,7 @@ int DocumentController::RelocateCanvasPaths(const QString& fromDir, const QStrin
 
 void DocumentController::SetRenamePromptForTest(std::function<bool(const QString&, QString*)> prompt)
 {
-    s_renamePrompt = std::move(prompt);
+    g_renamePrompt = std::move(prompt);
 }
 
 void DocumentController::PromptRenameCanvas()
@@ -591,8 +591,8 @@ void DocumentController::PromptRenameCanvas()
 
 bool DocumentController::PromptRenameName(const QString& current, QString* nameOut)
 {
-    if (s_renamePrompt) {
-        return s_renamePrompt(current, nameOut);
+    if (g_renamePrompt) {
+        return g_renamePrompt(current, nameOut);
     }
     bool accepted = false;
     const QString value = QInputDialog::getText(m_window, MainWindow::tr("Rename canvas"),

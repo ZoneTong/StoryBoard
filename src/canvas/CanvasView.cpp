@@ -97,7 +97,7 @@ CanvasView::CanvasView(CanvasScene* scene, QWidget* parent) : QGraphicsView(scen
             [this](GroupFailureReason reason) { emit statusMessage(GroupFailureReasonText(reason)); });
     // 场景层的规则拒绝（组内成员单独换层）走同一路状态栏文案，由 MainWindow 统一限时显示。
     connect(scene, &CanvasScene::statusMessage, this, [this](const QString& message) { emit statusMessage(message); });
-    connect(scene, &CanvasScene::bindingHighlightChanged, this, [this] { viewport()->update(); });
+    connect(scene, &CanvasScene::BindingHighlightChanged, this, [this] { viewport()->update(); });
 
     UpdateCursor();
 }

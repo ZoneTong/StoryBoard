@@ -382,7 +382,7 @@ void CanvasScene::SetBindingHighlight(CanvasItem* item)
         return;
     }
     m_bindingHighlight = item;
-    emit bindingHighlightChanged();
+    emit BindingHighlightChanged();
 }
 
 QPointF CanvasScene::AttachmentPoint(const CanvasItem* target, const QPointF& from, qreal gap, qreal focus)

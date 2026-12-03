@@ -348,7 +348,7 @@ class CanvasScene : public QGraphicsScene {
     // 被规则拒绝的编辑操作（目前是组内成员单独换层）的提示文案。
     void statusMessage(const QString& message);
     // 吸附候选变化：视图据此重画高亮框。
-    void bindingHighlightChanged();
+    void BindingHighlightChanged();
 
   protected:
     void drawBackground(QPainter* painter, const QRectF& rect) override;
