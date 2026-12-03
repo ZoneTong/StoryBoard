@@ -102,6 +102,40 @@ def parse_ts() -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
     return pairs, numerus_pairs
 
 
+def split_arguments(arguments: str) -> list[str]:
+    """按顶层逗号切实参；括号、字符串字面量里的逗号不切。"""
+    parts: list[str] = []
+    depth = 0
+    start = 0
+    index = 0
+    while index < len(arguments):
+        char = arguments[index]
+        if char == '"':
+            index += 1
+            while index < len(arguments):
+                if arguments[index] == "\\":
+                    index += 2
+                    continue
+                if arguments[index] == '"':
+                    break
+                index += 1
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        elif char == "," and depth == 0:
+            parts.append(arguments[start:index])
+            start = index + 1
+        index += 1
+    parts.append(arguments[start:])
+    return parts
+
+
+def strip_literals(text: str) -> str:
+    """去掉字面量内容，只留下运算符与括号，用来判断有没有真的三元表达式。"""
+    return LITERAL_RE.sub('""', text)
+
+
 def code_calls() -> list[tuple[str, int, str, str]]:
     calls: list[tuple[str, int, str, str]] = []
     for path in sorted(SRC.rglob("*")):
@@ -111,26 +145,37 @@ def code_calls() -> list[tuple[str, int, str, str]]:
         fallback = dominant_context(path, text)
         for match in CALL_RE.finditer(text):
             qualifier, kind = match.group(1), match.group(2)
-            args = call_arguments(text, match.end() - 1)
-            literals = LITERAL_RE.findall(args)
-            if not literals:
+            arguments = split_arguments(call_arguments(text, match.end() - 1))
+            if not arguments:
                 continue
             if kind == "translate":
-                # translate("上下文", "源串")：第一个字面量是上下文，不是待翻译文本。
-                if len(literals) < 2:
+                # translate("上下文", "源串")：前两个实参分别是上下文与源串。
+                if len(arguments) < 2:
                     continue
-                context = unescape(literals[0])
-                candidates = [unescape("".join(literals[1:]))]
+                context_literals = LITERAL_RE.findall(arguments[0])
+                source_literals = LITERAL_RE.findall(arguments[1])
+                if not context_literals or not source_literals:
+                    continue
+                context = unescape(context_literals[0])
+                candidates = [unescape("".join(source_literals))]
             else:
+                # 只对账第一个实参：.arg() 里的串由各自的 tr() 调用负责，
+                # 把它们拼进来会造出 ts 里不存在的“整句”。
+                source_argument = arguments[0]
+                literals = LITERAL_RE.findall(source_argument)
+                if not literals:
+                    continue
                 if qualifier:
                     context = qualifier
                 elif kind == "uiText":
                     context = "StoryBoard"
                 else:
                     context = fallback or "?"
-                # 三元里的两个串是两个条目，不是拼接："cond ? \"A\" : \"B\""。
+                # 三元里的两个串是两个条目："cond ? \"A\" : \"B\""；问号必须落在
+                # 字面量之外才算三元，否则 "%3?" 这种串会被误拆成两条。
+                ternary = "?" in strip_literals(source_argument)
                 candidates = (
-                    [unescape(literal) for literal in literals] if "?" in args else [unescape("".join(literals))]
+                    [unescape(literal) for literal in literals] if ternary else [unescape("".join(literals))]
                 )
             line = text.count("\n", 0, match.start()) + 1
             for source in candidates:
