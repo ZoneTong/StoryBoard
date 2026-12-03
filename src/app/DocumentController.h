@@ -59,6 +59,6 @@ class DocumentController {
     int RelocateCanvasPaths(const QString& fromDir, const QString& toDir, const QStringList& movedRelativePaths);
 
     MainWindow* m_window = nullptr;
-    static std::function<bool(const QString&, QString*)> g_renamePrompt;
-    static std::function<bool(int)> g_migrateConfirm;
+    static std::function<bool(const QString&, QString*)> s_renamePrompt;
+    static std::function<bool(int)> s_migrateConfirm;
 };

@@ -88,4 +88,7 @@ CheckOptions:
     value: camelBack
   - key: readability-identifier-naming.GlobalVariablePrefix
     value: 'g_'
+  # 类内静态成员沿用 s_ 前缀（clang-tidy 把它算作全局变量，这里单独放过）。
+  - key: readability-identifier-naming.GlobalVariableIgnoredRegexp
+    value: '^s_.*'
 
