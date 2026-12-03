@@ -111,7 +111,7 @@ StoryBoard.exe --export-canvas demo.excalidraw --export-formats png,pdf,svg
 
 ## 构建与运行
 
-要求 Qt 6.5+、C++17、CMake 3.21+；Windows / Linux 验证链为 GCC 15.1（Qt 官方 mingw1510_64），macOS 用 Qt 官方 AppleClang。项目名取仓库根目录名，版本只在 `CMakeLists.txt` 的 `project(... VERSION ...)` 维护，当前 **0.4.10**。
+要求 Qt 6.5+、C++17、CMake 3.21+；Windows / Linux 验证链为 GCC 15.1（Qt 官方 mingw1510_64），macOS 用 Qt 官方 AppleClang。项目名取仓库根目录名，版本只在 `CMakeLists.txt` 的 `project(... VERSION ...)` 维护，当前 **0.4.11**。
 
 源码按文件夹收集：清单在 `STORYBOARD_SOURCE_FOLDERS`，增删文件由 `CONFIGURE_DEPENDS` 自动同步；新增子目录加一行。
 
@@ -119,7 +119,7 @@ Linux / macOS：
 
 ```bash
 QT_DIR=${QT_DIR:-$HOME/Qt/6.12.0/gcc_64}   # macOS 改为 .../macos
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_DIR"
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_PREFIX_PATH="$QT_DIR"
 cmake --build build -j
 ```
 
@@ -128,7 +128,7 @@ Windows（Git Bash / MSYS2，GCC 15 须在 PATH 最前）：
 ```bash
 export PATH="/d/Qt/Tools/mingw1510_64/bin:/d/Qt/6.12.0/mingw_64/bin:$PATH"
 QT_DIR=/d/Qt/6.12.0/mingw_64
-cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_DIR"
+cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_PREFIX_PATH="$QT_DIR"
 cmake --build build -j
 ```
 
@@ -197,6 +197,7 @@ Qt 虚函数覆盖、`signals` 与同名类型冲突的成员函数（`canvasSce
 ```bash
 find src -type f \( -name '*.cpp' -o -name '*.h' \) -print0 | xargs -0 clang-format -i
 bash scripts/check-format.sh               # 提交前格式对账（参考版本 clang-format 18.1.8）
+bash scripts/naming-check.sh [文件...]    # 命名检查，缺 clang-tidy 或 compile_commands.json 时跳过
 bash scripts/naming-check.sh src/ArcItem.cpp
 git config core.hooksPath .githooks        # 让格式与命名检查随提交自动跑
 ```
