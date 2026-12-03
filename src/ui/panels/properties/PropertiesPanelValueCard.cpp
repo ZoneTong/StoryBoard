@@ -95,7 +95,7 @@ PropertiesPanelValueCard::PropertiesPanelValueCard(QWidget* parent) : QWidget(pa
     m_routeCombo->addItem(PropertiesPanel::tr("Polyline"), 1);
     connect(m_routeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int index) {
         if (!m_refreshing && m_routeCombo) {
-            emit routeModeChosen(m_routeCombo->itemData(index).toInt());
+            emit RouteModeChosen(m_routeCombo->itemData(index).toInt());
         }
     });
     routeLayout->addWidget(m_routeCombo, 1);

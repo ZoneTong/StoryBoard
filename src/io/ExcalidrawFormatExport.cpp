@@ -56,7 +56,7 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
     // 图片填充：矩形可以直接还原成 Excalidraw 的 image 元素（图片本身就是矩形框），
     // 其它形状保留原有的“降级为纯色”提示。图片数据可能内联在 item，也可能在根 images 表。
     const QJsonObject imageEntries = document.value(QStringLiteral("images")).toObject();
-    auto ImageDataFor = [&imageEntries](const QJsonObject& item) -> QString {
+    auto imageDataFor = [&imageEntries](const QJsonObject& item) -> QString {
         const QJsonObject inlineFill = item.value(QStringLiteral("fillImage")).toObject();
         if (!inlineFill.isEmpty()) {
             return inlineFill.value(QStringLiteral("data")).toString();
@@ -146,7 +146,7 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
     for (const QJsonValue& value : items) {
         const QJsonObject item = value.toObject();
         const QString kind = item.value(QStringLiteral("kind")).toString();
-        const QString imageData = kind == QStringLiteral("shape") ? ImageDataFor(item) : QString();
+        const QString imageData = kind == QStringLiteral("shape") ? imageDataFor(item) : QString();
         const bool asImageElement =
             !imageData.isEmpty() && item.value(QStringLiteral("shapeType")).toString() == QStringLiteral("rectangle");
         if (!asImageElement && item.value(QStringLiteral("fillImage")).isObject()) {
@@ -381,7 +381,7 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
                 elementIndexById.insert(id, i);
             }
         }
-        auto AppendBound = [&elements, &elementIndexById](const QString& targetId, const QString& boundId,
+        auto appendBound = [&elements, &elementIndexById](const QString& targetId, const QString& boundId,
                                                           const QString& type) {
             const int targetIndex = elementIndexById.value(targetId, -1);
             if (targetIndex < 0 || boundId.isEmpty()) {
@@ -407,12 +407,12 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
             for (const QString& key : {QStringLiteral("startBinding"), QStringLiteral("endBinding")}) {
                 const QString targetId = element.value(key).toObject().value(QStringLiteral("elementId")).toString();
                 if (!targetId.isEmpty()) {
-                    AppendBound(targetId, boundId, QStringLiteral("arrow"));
+                    appendBound(targetId, boundId, QStringLiteral("arrow"));
                 }
             }
             const QString containerId = element.value(QStringLiteral("containerId")).toString();
             if (!containerId.isEmpty()) {
-                AppendBound(containerId, boundId, QStringLiteral("text"));
+                appendBound(containerId, boundId, QStringLiteral("text"));
             }
         }
     }

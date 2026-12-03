@@ -56,7 +56,7 @@ class PropertiesPanelValueCard : public QWidget {
     void arrowStartChosen(int style);
     void arrowEndChosen(int style);
     // 绑定直线的走线形态（0 直连 / 1 折线）。
-    void routeModeChosen(int route);
+    void RouteModeChosen(int route);
 
   private:
     // 半轴一行里改任一根：另一根跟着钳到同值并回显，再交给面板写撤销命令。

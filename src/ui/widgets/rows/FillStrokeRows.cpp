@@ -262,7 +262,7 @@ FillImageRow::FillImageRow(QWidget* parent) : QWidget(parent)
     // 图标按钮：填充行已经很满，文字会把编辑面板撑过 360px 的卡宽。
     m_cropButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
     m_cropButton->setToolTip(RowText("Crop the fill image, keeping the item size and placement"));
-    connect(m_cropButton, &QToolButton::clicked, this, &FillImageRow::cropFillImageClicked);
+    connect(m_cropButton, &QToolButton::clicked, this, &FillImageRow::CropFillImageClicked);
     layout->insertWidget(2, m_cropButton, 0, Qt::AlignVCenter);
 
     m_clearButton = new QToolButton(this);

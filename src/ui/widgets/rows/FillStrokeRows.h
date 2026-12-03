@@ -73,7 +73,7 @@ class FillImageRow : public QWidget {
     void fillImageModeChosen(int mode);
     void clearFillImageClicked();
     // 裁剪只对唯一一张填充图生效，多选时按钮置灰。
-    void cropFillImageClicked();
+    void CropFillImageClicked();
 
   private:
     QList<FillAttributes*> m_targets;

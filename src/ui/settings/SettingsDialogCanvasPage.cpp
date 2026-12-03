@@ -89,7 +89,7 @@ SettingsDialogCanvasPage::SettingsDialogCanvasPage(const AppSettings& settings, 
             return;
         }
         SetCanvasesDirectory(dir);
-        emit canvasesDirChosen(m_canvasesDir);
+        emit CanvasesDirChosen(m_canvasesDir);
     });
     connect(openButton, &QPushButton::clicked, this, &SettingsDialogCanvasPage::openFolderRequested);
     form->addRow(SettingsDialog::tr("Canvas storage"), storageRow);

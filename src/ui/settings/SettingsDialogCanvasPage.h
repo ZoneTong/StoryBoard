@@ -32,7 +32,7 @@ class SettingsDialogCanvasPage : public QWidget {
 
   signals:
     void canvasColorChosen(const QColor& color);
-    void canvasesDirChosen(const QString& dir);
+    void CanvasesDirChosen(const QString& dir);
     void openFolderRequested();
 
   private:

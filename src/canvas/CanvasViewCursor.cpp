@@ -16,7 +16,7 @@ namespace {
 // 深色描边加亮色内芯，白底与深色画布上都看得清，也不遮挡落点附近的内容。
 QCursor PenCursor()
 {
-    static const QCursor cursor = [] {
+    static const QCursor PEN_CURSOR = [] {
         QPixmap pixmap(32, 32);
         pixmap.fill(Qt::transparent);
         QPainter painter(&pixmap);
@@ -34,7 +34,7 @@ QCursor PenCursor()
         painter.end();
         return QCursor(pixmap, 4, 28);
     }();
-    return cursor;
+    return PEN_CURSOR;
 }
 
 } // namespace

@@ -33,9 +33,9 @@ class PropertiesPanelIdentityCard : public QWidget {
     void nameChosen(const QString& name);
     void layerChosen(int layerId);
     void heightChosen(int height);
-    void containerUnbindChosen();
-    void lockChosen(bool locked);
-    void linkChosen(const QString& link);
+    void ContainerUnbindChosen();
+    void LockChosen(bool locked);
+    void LinkChosen(const QString& link);
 
   private:
     QWidget* m_typeRow = nullptr;

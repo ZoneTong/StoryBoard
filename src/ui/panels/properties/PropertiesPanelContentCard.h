@@ -30,8 +30,8 @@ class PropertiesPanelContentCard : public QWidget {
     void textContentChosen(const QString& text);
     void textFontChosen(const QFont& font);
     // 0 = 左对齐、1 = 居中、2 = 右对齐，与 TextAlign 的枚举顺序一致。
-    void textAlignChosen(int align);
-    void textVerticalChosen(bool vertical);
+    void TextAlignChosen(int align);
+    void TextVerticalChosen(bool vertical);
     void textColorChosen(const QColor& color);
 
   private:

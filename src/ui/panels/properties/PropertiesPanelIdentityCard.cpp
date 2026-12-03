@@ -103,7 +103,7 @@ PropertiesPanelIdentityCard::PropertiesPanelIdentityCard(QWidget* parent) : QWid
     containerLayout->addWidget(m_containerUnbind);
     connect(m_containerUnbind, &QToolButton::clicked, this, [this]() {
         if (!m_refreshing && m_item) {
-            emit containerUnbindChosen();
+            emit ContainerUnbindChosen();
         }
     });
     m_containerRow->setVisible(false);
@@ -138,7 +138,7 @@ PropertiesPanelIdentityCard::PropertiesPanelIdentityCard(QWidget* parent) : QWid
             return;
         }
         // 点击的语义看集合原来的状态：没全锁就锁全，已全锁就解全；半选那一档只是回显。
-        emit lockChosen(!m_lockAllLocked);
+        emit LockChosen(!m_lockAllLocked);
     });
     lockLayout->addWidget(m_lockCheck, 1);
     layout->addWidget(m_lockRow);
@@ -166,7 +166,7 @@ PropertiesPanelIdentityCard::PropertiesPanelIdentityCard(QWidget* parent) : QWid
     connect(m_linkEdit, &QLineEdit::editingFinished, this, [this]() {
         const QString link = m_linkEdit->text().trimmed();
         if (!m_refreshing && m_item && link != m_item->Link()) {
-            emit linkChosen(link);
+            emit LinkChosen(link);
         }
     });
     linkLayout->addWidget(m_linkEdit, 1);

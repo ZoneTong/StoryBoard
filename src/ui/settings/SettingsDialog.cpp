@@ -111,7 +111,7 @@ SettingsDialog::SettingsDialog(const AppSettings& settings, QWidget* parent) : Q
     connect(m_brushPage, &SettingsDialogBrushPage::brushColorChosen, this, &SettingsDialog::SetBrushColor);
     connect(m_canvasPage, &SettingsDialogCanvasPage::canvasColorChosen, this, &SettingsDialog::SetCanvasColor);
     connect(m_canvasPage, &SettingsDialogCanvasPage::openFolderRequested, this, &SettingsDialog::OpenCanvasesFolder);
-    connect(m_canvasPage, &SettingsDialogCanvasPage::canvasesDirChosen, this, [this](const QString& dir) {
+    connect(m_canvasPage, &SettingsDialogCanvasPage::CanvasesDirChosen, this, [this](const QString& dir) {
         m_canvasesDir = dir;
         // 选择目录时同步对话框内的副本，未保存前点「Open folder」也会打开新目录。
         m_settings.canvasesDirectory = dir == AppSettings::DefaultCanvasesDir() ? QString() : dir;

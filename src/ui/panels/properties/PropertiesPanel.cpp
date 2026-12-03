@@ -112,7 +112,7 @@ PropertiesPanel::PropertiesPanel(CanvasScene* scene, QWidget* parent) : QWidget(
     m_fillImageRow = new FillImageRow(content);
     connect(m_fillImageRow, &FillImageRow::chooseFillImageClicked, this, &PropertiesPanel::ChooseFillImage);
     connect(m_fillImageRow, &FillImageRow::fillImageModeChosen, this, &PropertiesPanel::ApplyFillImageMode);
-    connect(m_fillImageRow, &FillImageRow::cropFillImageClicked, this, &PropertiesPanel::CropFillImage);
+    connect(m_fillImageRow, &FillImageRow::CropFillImageClicked, this, &PropertiesPanel::CropFillImage);
     connect(m_fillImageRow, &FillImageRow::clearFillImageClicked, this, &PropertiesPanel::ClearFillImage);
     layout->addWidget(m_fillImageRow);
 
@@ -150,8 +150,8 @@ PropertiesPanel::PropertiesPanel(CanvasScene* scene, QWidget* parent) : QWidget(
             &PropertiesPanel::ApplyBorderWidth);
     connect(m_contentCard, &PropertiesPanelContentCard::textContentChosen, this, &PropertiesPanel::ApplyTextContent);
     connect(m_contentCard, &PropertiesPanelContentCard::textFontChosen, this, &PropertiesPanel::ApplyTextFont);
-    connect(m_contentCard, &PropertiesPanelContentCard::textAlignChosen, this, &PropertiesPanel::ApplyTextAlign);
-    connect(m_contentCard, &PropertiesPanelContentCard::textVerticalChosen, this, &PropertiesPanel::ApplyTextVertical);
+    connect(m_contentCard, &PropertiesPanelContentCard::TextAlignChosen, this, &PropertiesPanel::ApplyTextAlign);
+    connect(m_contentCard, &PropertiesPanelContentCard::TextVerticalChosen, this, &PropertiesPanel::ApplyTextVertical);
     connect(m_contentCard, &PropertiesPanelContentCard::textColorChosen, this, &PropertiesPanel::ApplyTextColor);
     connect(m_valueCard, &PropertiesPanelValueCard::opacityChosen, this, &PropertiesPanel::ApplyOpacity);
     connect(m_valueCard, &PropertiesPanelValueCard::cornerRadiusChosen, this, &PropertiesPanel::ApplyCornerRadius);
@@ -163,26 +163,26 @@ PropertiesPanel::PropertiesPanel(CanvasScene* scene, QWidget* parent) : QWidget(
     connect(m_valueCard, &PropertiesPanelValueCard::sineAmplitudeChosen, this, &PropertiesPanel::ApplySineAmplitude);
     connect(m_valueCard, &PropertiesPanelValueCard::arrowStartChosen, this, &PropertiesPanel::ApplyArrowStart);
     connect(m_valueCard, &PropertiesPanelValueCard::arrowEndChosen, this, &PropertiesPanel::ApplyArrowEnd);
-    connect(m_valueCard, &PropertiesPanelValueCard::routeModeChosen, this, &PropertiesPanel::ApplyLineRoute);
+    connect(m_valueCard, &PropertiesPanelValueCard::RouteModeChosen, this, &PropertiesPanel::ApplyLineRoute);
     connect(m_arrangeCard, &PropertiesPanelArrangeCard::layerAdjusted, this, &PropertiesPanel::AdjustLayer);
     connect(m_arrangeCard, &PropertiesPanelArrangeCard::heightAdjusted, this, &PropertiesPanel::AdjustHeight);
     connect(m_identityCard, &PropertiesPanelIdentityCard::TypeChosen, this, &PropertiesPanel::ApplyItemType);
     connect(m_identityCard, &PropertiesPanelIdentityCard::nameChosen, this, &PropertiesPanel::ApplyItemName);
     connect(m_identityCard, &PropertiesPanelIdentityCard::layerChosen, this, &PropertiesPanel::ApplyItemLayer);
     connect(m_identityCard, &PropertiesPanelIdentityCard::heightChosen, this, &PropertiesPanel::ApplyItemHeight);
-    connect(m_identityCard, &PropertiesPanelIdentityCard::lockChosen, this, [this](bool locked) {
+    connect(m_identityCard, &PropertiesPanelIdentityCard::LockChosen, this, [this](bool locked) {
         if (m_scene) {
             m_scene->SetSelectedItemsLocked(locked);
         }
         Refresh();
     });
-    connect(m_identityCard, &PropertiesPanelIdentityCard::linkChosen, this, [this](const QString& link) {
+    connect(m_identityCard, &PropertiesPanelIdentityCard::LinkChosen, this, [this](const QString& link) {
         if (m_scene) {
             m_scene->SetSelectedItemsLink(link);
         }
         Refresh();
     });
-    connect(m_identityCard, &PropertiesPanelIdentityCard::containerUnbindChosen, this,
+    connect(m_identityCard, &PropertiesPanelIdentityCard::ContainerUnbindChosen, this,
             &PropertiesPanel::ApplyTextContainerUnbind);
     connect(m_geometryCard, &PropertiesPanelGeometryCard::geometryChosen, this, &PropertiesPanel::ApplyItemPlacement);
     connect(m_geometryCard, &PropertiesPanelGeometryCard::rotationChosen, this, &PropertiesPanel::ApplyItemRotation);

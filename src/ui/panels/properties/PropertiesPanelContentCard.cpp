@@ -183,7 +183,7 @@ QWidget* PropertiesPanelContentCard::MakeTextLayoutRow()
         button->setToolTip(tip);
         connect(button, &QToolButton::clicked, this, [this, align]() {
             if (!m_refreshing) {
-                emit textAlignChosen(align);
+                emit TextAlignChosen(align);
             }
         });
         layout->addWidget(button);
@@ -203,7 +203,7 @@ QWidget* PropertiesPanelContentCard::MakeTextLayoutRow()
     m_verticalButton->setToolTip(PropertiesPanel::tr("Vertical text (one column, right to left)"));
     connect(m_verticalButton, &QToolButton::toggled, this, [this](bool checked) {
         if (!m_refreshing) {
-            emit textVerticalChosen(checked);
+            emit TextVerticalChosen(checked);
         }
     });
     layout->addWidget(m_verticalButton);
