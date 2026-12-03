@@ -17,3 +17,7 @@ storyboard-selftest-work/
 
 # 本地留档文档，不入库
 docs/StoryBoard-需求总结-*.md
+
+# lrelease 生成的 .qm 只落在构建目录；仓库里只保留手工维护的 .ts
+# 与预先编好的 Qt 基础翻译 qtbase_zh_CN.qm。
+translations/storyboard_zh.qm
