@@ -6,6 +6,9 @@
 #   Windows : Git Bash / MSYS2 / Cygwin, packages a win64 zip with windeployqt
 #   macOS   : packages <Project>.app with macdeployqt
 #   Linux   : packages a tar.gz with Qt libraries/plugins
+#   WSL     : treated as a Linux host (same code path as Linux). A Windows package
+#             built on the Windows side is still packable via --platform windows
+#             --build-dir <dir on the Windows drive>.
 #
 # The script never terminates a running project process. It refuses to
 # overwrite a package directory that is currently in use.
@@ -37,7 +40,7 @@ Options:
   --version <version>    Assert version matches CMakeLists.txt (optional)
   --output-dir <dir>     Directory that receives the package/zip (default: project root)
   --package-name <name>  Override the package directory name
-  --platform <name>      windows|macos|linux (default: detect from uname)
+  --platform <name>      windows|macos|linux (default: host platform)
   --expected-passed <n>  Require exactly n passing checks (0 = accept current count)
   --skip-self-test       Skip --self-test (not recommended)
   --no-archive           Prepare the package directory only, do not compress it
@@ -63,10 +66,33 @@ case "$APP_NAME" in
 esac
 [ -n "$APP_NAME" ] || die "cannot derive app name from project folder"
 
+# WSL 归在 Linux 宿主里：内核与工具链都是 Linux，只是能直接调 Windows 的 exe。
+# 只有「把路径交给 Windows 程序」这一件事需要区分，所以这里只保留两个路径助手，
+# 不再按宿主各写一套分支。
+is_wsl() {
+    [ -r /proc/version ] && grep -qi microsoft /proc/version
+}
+
+# 交给 CMake / windeployqt 等 Windows 程序的路径：Git Bash 用 cygpath，WSL 用 wslpath，
+# 其余平台原样返回。统一用 -m（正斜杠）形式，两者都接受，也免得再按工具分两套。
+win_path() {
+    local path="$1"
+    if command -v cygpath >/dev/null 2>&1; then
+        cygpath -m "$path"
+    elif is_wsl && command -v wslpath >/dev/null 2>&1; then
+        wslpath -m "$path"
+    else
+        printf '%s\n' "$path"
+    fi
+}
+
+# 命令行上传进来的 Windows 写法（如 D:\Qt\6.8.0\mingw_64）先转成当前 shell 认识的路径。
 to_posix_path() {
     local path="$1"
     if command -v cygpath >/dev/null 2>&1; then
         cygpath -u "$path"
+    elif is_wsl && command -v wslpath >/dev/null 2>&1; then
+        wslpath -u "$path" 2>/dev/null || printf '%s\n' "$path"
     else
         printf '%s\n' "$path"
     fi
@@ -94,19 +120,27 @@ done
 [ -n "$OUTPUT_DIR" ] && OUTPUT_DIR="$(to_posix_path "$OUTPUT_DIR")"
 
 case "$(uname -s)" in
-    MINGW*|MSYS*|CYGWIN*) HOST_OS=windows ;;
-    Darwin) HOST_OS=macos ;;
-    Linux) HOST_OS=linux ;;
-    *) HOST_OS=unknown ;;
+    MINGW*|MSYS*|CYGWIN*) HOST_PLATFORM=windows ;;
+    Darwin) HOST_PLATFORM=macos ;;
+    Linux) HOST_PLATFORM=linux ;;
+    *) die "unsupported host: $(uname -s)" ;;
 esac
 
+# 默认打宿主自己的包；要别的平台的包必须显式写 --platform。
 if [ -z "$PLATFORM" ]; then
-    PLATFORM="$HOST_OS"
+    PLATFORM="$HOST_PLATFORM"
 fi
 case "$PLATFORM" in
     windows|macos|linux) ;;
     *) die "unsupported platform: $PLATFORM" ;;
 esac
+
+# 一条跨平台规则替掉「WSL 特判」：构建必须在目标平台上做。
+# MinGW 生成器只能在 Windows 侧跑，gcc/macdeployqt 也各自绑系统；
+# 想从别的宿主打包，就在目标机器上构建好，再用 --build-dir 指过去。
+if [ "$DO_BUILD" = 1 ] && [ "$PLATFORM" != "$HOST_PLATFORM" ]; then
+    die "cannot --build a $PLATFORM package on a $HOST_PLATFORM host: build it on $PLATFORM and pass --build-dir"
+fi
 
 CMAKE_VERSION="$(sed -n 's/^[[:space:]]*project([^)]* VERSION \([0-9][0-9.]*\).*/\1/p' "$ROOT/CMakeLists.txt" | head -n 1)"
 [ -n "$CMAKE_VERSION" ] || die "cannot read project version from CMakeLists.txt"
@@ -159,11 +193,9 @@ if [ -n "$EXPECTED_PASSED" ]; then
     case "$EXPECTED_PASSED" in
         ''|*[!0-9]*) die "--expected-passed must be a number" ;;
     esac
-elif [ "$PLATFORM" = windows ]; then
-    # 自检条数随功能增加而变，这里跟随当前实测基线；新增/删除自检时同批更新，
-    # 也可以显式传 --expected-passed <n> 覆盖，或传 0 表示只要求「全是 0 failed」。
-    EXPECTED_PASSED=1387
 else
+    # 自检条数随功能增减而变，写死基线只会让每次加用例都漏一个必改点；
+    # 默认只要求「0 failed」，需要卡住「用例被误删」时显式传 --expected-passed <n>。
     EXPECTED_PASSED=0
 fi
 
@@ -296,19 +328,16 @@ if [ "$DO_BUILD" = 1 ]; then
     root_arg="$ROOT"
     qt_arg="$QT_DIR"
     mingw_arg=""
-    if [ "$PLATFORM" = windows ] && command -v cygpath >/dev/null 2>&1; then
-        build_arg="$(cygpath -m "$BUILD_DIR")"
-        root_arg="$(cygpath -m "$ROOT")"
-        qt_arg="$(cygpath -m "$QT_DIR")"
+    if [ "$PLATFORM" = windows ]; then
+        build_arg="$(win_path "$BUILD_DIR")"
+        root_arg="$(win_path "$ROOT")"
+        qt_arg="$(win_path "$QT_DIR")"
     fi
     if [ ! -f "$BUILD_DIR/CMakeCache.txt" ]; then
         printf 'Configuring %s ...\n' "$BUILD_DIR"
         if [ "$PLATFORM" = windows ]; then
             mingw="$(find_mingw)"
-            mingw_arg="$mingw"
-            if command -v cygpath >/dev/null 2>&1; then
-                mingw_arg="$(cygpath -m "$mingw")"
-            fi
+            mingw_arg="$(win_path "$mingw")"
             "$CMAKE" -S "$root_arg" -B "$build_arg" -G "MinGW Makefiles" \
                 "-DCMAKE_BUILD_TYPE=Release" \
                 "-DCMAKE_PREFIX_PATH=$qt_arg" \
@@ -350,7 +379,7 @@ if [ -d "$PACKAGE_DIR" ]; then
             die "package is currently running: $PACKAGE_DIR"
         fi
     elif [ "$PLATFORM" = windows ] && command -v powershell.exe >/dev/null 2>&1; then
-        win_pkg="$(command -v cygpath >/dev/null 2>&1 && cygpath -w "$PACKAGE_DIR" || printf '%s' "$PACKAGE_DIR")"
+        win_pkg="$(win_path "$PACKAGE_DIR")"
         if powershell.exe -NoProfile -Command "Get-Process '$APP_NAME' -ErrorAction SilentlyContinue | Where-Object { \$_.Path -like '$win_pkg\\*' } | Select-Object -First 1 -ExpandProperty Id" | grep -q '[0-9]'; then
             die "package is currently running: $PACKAGE_DIR"
         fi
@@ -368,14 +397,6 @@ render_readme() {
             "$template" > "$dest"
     else
         printf '%s %s portable package\n' "$APP_NAME" "$VERSION" > "$dest"
-    fi
-}
-
-win_path() {
-    if command -v cygpath >/dev/null 2>&1; then
-        cygpath -w "$1"
-    else
-        printf '%s\n' "$1"
     fi
 }
 
