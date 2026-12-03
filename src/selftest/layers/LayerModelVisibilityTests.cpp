@@ -95,7 +95,8 @@ void selftest::RunLayerModelTests(Context& ctx)
                   layerScene.Layers().constFirst().id == CanvasScene::BackgroundLayerId &&
                   layerScene.LayerIndex(CanvasScene::BackgroundLayerId) == 0,
               QStringLiteral("background layer 0 included by default"));
-    ctx.Check(layerScene.ActiveLayerId() == layerScene.Layers().at(1).id, QStringLiteral("lowest user layer active by default"));
+    ctx.Check(layerScene.ActiveLayerId() == layerScene.Layers().at(1).id,
+              QStringLiteral("lowest user layer active by default"));
 
 
     auto* lower = MakeLineItem(QPointF(20, 20), QPointF(180, 120), QColor(QStringLiteral("#DC2626")));
@@ -109,15 +110,18 @@ void selftest::RunLayerModelTests(Context& ctx)
     ctx.Check(upper->ZOrder() == 2 && upper->zValue() > lower->zValue(),
               QStringLiteral("A newer item in the same layer takes the next height and covers the older one"));
 
-    ctx.Check(layerScene.AddLayerWithUndo(QStringLiteral("top layer")), QStringLiteral("Adding a layer lands one undo record"));
+    ctx.Check(layerScene.AddLayerWithUndo(QStringLiteral("top layer")),
+              QStringLiteral("Adding a layer lands one undo record"));
     const int topLayerId = layerScene.ActiveLayerId();
     ctx.Check(layerScene.UserLayerCount() == 2 && topLayerId > CanvasScene::BackgroundLayerId,
               QStringLiteral("The new layer sits on top and becomes active"));
 
     auto* topLine = MakeLineItem(QPointF(60, 60), QPointF(220, 180), QColor(QStringLiteral("#059669")));
     layerScene.AddItemsWithUndo({topLine}, QStringLiteral("add item on the upper layer"));
-    ctx.Check(topLine->LayerId() == topLayerId && topLine->ZOrder() == 1, QStringLiteral("The upper item uses the new layer"));
-    ctx.Check(topLine->zValue() > upper->zValue(), QStringLiteral("A lower height on a higher layer still covers a lower layer item"));
+    ctx.Check(topLine->LayerId() == topLayerId && topLine->ZOrder() == 1,
+              QStringLiteral("The upper item uses the new layer"));
+    ctx.Check(topLine->zValue() > upper->zValue(),
+              QStringLiteral("A lower height on a higher layer still covers a lower layer item"));
 
     ctx.Check(layerScene.MoveLayerWithUndo(topLayerId, -1), QStringLiteral("move layer down one step"));
     ctx.Check(topLine->zValue() < lower->zValue(), QStringLiteral("Moving a layer down lowers its paint order"));
@@ -127,13 +131,15 @@ void selftest::RunLayerModelTests(Context& ctx)
     ctx.Check(topLine->zValue() < lower->zValue(), QStringLiteral("redo the layer move"));
     layerUndo.undo();
 
-    ctx.Check(!layerScene.MoveLayerWithUndo(CanvasScene::BackgroundLayerId, 1), QStringLiteral("Background layer 0 cannot move up"));
+    ctx.Check(!layerScene.MoveLayerWithUndo(CanvasScene::BackgroundLayerId, 1),
+              QStringLiteral("Background layer 0 cannot move up"));
 
     QString layerError;
     ctx.Check(!layerScene.RemoveLayerWithUndo(topLayerId, &layerError) && !layerError.isEmpty(),
               QStringLiteral("A non-empty layer cannot be deleted directly"));
 
-    ctx.Check(layerScene.AddLayerWithUndo(QStringLiteral("temp empty layer")), QStringLiteral("create a temporary layer"));
+    ctx.Check(layerScene.AddLayerWithUndo(QStringLiteral("temp empty layer")),
+              QStringLiteral("create a temporary layer"));
     const int temporaryLayerId = layerScene.ActiveLayerId();
     ctx.Check(layerScene.RemoveLayerWithUndo(temporaryLayerId), QStringLiteral("An empty layer can be deleted"));
     ctx.Check(!layerScene.HasLayer(temporaryLayerId) && layerScene.UserLayerCount() == 2,
@@ -153,7 +159,8 @@ void selftest::RunLayerModelTests(Context& ctx)
     ctx.Check(upper->ZOrder() == 3, QStringLiteral("redo the +1 height change"));
     layerUndo.undo();
 
-    ctx.Check(layerScene.AdjustItemHeight(lower, 1), QStringLiteral("+1 swaps with an item already at the target height"));
+    ctx.Check(layerScene.AdjustItemHeight(lower, 1),
+              QStringLiteral("+1 swaps with an item already at the target height"));
     ctx.Check(lower->ZOrder() == 2 && upper->ZOrder() == 1 && lower->zValue() > upper->zValue(),
               QStringLiteral("+1 steps over the neighbouring item"));
     layerUndo.undo();
@@ -170,7 +177,8 @@ void selftest::RunLayerModelTests(Context& ctx)
     ctx.Check(upper->ZOrder() == 2 && lower->ZOrder() == 1, QStringLiteral("undo the -1 height change"));
 
     ctx.Check(layerScene.AdjustItemHeight(lower, -1) && lower->ZOrder() == 0, QStringLiteral("Height can drop to 0"));
-    ctx.Check(!layerScene.AdjustItemHeight(lower, -1) && lower->ZOrder() == 0, QStringLiteral("Height never goes below 0"));
+    ctx.Check(!layerScene.AdjustItemHeight(lower, -1) && lower->ZOrder() == 0,
+              QStringLiteral("Height never goes below 0"));
     layerUndo.undo();
     ctx.Check(lower->ZOrder() == 1, QStringLiteral("undo the drop to height 0"));
 
@@ -201,7 +209,8 @@ void selftest::RunLayerModelTests(Context& ctx)
 
     CanvasScene layerLoaded;
     QString layerLoadError;
-    ctx.Check(layerLoaded.FromJson(layerRoot, &layerLoadError), QStringLiteral("deserialize the layer canvas"), layerLoadError);
+    ctx.Check(layerLoaded.FromJson(layerRoot, &layerLoadError), QStringLiteral("deserialize the layer canvas"),
+              layerLoadError);
     ctx.Check(layerLoaded.Layers() == layerScene.Layers() && layerLoaded.ActiveLayerId() == layerScene.ActiveLayerId(),
               QStringLiteral("Layer order and active layer are restored"));
     ctx.Check(layerLoaded.CanvasItemCount() == 3, QStringLiteral("Item count matches after loading"));
@@ -258,7 +267,8 @@ void selftest::RunLayerVisibilityLockTests(Context& ctx)
     ctx.Check(!layerScene.IsItemEditable(lower) && (lower->flags() & QGraphicsItem::ItemIsSelectable) == 0,
               QStringLiteral("Items on a locked layer are neither editable nor selectable"));
     ctx.Check(layerScene.IsItemEditable(topLine), QStringLiteral("Locking one layer leaves other layers editable"));
-    ctx.Check(layerScene.IsLayerLocked(CanvasScene::BackgroundLayerId), QStringLiteral("The background layer is locked by default"));
+    ctx.Check(layerScene.IsLayerLocked(CanvasScene::BackgroundLayerId),
+              QStringLiteral("The background layer is locked by default"));
     ctx.Check(!layerScene.SetLayerLocked(CanvasScene::BackgroundLayerId, false) &&
                   layerScene.IsLayerLocked(CanvasScene::BackgroundLayerId),
               QStringLiteral("The background lock cannot be changed"));
@@ -272,10 +282,12 @@ void selftest::RunLayerVisibilityLockTests(Context& ctx)
               QStringLiteral("Switching the active layer leaves other editable layers alone"));
 
     ctx.Check(layerScene.SetLayerVisible(topLayerId, false), QStringLiteral("hide a non-active layer"));
-    ctx.Check(!layerScene.IsLayerVisible(topLayerId) && !topLine->isVisible(), QStringLiteral("Items on a hidden layer are invisible"));
+    ctx.Check(!layerScene.IsLayerVisible(topLayerId) && !topLine->isVisible(),
+              QStringLiteral("Items on a hidden layer are invisible"));
     ctx.Check(!layerScene.IsItemEditable(topLine) && !topLine->isSelected(),
               QStringLiteral("Items on a hidden layer are not editable"));
-    ctx.Check(layerScene.IsItemEditable(lower), QStringLiteral("Hiding another layer does not affect the active layer"));
+    ctx.Check(layerScene.IsItemEditable(lower),
+              QStringLiteral("Hiding another layer does not affect the active layer"));
 
     ctx.Check(layerScene.SetLayerVisible(topLayerId, true), QStringLiteral("show the non-active layer"));
     ctx.Check(topLine->isVisible() && layerScene.IsItemEditable(topLine),
@@ -286,7 +298,8 @@ void selftest::RunLayerVisibilityLockTests(Context& ctx)
     ctx.Check(layerScene.ActiveLayerId() != topLayerId && !layerScene.IsLayerVisible(topLayerId) &&
                   layerScene.IsLayerVisible(layerScene.ActiveLayerId()),
               QStringLiteral("Hiding the active layer switches to another visible layer"));
-    ctx.Check(!layerScene.IsItemEditable(topLine), QStringLiteral("Items on the previously active layer become non-editable"));
+    ctx.Check(!layerScene.IsItemEditable(topLine),
+              QStringLiteral("Items on the previously active layer become non-editable"));
 
     const QRectF hiddenContent = layerScene.ContentRect();
     ctx.Check(hiddenContent.right() < topLine->SceneContentRect().right() - 1.0,
@@ -303,16 +316,20 @@ void selftest::RunLayerVisibilityLockTests(Context& ctx)
     visibilityBackground.type = BackgroundType::COLOR;
     visibilityBackground.color = QColor(QStringLiteral("#FEF3C7"));
     layerScene.SetCanvasBackground(visibilityBackground);
-    ctx.Check(layerScene.SetLayerVisible(CanvasScene::BackgroundLayerId, false), QStringLiteral("hide the background layer"));
+    ctx.Check(layerScene.SetLayerVisible(CanvasScene::BackgroundLayerId, false),
+              QStringLiteral("hide the background layer"));
     const QImage noBackgroundImage = layerScene.RenderImage(layerScene.CanvasRect(), 1.0);
-    ctx.Check(noBackgroundImage.pixelColor(5, 5).alpha() == 0, QStringLiteral("A hidden background exports with a transparent base"));
-    ctx.Check(layerScene.SetLayerVisible(CanvasScene::BackgroundLayerId, true), QStringLiteral("show the background layer"));
+    ctx.Check(noBackgroundImage.pixelColor(5, 5).alpha() == 0,
+              QStringLiteral("A hidden background exports with a transparent base"));
+    ctx.Check(layerScene.SetLayerVisible(CanvasScene::BackgroundLayerId, true),
+              QStringLiteral("show the background layer"));
     const QImage backgroundImage = layerScene.RenderImage(layerScene.CanvasRect(), 1.0);
     ctx.Check(backgroundImage.pixelColor(5, 5) == visibilityBackground.color,
               QStringLiteral("Showing the background restores its color"));
 
     ctx.Check(layerScene.SetLayerVisible(lowerLayerId, false), QStringLiteral("hide the lower layer holding items"));
-    ctx.Check(layerScene.SetLayerVisible(CanvasScene::BackgroundLayerId, false), QStringLiteral("hide the background before saving"));
+    ctx.Check(layerScene.SetLayerVisible(CanvasScene::BackgroundLayerId, false),
+              QStringLiteral("hide the background before saving"));
     const QJsonObject visibilityRoot = layerScene.ToJson();
     const QJsonArray visibilityLayers = visibilityRoot.value(QStringLiteral("layers")).toArray();
     bool lowerHiddenInJson = false;
@@ -369,7 +386,8 @@ void selftest::RunLayerVisibilityLockTests(Context& ctx)
     redImage->setPos(QPointF(10, 10));
     hiddenPaintScene.AddItemsWithUndo({redImage}, QStringLiteral("add a red item"));
 
-    ctx.Check(hiddenPaintScene.AddLayerWithUndo(QStringLiteral("blue layer")), QStringLiteral("new upper layer for the hidden render test"));
+    ctx.Check(hiddenPaintScene.AddLayerWithUndo(QStringLiteral("blue layer")),
+              QStringLiteral("new upper layer for the hidden render test"));
     auto* blueImage = ShapeFactory::Create(ShapeType::RECTANGLE);
     blueImage->SetStyle(QColor(Qt::transparent), blueColor, 1.0);
     blueImage->SetContentSize(QSizeF(80, 80));
@@ -378,7 +396,8 @@ void selftest::RunLayerVisibilityLockTests(Context& ctx)
     const int hiddenBlueLayerId = hiddenPaintScene.ActiveLayerId();
 
     ctx.Check(hiddenPaintScene.SetLayerVisible(hiddenBlueLayerId, false), QStringLiteral("hide the blue layer"));
-    ctx.Check(hiddenPaintScene.ActiveLayerId() != hiddenBlueLayerId, QStringLiteral("Hiding the active layer switches the edit layer"));
+    ctx.Check(hiddenPaintScene.ActiveLayerId() != hiddenBlueLayerId,
+              QStringLiteral("Hiding the active layer switches the edit layer"));
     const QImage paintedHidden = hiddenPaintScene.RenderImage(hiddenPaintScene.CanvasRect(), 1.0);
     ctx.Check(paintedHidden.pixelColor(30, 30) == QColor(QStringLiteral("#DC2626")),
               QStringLiteral("Items on a hidden layer are not rendered"));

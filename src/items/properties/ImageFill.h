@@ -11,7 +11,11 @@ class QPainter;
 // 独立于 FillStyle 枚举：先画填充色 / 图案，图片铺在上面，图片透明区露出底层。
 namespace ImageFill {
 
-enum class Mode { STRETCH = 0, FIT, TILE };
+enum class Mode {
+    STRETCH = 0,
+    FIT,
+    TILE
+};
 
 QString ModeToString(Mode mode);
 Mode ModeFromString(const QString& name);

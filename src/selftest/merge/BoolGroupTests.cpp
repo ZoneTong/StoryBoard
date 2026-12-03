@@ -444,8 +444,7 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
             rect->SetStyle(QColor(20, 20, 20), QColor(255, 255, 255), 4.0);
             rect->SetFill(QColor(200, 40, 40), FillStyle::SOLID);
             auto* text = new TextItem();
-            text->SetTextFormat(QStringLiteral("AgX"), QFont(QStringLiteral("Microsoft YaHei"), 24),
-                                QColor(0, 0, 0));
+            text->SetTextFormat(QStringLiteral("AgX"), QFont(QStringLiteral("Microsoft YaHei"), 24), QColor(0, 0, 0));
             text->SetContentSize(QSizeF(150.0, 50.0));
             text->setPos(QPointF(65.0, 85.0));
             scene.AddItemsWithUndo({rect, text}, QStringLiteral("Add rect and text"));
@@ -474,8 +473,7 @@ void selftest::RunGroupBoolOpsTests(Context& ctx)
             diamond->SetStyle(QColor(20, 20, 20), QColor(255, 255, 255), 4.0);
             diamond->SetFill(QColor(255, 255, 255), FillStyle::SOLID);
             auto* text = new TextItem();
-            text->SetTextFormat(QStringLiteral("AgX"), QFont(QStringLiteral("Microsoft YaHei"), 24),
-                                QColor(0, 0, 0));
+            text->SetTextFormat(QStringLiteral("AgX"), QFont(QStringLiteral("Microsoft YaHei"), 24), QColor(0, 0, 0));
             text->SetContentSize(QSizeF(150.0, 50.0));
             text->setPos(QPointF(75.0, 80.0));
             scene.AddItemsWithUndo({diamond, text}, QStringLiteral("Add diamond and text"));

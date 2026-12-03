@@ -38,6 +38,8 @@ AllowShortFunctionsOnASingleLine: Inline
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
 AllowShortBlocksOnASingleLine: false
+# 枚举值一行一个：枚举是可读的常量表，合并成一行后改一个值都要重新折行。
+AllowShortEnumsOnASingleLine: false
 
 # 运算符与空格
 SpaceBeforeParens: ControlStatements

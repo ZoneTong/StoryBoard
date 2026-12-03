@@ -374,9 +374,8 @@ constexpr qreal SECTOR_ANGLE_RAY_WING = 2.7;
 
 QRectF SectorAngleRing()
 {
-    return QRectF(SECTOR_ANGLE_CENTER.x() - SECTOR_ANGLE_RADIUS,
-                  SECTOR_ANGLE_CENTER.y() - SECTOR_ANGLE_RADIUS, SECTOR_ANGLE_RADIUS * 2.0,
-                  SECTOR_ANGLE_RADIUS * 2.0);
+    return QRectF(SECTOR_ANGLE_CENTER.x() - SECTOR_ANGLE_RADIUS, SECTOR_ANGLE_CENTER.y() - SECTOR_ANGLE_RADIUS,
+                  SECTOR_ANGLE_RADIUS * 2.0, SECTOR_ANGLE_RADIUS * 2.0);
 }
 
 void DrawSectorAngleSpoke(QPainter& painter, qreal degrees, bool dashed)
@@ -414,8 +413,7 @@ void DrawSectorAngleArrow(QPainter& painter, qreal degrees)
 {
     const QColor ink = painter.pen().color();
     const qreal radians = qDegreesToRadians(degrees);
-    const QPointF tip =
-        PolarPoint(SECTOR_ANGLE_CENTER, SECTOR_ANGLE_RADIUS + SECTOR_ANGLE_ARROW_OUTSET, degrees);
+    const QPointF tip = PolarPoint(SECTOR_ANGLE_CENTER, SECTOR_ANGLE_RADIUS + SECTOR_ANGLE_ARROW_OUTSET, degrees);
     const qreal tangentAngle = qAtan2(qCos(radians), qSin(radians));
 
     QPainterPath chevron;
@@ -441,8 +439,8 @@ void DrawSectorAngleRayArrow(QPainter& painter, const QPointF& origin)
 
     QPainterPath chevron;
     for (int i = 0; i < 2; ++i) {
-        const qreal wingAngle = qDegreesToRadians(SECTOR_ANGLE_RAY_ANGLE + 180.0) +
-                                (i == 0 ? 1.0 : -1.0) * qDegreesToRadians(30.0);
+        const qreal wingAngle =
+            qDegreesToRadians(SECTOR_ANGLE_RAY_ANGLE + 180.0) + (i == 0 ? 1.0 : -1.0) * qDegreesToRadians(30.0);
         chevron.moveTo(tip);
         chevron.lineTo(tip + QPointF(qCos(wingAngle), qSin(wingAngle)) * SECTOR_ANGLE_RAY_WING);
     }

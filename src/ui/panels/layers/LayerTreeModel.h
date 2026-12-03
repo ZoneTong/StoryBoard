@@ -10,7 +10,10 @@ class CanvasScene;
 // 图层面板树中的一行：组行或图元行。depth 0 表示直接挂在图层名下。
 // 只描述“该显示什么、排在第几层”，不持有任何控件。
 struct LayerTreeRow {
-    enum Kind { GROUP, ITEM };
+    enum Kind {
+        GROUP,
+        ITEM
+    };
 
     Kind kind = Kind::ITEM;
     CanvasItem* item = nullptr; // ITEM 行

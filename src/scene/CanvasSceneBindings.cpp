@@ -263,7 +263,12 @@ QPointF NearestOutlineAnchor(const QVector<QPolygonF>& rings, const QPointF& fro
 }
 
 // 绑定端点落在矩形哪条边：按到四条边的距离取最近的一条。
-enum class EdgeSide { LEFT, RIGHT, TOP, BOTTOM };
+enum class EdgeSide {
+    LEFT,
+    RIGHT,
+    TOP,
+    BOTTOM
+};
 
 EdgeSide SideOfBoundary(const QRectF& rect, const QPointF& point)
 {

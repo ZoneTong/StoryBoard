@@ -12,7 +12,14 @@ class CanvasScene;
 // 一条撤销记录；运算本身不可逆，只能撤销 / 重做。
 namespace BoolOps {
 
-enum class Operation { UNION, XOR, INTERSECT, SUBTRACT, FRAGMENT, LINE_SPLIT };
+enum class Operation {
+    UNION,
+    XOR,
+    INTERSECT,
+    SUBTRACT,
+    FRAGMENT,
+    LINE_SPLIT
+};
 
 // 至少两个可编辑图元才能做合并形状。
 bool Supports(CanvasScene* scene);

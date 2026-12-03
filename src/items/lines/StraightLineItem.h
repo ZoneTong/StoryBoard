@@ -9,7 +9,10 @@ class StraightLineItem : public LineAbstractItem {
     Q_OBJECT
   public:
     // 两端都绑定图形时的走线形态：直连是两点斜线；转折只允许横纵轴走向。
-    enum class RouteMode { DIRECT = 0, ORTHOGONAL = 1 };
+    enum class RouteMode {
+        DIRECT = 0,
+        ORTHOGONAL = 1
+    };
 
     explicit StraightLineItem(QGraphicsItem* parent = nullptr);
 

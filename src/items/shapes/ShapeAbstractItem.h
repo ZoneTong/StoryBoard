@@ -99,7 +99,11 @@ class ShapeAbstractItem : public CanvasItem, public FillAttributes, public Strok
     Q_OBJECT
   public:
     // 需求 2：底边是 AB（A 在左、B 在右），对面顶点是 C；底边短刻度线已按 §D9 删除。
-    enum class TriangleVertex { A, B, C };
+    enum class TriangleVertex {
+        A,
+        B,
+        C
+    };
     explicit ShapeAbstractItem(QGraphicsItem* parent = nullptr);
 
     QString Kind() const override { return QStringLiteral("shape"); }

@@ -4,7 +4,11 @@
 
 class QWidget;
 
-enum class UiLanguage { SYSTEM = 0, CHINESE = 1, ENGLISH = 2 };
+enum class UiLanguage {
+    SYSTEM = 0,
+    CHINESE = 1,
+    ENGLISH = 2
+};
 
 // 读取/保存设置项 ui/language（system / zh / en），默认跟随系统语言。
 UiLanguage UiLanguageSetting();

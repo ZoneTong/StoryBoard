@@ -19,7 +19,11 @@ class PolygonItem : public ShapeAbstractItem {
   public:
     // 图层来源决定填充 / 描线的应用方式：
     // 有面积图形参与填充与描边；直线 / 曲线只保留线宽带，不再二次描线；文字只填字形。
-    enum class LayerRole { FILLED_AREA = 0, STROKE_BAND = 1, TEXT = 2 };
+    enum class LayerRole {
+        FILLED_AREA = 0,
+        STROKE_BAND = 1,
+        TEXT = 2
+    };
 
     struct Layer {
         QPainterPath path; // 内容区局部坐标（0,0 为左上角）

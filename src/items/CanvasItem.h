@@ -23,7 +23,11 @@ class QGraphicsSceneMouseEvent;
 
 // 图元大类：用于按类别过滤（工具栏可用性、属性面板分组等），
 // 不靠 Kind() 字符串比较，也不需要上层按叶子类强转。
-enum class ItemCategory { SHAPE, LINE, TEXT };
+enum class ItemCategory {
+    SHAPE,
+    LINE,
+    TEXT
+};
 
 // D16 叶子强转白名单（§2.4）：图元行为优先走 Category / 属性表 / 句柄 / Visitor，
 // 只允许下列「无法用标量属性表达」的定点叶子强转，且每处都在源码里注明 D16：
@@ -36,7 +40,9 @@ enum class ItemCategory { SHAPE, LINE, TEXT };
 class CanvasItem : public QGraphicsObject {
     Q_OBJECT
   public:
-    enum { Type = QGraphicsItem::UserType + 1 };
+    enum {
+        Type = QGraphicsItem::UserType + 1
+    };
     // 八向缩放手柄与旋转手柄是公共协议；排在它们之后的是两个通用“自定义句柄槽位”，
     // 具体含义由图元的 CustomHandles() 声明（三角形顶点 C、平行四边形内角旋钮、
     // 扇形 / 弧线的起止端点）。槽位追加在末尾且数值不变，旧调用点不需要迁移。
@@ -245,7 +251,12 @@ class CanvasItem : public QGraphicsObject {
     friend class CanvasItemHandles;
     friend class CanvasItemInteraction;
 
-    enum class DragKind { NONE, MOVE, RESIZE, ROTATE };
+    enum class DragKind {
+        NONE,
+        MOVE,
+        RESIZE,
+        ROTATE
+    };
 
     QSizeF m_size{120.0, 90.0};
     bool m_flipX = false;

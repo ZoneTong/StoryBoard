@@ -30,7 +30,11 @@ class LayerPanel : public QWidget {
 
     // 行数据角色：UserRole 存图层 / 组 id（图元行固定 -1），ROLE_ROW_TYPE 区分三种行。
     static constexpr int ROLE_ROW_TYPE = Qt::UserRole + 1;
-    enum RowType { ROW_LAYER = 0, ROW_GROUP = 1, ROW_ITEM = 2 };
+    enum RowType {
+        ROW_LAYER = 0,
+        ROW_GROUP = 1,
+        ROW_ITEM = 2
+    };
 
   public slots:
     void Refresh();

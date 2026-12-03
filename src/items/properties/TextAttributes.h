@@ -8,7 +8,11 @@
 #include <QString>
 
 // 文字水平对齐：独立文字默认左对齐，容器文字默认居中（导入老文件时按容器身份兜底）。
-enum class TextAlign { LEFT, CENTER, RIGHT };
+enum class TextAlign {
+    LEFT,
+    CENTER,
+    RIGHT
+};
 
 // 文字属性基类：正文、字体、颜色、自然尺寸的唯一存处。
 // TextItem 只保留 CanvasItem 的几何，文字状态通过本类多继承获得；

@@ -123,8 +123,7 @@ QString HeadStyle(const QJsonValue& value)
     if (type == QStringLiteral("bar")) {
         return QStringLiteral("bar");
     }
-    if (type == QStringLiteral("dot") || type == QStringLiteral("circle") ||
-        type == QStringLiteral("circle_outline")) {
+    if (type == QStringLiteral("dot") || type == QStringLiteral("circle") || type == QStringLiteral("circle_outline")) {
         return QStringLiteral("dot");
     }
     if (type == QStringLiteral("triangle_outline")) {

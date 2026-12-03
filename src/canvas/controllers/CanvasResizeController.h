@@ -12,7 +12,17 @@ class QPainter;
 // 悬停手柄光标与编辑模式下的手柄圆点 overlay。
 class CanvasResizeController {
   public:
-    enum class Handle { NONE, TOP_LEFT, TOP, TOP_RIGHT, RIGHT, BOTTOM_RIGHT, BOTTOM, BOTTOM_LEFT, LEFT };
+    enum class Handle {
+        NONE,
+        TOP_LEFT,
+        TOP,
+        TOP_RIGHT,
+        RIGHT,
+        BOTTOM_RIGHT,
+        BOTTOM,
+        BOTTOM_LEFT,
+        LEFT
+    };
 
     explicit CanvasResizeController(CanvasView* view, CanvasScene* scene);
 

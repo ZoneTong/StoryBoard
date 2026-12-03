@@ -10,11 +10,23 @@
 #include <QString>
 
 // 工具模式：文字不占模式位——按 T 直接在画布上开一个内联输入框建文字图元。
-enum class ToolMode { VIEW = 0, BRUSH = 1, EDIT = 2 };
+enum class ToolMode {
+    VIEW = 0,
+    BRUSH = 1,
+    EDIT = 2
+};
 
-enum class BackgroundType { NONE = 0, COLOR = 1, IMAGE = 2 };
+enum class BackgroundType {
+    NONE = 0,
+    COLOR = 1,
+    IMAGE = 2
+};
 
-enum class BackgroundMode { STRETCH = 0, FIT = 1, TILE = 2 };
+enum class BackgroundMode {
+    STRETCH = 0,
+    FIT = 1,
+    TILE = 2
+};
 
 // 分组动作失败原因：CanGroupSelectedItems / GroupSelectedItems / AssignNewGroup
 // 通过出参写出，状态栏按枚举给出对应提示文案。

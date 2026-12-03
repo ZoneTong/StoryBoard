@@ -161,7 +161,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
                   QString::number(viewScene.CanvasItemCount()));
         CanvasItem* straightItem = viewScene.CanvasItems().value(1);
         auto* lineShape = dynamic_cast<StraightLineItem*>(straightItem);
-        ctx.Check(lineShape != nullptr, QStringLiteral("A straight stroke becomes a line item (straight subtype of the curve family)"));
+        ctx.Check(lineShape != nullptr,
+                  QStringLiteral("A straight stroke becomes a line item (straight subtype of the curve family)"));
         if (lineShape) {
             ctx.Check(lineShape->StrokeColor() == QColor(QStringLiteral("#DC2626")) &&
                           qAbs(lineShape->StrokeWidth() - 5.0) < 0.01,
@@ -222,7 +223,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
             const QPointF drawnEnd = view.mapToScene(lastPoint);
             ctx.Check(touching->StartBinding().isEmpty() && touching->EndBinding().isEmpty(),
                       QStringLiteral("Brush items never bind to nearby shapes"));
-            ctx.Check(QLineF(endScene, drawnEnd).length() < 2.0, QStringLiteral("The stroke ends where it was drawn, not snapped to an outline"),
+            ctx.Check(QLineF(endScene, drawnEnd).length() < 2.0,
+                      QStringLiteral("The stroke ends where it was drawn, not snapped to an outline"),
                       QStringLiteral("end=(%1,%2) drawn=(%3,%4)")
                           .arg(endScene.x())
                           .arg(endScene.y())
@@ -259,7 +261,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
         QApplication::processEvents();
 
         const HandleSpecList knobSpecs = knobPolygon->CustomHandles();
-        ctx.Check(knobSpecs.size() == 4, QStringLiteral("A box polygon exposes four vertex knobs"), QString::number(knobSpecs.size()));
+        ctx.Check(knobSpecs.size() == 4, QStringLiteral("A box polygon exposes four vertex knobs"),
+                  QString::number(knobSpecs.size()));
         if (knobSpecs.size() == 4) {
             const QPointF knobScene = knobPolygon->mapToScene(knobSpecs.constFirst().position);
             // 压住这个旋钮的图元后加，Z 序在上。
@@ -288,7 +291,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
             QApplication::processEvents();
 
             const PolygonPathState knobAfter = knobPolygon->PathState();
-            ctx.Check(knobAfter.paths != knobBefore.paths, QStringLiteral("Vertex knobs still drag while over another item"),
+            ctx.Check(knobAfter.paths != knobBefore.paths,
+                      QStringLiteral("Vertex knobs still drag while over another item"),
                       QStringLiteral("paths=%1").arg(knobAfter.paths == knobBefore.paths ? 0 : 1));
             ctx.Check(cover->pos() == coverBefore, QStringLiteral("Upper items never steal the handle press"));
             ctx.Check(knobPolygon->isSelected(), QStringLiteral("The polygon stays selected after a vertex drag"));
@@ -330,7 +334,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
         ctx.Check(noFillPolygon != nullptr, QStringLiteral("A closed stroke with no fill still becomes a polygon"),
                   QString::number(viewScene.CanvasItemCount()));
         if (noFillPolygon) {
-            ctx.Check(noFillPolygon->fillStyle() == FillStyle::NONE, QStringLiteral("The fill-less polygon keeps the toolbar fill style"));
+            ctx.Check(noFillPolygon->fillStyle() == FillStyle::NONE,
+                      QStringLiteral("The fill-less polygon keeps the toolbar fill style"));
         }
         viewUndo.undo();
         ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("The fill-less polygon can be undone"),
@@ -348,7 +353,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
         QApplication::processEvents();
         ctx.Check(view.mode() == ToolMode::EDIT, QStringLiteral("Esc in brush mode returns to edit mode"),
                   QStringLiteral("mode=%1").arg(static_cast<int>(view.mode())));
-        ctx.Check(viewScene.CanvasItemCount() == 1, QStringLiteral("Esc cancels the in-progress stroke without committing"),
+        ctx.Check(viewScene.CanvasItemCount() == 1,
+                  QStringLiteral("Esc cancels the in-progress stroke without committing"),
                   QString::number(viewScene.CanvasItemCount()));
 
         // 空闲画笔模式按 Esc 同样退出。
@@ -369,7 +375,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
             jitterLine.AppendScenePoint(QPointF(x, y));
         }
         jitterLine.EndStroke(4.0);
-        ctx.Check(jitterLine.StrokePoints().size() == 2, QStringLiteral("Auto smoothing reduces a hand-drawn straight stroke to two points"),
+        ctx.Check(jitterLine.StrokePoints().size() == 2,
+                  QStringLiteral("Auto smoothing reduces a hand-drawn straight stroke to two points"),
                   QString::number(jitterLine.StrokePoints().size()));
 
         CurveItem rawLine;
@@ -423,7 +430,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
         const QVector<QPointF> beforeSmooth = manualStroke->StrokePoints();
         const int manuallySmoothed = manualScene.SmoothSelectedStrokes(4.0);
         const QVector<QPointF> afterSmooth = manualStroke->StrokePoints();
-        ctx.Check(manuallySmoothed == 1 && manualUndo.count() == 1, QStringLiteral("A selected curve can be smoothed manually and lands one undo record"),
+        ctx.Check(manuallySmoothed == 1 && manualUndo.count() == 1,
+                  QStringLiteral("A selected curve can be smoothed manually and lands one undo record"),
                   QStringLiteral("changed=%1 undo=%2").arg(manuallySmoothed).arg(manualUndo.count()));
         manualUndo.undo();
         ctx.Check(manualStroke->StrokePoints() == beforeSmooth, QStringLiteral("Undo restores the curve samples"));
@@ -437,7 +445,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
     view.SetMode(ToolMode::VIEW);
     QApplication::processEvents();
     const QRectF visibleScene = view.mapToScene(view.viewport()->rect()).boundingRect();
-    ctx.Check(visibleScene.contains(viewScene.ContentRect()), QStringLiteral("View mode includes every item automatically"),
+    ctx.Check(visibleScene.contains(viewScene.ContentRect()),
+              QStringLiteral("View mode includes every item automatically"),
               QStringLiteral("visible=%1,%2 %3x%4 content=%5,%6 %7x%8")
                   .arg(visibleScene.x())
                   .arg(visibleScene.y())
@@ -607,7 +616,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
         const QPointF firstDelta = drawnStroke->pos() - firstBefore;
         const QPointF secondDelta = secondStroke->pos() - secondBefore;
         ctx.Check(QLineF(firstDelta, QPointF()).length() > 1.0, QStringLiteral("dragging moves the whole selection"));
-        ctx.Check(QLineF(firstDelta, secondDelta).length() < 0.01, QStringLiteral("Selected items share the same offset"));
+        ctx.Check(QLineF(firstDelta, secondDelta).length() < 0.01,
+                  QStringLiteral("Selected items share the same offset"));
         viewUndo.undo();
         ctx.Check(drawnStroke->pos() == firstBefore && secondStroke->pos() == secondBefore,
                   QStringLiteral("undo the multi-select move"));
@@ -619,7 +629,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
     QFont doubleClickFont(QStringLiteral("Microsoft YaHei UI"));
     doubleClickFont.setPointSize(28);
     auto* doubleClickText = new TextItem();
-    doubleClickText->SetTextFormat(QStringLiteral("double-click edit"), doubleClickFont, QColor(QStringLiteral("#7C3AED")));
+    doubleClickText->SetTextFormat(QStringLiteral("double-click edit"), doubleClickFont,
+                                   QColor(QStringLiteral("#7C3AED")));
     doubleClickText->setPos(QPointF(180, 620));
     viewScene.AddItemsWithUndo({doubleClickText}, QStringLiteral("add text"));
     view.FitAll();
@@ -670,7 +681,8 @@ void selftest::RunViewInteractionTests(Context& ctx)
                 break;
             }
         }
-        ctx.Check(boundText != nullptr && view.IsTextEditing(), QStringLiteral("Double-clicking a shape creates and edits container text"),
+        ctx.Check(boundText != nullptr && view.IsTextEditing(),
+                  QStringLiteral("Double-clicking a shape creates and edits container text"),
                   QStringLiteral("bound=%1 editing=%2")
                       .arg(boundText ? QStringLiteral("yes") : QStringLiteral("no"))
                       .arg(view.IsTextEditing() ? QStringLiteral("yes") : QStringLiteral("no")));

@@ -26,7 +26,19 @@ class CropImageView : public QWidget {
     void mouseReleaseEvent(QMouseEvent* event) override;
 
   private:
-    enum class Handle { NONE, NEW, MOVE, LEFT, RIGHT, TOP, BOTTOM, TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT };
+    enum class Handle {
+        NONE,
+        NEW,
+        MOVE,
+        LEFT,
+        RIGHT,
+        TOP,
+        BOTTOM,
+        TOP_LEFT,
+        TOP_RIGHT,
+        BOTTOM_LEFT,
+        BOTTOM_RIGHT
+    };
 
     void Notify();
     QPoint ToPixel(const QPoint& widgetPoint) const;

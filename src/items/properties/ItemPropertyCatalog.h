@@ -10,9 +10,22 @@ class CanvasItem;
 
 // 属性的展示与取值元数据。属性枚举只回答“是什么”，本表回答“叫什么、怎么编辑、
 // 允许什么范围”，编辑面板与属性窗共用同一份，避免标签/范围在两侧各写一遍。
-enum class ItemPropertyGroup { IDENTITY, TEXT, FILL, STROKE, VALUE, GEOMETRY };
+enum class ItemPropertyGroup {
+    IDENTITY,
+    TEXT,
+    FILL,
+    STROKE,
+    VALUE,
+    GEOMETRY
+};
 
-enum class ItemPropertyKind { TEXT, COLOR, ENUM, INTEGER, REAL };
+enum class ItemPropertyKind {
+    TEXT,
+    COLOR,
+    ENUM,
+    INTEGER,
+    REAL
+};
 
 struct ItemPropertyDescriptor {
     PropertyKey key;
