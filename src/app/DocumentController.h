@@ -54,8 +54,9 @@ class DocumentController {
     bool PromptRenameName(const QString& current, QString* nameOut);
     // 同目录改名；只改大小写时先落临时名再落到目标名。
     bool MoveCanvasFile(const QString& from, const QString& to, QString* errorOut);
-    // 搬家后把落在旧目录里的会话路径与最近画布记录改到新目录。
-    void RelocateCanvasPaths(const QString& fromDir, const QString& toDir);
+    // 搬家后把「确实搬走」的会话路径与最近画布记录改到新目录；留在旧目录的画布
+    // 路径不动，返回仍留在旧目录的打开画布数。
+    int RelocateCanvasPaths(const QString& fromDir, const QString& toDir, const QStringList& movedRelativePaths);
 
     MainWindow* m_window = nullptr;
     static std::function<bool(const QString&, QString*)> s_renamePrompt;

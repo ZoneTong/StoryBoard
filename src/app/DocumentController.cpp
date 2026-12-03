@@ -72,7 +72,11 @@ bool SceneHasImages(const QJsonObject& scene)
 
 // 导入含图片的 Excalidraw 场景时给一次选择：三态，取消表示“这次不导入”，
 // 与“取消勾选跳过图片”区分开，避免点了取消还继续加载文档。
-enum class KeepImagesChoice { KEEP, SKIP, CANCEL };
+enum class KeepImagesChoice {
+    KEEP,
+    SKIP,
+    CANCEL
+};
 
 KeepImagesChoice AskKeepImagesAsBitmap(QWidget* parent)
 {
@@ -470,7 +474,7 @@ void DocumentController::MigrateCanvasesDirectory(const QString& fromDir, const 
     }
 
     const CanvasDirectoryMigrator::Outcome outcome = CanvasDirectoryMigrator::MoveContents(from, to);
-    RelocateCanvasPaths(from, to);
+    const int stayed = RelocateCanvasPaths(from, to, outcome.movedRelativePaths);
     if (outcome.failed == 0) {
         m_window->statusBar()->showMessage(MainWindow::tr("Moved %1 items to the new canvas folder").arg(outcome.moved),
                                            4000);
@@ -481,15 +485,44 @@ void DocumentController::MigrateCanvasesDirectory(const QString& fromDir, const 
                       .arg(outcome.moved)
                       .arg(outcome.failed)
                       .arg(outcome.errors.join(QLatin1Char('\n'))));
+    if (stayed > 0) {
+        // 搬失败的文件还在旧目录，标签也留在旧路径；这里明说一句，免得用户以为
+        // 画布已经跟着设置搬到新目录了。
+        m_window->statusBar()->showMessage(MainWindow::tr("%1 open canvases stayed in the old folder").arg(stayed),
+                                           8000);
+    }
 }
 
-void DocumentController::RelocateCanvasPaths(const QString& fromDir, const QString& toDir)
+int DocumentController::RelocateCanvasPaths(const QString& fromDir, const QString& toDir,
+                                            const QStringList& movedRelativePaths)
 {
     const QString from = QDir::cleanPath(QFileInfo(fromDir).absoluteFilePath());
     const QString to = QDir::cleanPath(QFileInfo(toDir).absoluteFilePath());
     if (from.isEmpty() || to.isEmpty()) {
-        return;
+        return 0;
     }
+    const QDir fromDirInfo(from);
+#ifdef Q_OS_WIN
+    constexpr Qt::CaseSensitivity PATH_CASE = Qt::CaseInsensitive;
+#else
+    constexpr Qt::CaseSensitivity PATH_CASE = Qt::CaseSensitive;
+#endif
+    // 只有搬成功的条目才能改路径：失败项的文件仍在旧目录，路径跟着留下，
+    // 否则按新路径保存会写到新目录的同名文件上（可能覆盖不相干的既有文件）。
+    auto wasMoved = [&fromDirInfo, &movedRelativePaths](const QString& absolute) {
+        const QString relative = fromDirInfo.relativeFilePath(absolute);
+        if (relative == QStringLiteral("..") || relative.startsWith(QStringLiteral("../"))) {
+            return false;
+        }
+        for (const QString& moved : movedRelativePaths) {
+            if (moved.compare(relative, PATH_CASE) == 0) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    int stayed = 0;
     QList<QPair<QString, QString>> moved;
     if (m_window->m_tabs) {
         for (int i = 0; i < m_window->m_tabs->Count(); ++i) {
@@ -500,6 +533,10 @@ void DocumentController::RelocateCanvasPaths(const QString& fromDir, const QStri
             }
             const QString absolute = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
             if (!absolute.startsWith(from + QLatin1Char('/'))) {
+                continue;
+            }
+            if (!wasMoved(absolute)) {
+                ++stayed;
                 continue;
             }
             const QString relocated = QDir::cleanPath(to + absolute.mid(from.size()));
@@ -515,7 +552,7 @@ void DocumentController::RelocateCanvasPaths(const QString& fromDir, const QStri
     const QString lastPath = settings.lastCanvasPath;
     if (!lastPath.isEmpty()) {
         const QString absolute = QDir::cleanPath(QFileInfo(lastPath).absoluteFilePath());
-        if (absolute.startsWith(from + QLatin1Char('/'))) {
+        if (absolute.startsWith(from + QLatin1Char('/')) && wasMoved(absolute)) {
             settings.lastCanvasPath = QDir::cleanPath(to + absolute.mid(from.size()));
             moved.append(qMakePair(absolute, settings.lastCanvasPath));
         }
@@ -528,6 +565,7 @@ void DocumentController::RelocateCanvasPaths(const QString& fromDir, const QStri
         UpdateTitle();
         UpdateCanvasesMenu();
     }
+    return stayed;
 }
 
 void DocumentController::SetRenamePromptForTest(std::function<bool(const QString&, QString*)> prompt)

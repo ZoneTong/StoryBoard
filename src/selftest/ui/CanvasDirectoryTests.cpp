@@ -28,6 +28,15 @@ bool WriteBytes(const QString& path, const QByteArray& bytes)
     return true;
 }
 
+QByteArray ReadBytes(const QString& path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return QByteArray();
+    }
+    return file.readAll();
+}
+
 } // namespace
 
 void selftest::RunCanvasDirectoryTests(Context& ctx)
@@ -121,5 +130,27 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
         DocumentController::SetMigrateConfirmForTest(nullptr);
         ctx.Check(prepared && QFileInfo::exists(file) && QDir(toDir.path()).isEmpty(),
                   QStringLiteral("Cancelling moves nothing"), fromDir.path());
+    }
+
+    // 6) 打开的画布搬家失败（新目录已有同名文件）→ 标签与最近列表留在旧路径，
+    //    新目录里的同名文件不被当成自己的画布，保存也不会覆盖它。
+    {
+        QTemporaryDir fromDir;
+        QTemporaryDir toDir;
+        MainWindow window;
+        CanvasSession* session = window.Tabs() ? window.Tabs()->Current() : nullptr;
+        const QString oldPath = QFileInfo(fromDir.filePath(QStringLiteral("drawing.sbcanvas"))).absoluteFilePath();
+        const QString conflictPath = toDir.filePath(QStringLiteral("drawing.sbcanvas"));
+        const bool saved = session && window.Document()->SaveToFile(oldPath);
+        const bool prepared = WriteBytes(conflictPath, "OLD");
+        DocumentController::SetMigrateConfirmForTest([](int) { return true; });
+        window.Document()->MigrateCanvasesDirectory(fromDir.path(), toDir.path());
+        DocumentController::SetMigrateConfirmForTest(nullptr);
+        const bool stayedOnOld = session && session->FilePath() == oldPath && QFileInfo::exists(oldPath);
+        const bool conflictUntouched = ReadBytes(conflictPath) == QByteArray("OLD");
+        const bool recentStayed = window.Settings().recentCanvases.value(0) == oldPath;
+        ctx.Check(saved && prepared && stayedOnOld && conflictUntouched && recentStayed,
+                  QStringLiteral("A failed move keeps the open canvas on the old path"),
+                  session ? session->FilePath() : QString());
     }
 }

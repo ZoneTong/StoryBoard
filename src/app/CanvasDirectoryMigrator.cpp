@@ -23,7 +23,8 @@ bool CopyFileTo(const QString& source, const QString& target)
     return QFile::remove(source);
 }
 
-bool CopyTree(const QString& source, const QString& target, QStringList* errors)
+bool CopyTree(const QString& source, const QString& target, const QString& relativePrefix, QStringList* moved,
+              QStringList* errors)
 {
     if (!QDir().mkpath(target)) {
         errors->append(target);
@@ -38,13 +39,16 @@ bool CopyTree(const QString& source, const QString& target, QStringList* errors)
             continue;
         }
         const QString childTarget = target + QLatin1Char('/') + info.fileName();
+        const QString childRelative = relativePrefix + QLatin1Char('/') + info.fileName();
         if (info.isDir()) {
-            if (!CopyTree(info.absoluteFilePath(), childTarget, errors)) {
+            if (!CopyTree(info.absoluteFilePath(), childTarget, childRelative, moved, errors)) {
                 ok = false;
             }
         } else if (QFileInfo::exists(childTarget) || !CopyFileTo(info.absoluteFilePath(), childTarget)) {
             errors->append(childTarget);
             ok = false;
+        } else {
+            moved->append(childRelative);
         }
     }
     return ok;
@@ -70,7 +74,8 @@ CanvasDirectoryMigrator::Outcome CanvasDirectoryMigrator::MoveContents(const QSt
         }
         if (info.isDir()) {
             QStringList errors;
-            const bool ok = CopyTree(info.absoluteFilePath(), target, &errors);
+            const bool ok =
+                CopyTree(info.absoluteFilePath(), target, info.fileName(), &outcome.movedRelativePaths, &errors);
             if (ok && QDir(info.absoluteFilePath()).removeRecursively()) {
                 ++outcome.moved;
             } else {
@@ -86,6 +91,7 @@ CanvasDirectoryMigrator::Outcome CanvasDirectoryMigrator::MoveContents(const QSt
         }
         if (CopyFileTo(info.absoluteFilePath(), target)) {
             ++outcome.moved;
+            outcome.movedRelativePaths.append(info.fileName());
         } else {
             ++outcome.failed;
             outcome.errors.append(info.fileName());

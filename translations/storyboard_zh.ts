@@ -3681,6 +3681,9 @@ Files are copied first and the old copies are removed only after the copy succee
         <source>Moved %1 items to the new canvas folder</source>
         <translation>已把 %1 项内容搬到新的画布目录</translation>
     </message><message>
+        <source>%1 open canvases stayed in the old folder</source>
+        <translation>%1 个打开的画布仍留在旧目录</translation>
+    </message><message>
         <source>%1 items moved, %2 failed.
 %3</source>
         <translation>已搬 %1 项，%2 项失败。
