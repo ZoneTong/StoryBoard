@@ -140,11 +140,7 @@ QString ApplicationSettingsFile()
 
 QString UserConfigDirectory()
 {
-    QString base = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
-    if (base.isEmpty()) {
-        base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    }
-    return base;
+    return PathUtils::UserDataDirectory();
 }
 
 // 配置只有一个落点：

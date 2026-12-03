@@ -171,8 +171,8 @@ void PrepareEnvironment(const CommandLineOptions& options)
     if (options.selfTest && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
     }
-    if (options.selfTest && qEnvironmentVariableIsEmpty("STORYBOARD_CONFIG")) {
-        // 自检会反复写设置，把配置指到自检工作目录，绝不碰用户自己的 StoryBoard.ini。
+    if (options.selfTest) {
+        // 自检只写自检工作目录：配置、日志、恢复目录都不许落到用户自己的目录里。
         const QString reportFile = options.selfTestPath.isEmpty()
                                        ? QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
                                              .filePath(QStringLiteral("storyboard_selftest.txt"))
@@ -180,7 +180,14 @@ void PrepareEnvironment(const CommandLineOptions& options)
         const QString workDirectory =
             QDir(QFileInfo(reportFile).absolutePath()).filePath(QStringLiteral("storyboard-selftest-work"));
         QDir().mkpath(workDirectory);
-        qputenv("STORYBOARD_CONFIG", QDir(workDirectory).filePath(QStringLiteral("StoryBoard.ini")).toUtf8());
+        if (qEnvironmentVariableIsEmpty("STORYBOARD_CONFIG")) {
+            qputenv("STORYBOARD_CONFIG", QDir(workDirectory).filePath(QStringLiteral("StoryBoard.ini")).toUtf8());
+        }
+        if (qEnvironmentVariableIsEmpty("STORYBOARD_USER_DIR")) {
+            const QString userDirectory = QDir(workDirectory).filePath(QStringLiteral("user"));
+            QDir().mkpath(userDirectory);
+            qputenv("STORYBOARD_USER_DIR", userDirectory.toUtf8());
+        }
     }
 }
 

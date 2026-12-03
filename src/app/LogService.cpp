@@ -1,5 +1,7 @@
 #include "app/LogService.h"
 
+#include "app/PathUtils.h"
+
 #include <QCoreApplication>
 #include <QDate>
 #include <QDateTime>
@@ -72,10 +74,7 @@ QString ResolveDirectory()
 
 QString LogService::DefaultDirectory()
 {
-    QString base = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
-    if (base.isEmpty()) {
-        base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    }
+    QString base = PathUtils::UserDataDirectory();
     if (base.isEmpty()) {
         base = QCoreApplication::applicationDirPath();
     }

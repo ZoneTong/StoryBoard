@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QStandardPaths>
 #include <QString>
 #include <QtGlobal>
 
@@ -9,6 +10,21 @@
 // 先尽力取 canonical（顺带解析符号链接与 ./..）；文件还不存在时退回“绝对路径 + cleanPath”。
 // Windows 与 macOS 的文件系统默认大小写不敏感，比较时忽略大小写；Linux 区分。
 namespace PathUtils {
+
+// 用户数据根目录：配置、日志、恢复目录都挂在它下面。
+// 自检会把 STORYBOARD_USER_DIR 指到自检工作目录，避免污染用户自己的数据。
+inline QString UserDataDirectory()
+{
+    const QString override = qEnvironmentVariable("STORYBOARD_USER_DIR").trimmed();
+    if (!override.isEmpty()) {
+        return QDir::cleanPath(override);
+    }
+    QString base = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (base.isEmpty()) {
+        base = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    }
+    return base;
+}
 
 inline Qt::CaseSensitivity PathCaseSensitivity()
 {
