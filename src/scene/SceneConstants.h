@@ -12,6 +12,9 @@ constexpr qreal LAYER_Z_STRIDE = 1000000.0;
 constexpr int FIRST_USER_LAYER_ID = 1;
 // 自适应导出在最小包围框外留的余量（每边 2px）：贴边裁图会被抗锯齿与像素取整削掉一丝。
 constexpr qreal EXPORT_FIT_PADDING = 2.0;
+// 棋盘格是长度单位基准：每格固定 64 逻辑像素（需求 16：由 32 扩大一倍）。
+// 棋盘绘制与函数生成的「1 单位 = 1 格」共用这一份，避免两处 64 各自漂移。
+constexpr qreal GRID_TILE_SIZE = 64.0;
 // 背景层是数据里的固定层名：落盘写英文，界面上的显示名由图层行 / 属性行各取译文。
 inline const QString BACKGROUND_LAYER_NAME = QStringLiteral("Background");
 

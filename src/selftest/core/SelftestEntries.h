@@ -72,6 +72,7 @@ void RunPolygonJsonTests(Context& ctx);
 void RunInteractionRegressionTests(Context& ctx);
 void RunLayerPanelCurrentRowTests(Context& ctx);
 void RunAutoSaveRecoveryTests(Context& ctx);
+void RunFormulaPlotTests(Context& ctx);
 void RunCropImageTests(Context& ctx);
 void RunImageCompressionTests(Context& ctx);
 

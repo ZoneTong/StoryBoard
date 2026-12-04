@@ -131,6 +131,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunInteractionRegressionTests(ctx);
     selftest::RunLayerPanelCurrentRowTests(ctx);
     selftest::RunAutoSaveRecoveryTests(ctx);
+    selftest::RunFormulaPlotTests(ctx);
 
     int passCount = 0;
     for (const QString& line : ctx.lines) {
