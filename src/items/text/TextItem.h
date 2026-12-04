@@ -37,6 +37,10 @@ class TextItem : public CanvasItem, public TextAttributes {
     // 容器文字不支持竖排；未显式选过对齐时沿用旧的居中排版。
     QString ContainerUid() const { return m_containerUid; }
     void SetContainerUid(const QString& uid);
+    // 容器文字的折行结果是否过期：字体 / 正文在属性面板改过而容器未动时，
+    // 同步的早退条件（宽度没变、位置没变）察觉不到，靠这个标记驱动一次重排。
+    bool IsContainerLayoutDirty() const { return m_containerLayoutDirty; }
+    void SetContainerLayoutDirty(bool dirty) { m_containerLayoutDirty = dirty; }
     // 容器文字的排版尺寸：宽度取容器内宽，高度按换行后的行数算，供容器同步使用。
     QSizeF ContainerLayoutSize(qreal width) const;
     // 按容器宽度折行后的正文行，容器文字绘制与字形轮廓共用同一份结果。
@@ -54,4 +58,5 @@ class TextItem : public CanvasItem, public TextAttributes {
 
   private:
     QString m_containerUid;
+    bool m_containerLayoutDirty = false;
 };

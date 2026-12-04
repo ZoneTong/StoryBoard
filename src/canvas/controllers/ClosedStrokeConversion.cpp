@@ -27,8 +27,6 @@ constexpr int MAX_RING_VERTICES = 512;
 // 自交判定的逐对比较预算：一圈 1600 点大约 130 万对，正常笔迹远用不完，
 // 超长笔画到这里就放弃自交判定，收笔不至于因为 O(n²) 停顿。
 constexpr int MAX_PAIR_CHECKS = 400000;
-// 自交会成串出现（同一处被相邻几段各算一次），最多比对这么多个交点环就收手。
-constexpr int MAX_CROSSINGS = 32;
 
 // 首尾点距：路径元素的首点与末点就是笔迹的起止点。
 bool EndPointGap(const QPainterPath& path, qreal* gap)
@@ -91,6 +89,21 @@ QPainterPath LoopBetween(const QPolygonF& ring, const Crossing& crossing)
     return loop;
 }
 
+// 交点切出的环面积：交点 + head+1..tail 的折线围成的简单多边形，鞋带公式就地算。
+// 不建 QPainterPath——选最大环要枚举预算内的全部交点，路径构造的成本省不起。
+qreal LoopAreaBetween(const QPolygonF& ring, const Crossing& crossing)
+{
+    qreal sum = 0.0;
+    QPointF previous = crossing.hit;
+    for (int i = crossing.head + 1; i <= crossing.tail; ++i) {
+        const QPointF& point = ring.at(i);
+        sum += previous.x() * point.y() - point.x() * previous.y();
+        previous = point;
+    }
+    sum += previous.x() * crossing.hit.y() - crossing.hit.x() * previous.y();
+    return qAbs(sum) * 0.5;
+}
+
 // 收笔与自身之前轨迹相交就必须落成多边形：取围出面积最大的那个交点环，
 // 环外的尾巴全部丢掉。首尾靠拢只是兜底，不压过相交。
 bool SelfCrossing(const QPainterPath& path, QPainterPath* loop, qreal* loopArea)
@@ -113,10 +126,11 @@ bool SelfCrossing(const QPainterPath& path, QPainterPath* loop, qreal* loopArea)
     // 外接框先做一次廉价排除，避免长笔迹逐对做线段求交。
     // 判定是 O(n²)：超长笔画（几千个拍平点）会在这里卡住界面，给不了结论就按"没自交"处理，
     // 让调用方走首尾靠拢那条口径，宁可少转一次多边形，也不能收笔时顿一下。
+    // 面积比对只做鞋带求和不建路径，预算内的交点全部枚举：截断名额会让
+    // "头部大环 + 尾部涂一堆小圈"的笔迹错过最大环，落成尾部小格。
     int budget = MAX_PAIR_CHECKS;
-    int candidates = 0;
+    Crossing best;
     qreal bestArea = 0.0;
-    QPainterPath best;
     QPointF hit;
     for (int i = count - 2; i >= 2; --i) {
         for (int j = 0; j <= i - 2; ++j) {
@@ -133,25 +147,21 @@ bool SelfCrossing(const QPainterPath& path, QPainterPath* loop, qreal* loopArea)
             if (j == 0 && QLineF(hit, longest->at(0)).length() < 0.5) {
                 continue;
             }
-            const QPainterPath candidate = LoopBetween(*longest, Crossing{j, i, hit});
-            const qreal candidateArea = qAbs(PathRegions::Area(candidate));
+            const Crossing crossing{j, i, hit};
+            const qreal candidateArea = LoopAreaBetween(*longest, crossing);
             if (candidateArea > bestArea) {
                 bestArea = candidateArea;
-                best = candidate;
-            }
-            // 交点会成串出现（同一处自交被相邻几段各算一次），比对到一定数量就收手。
-            if (++candidates >= MAX_CROSSINGS) {
-                break;
+                best = crossing;
             }
         }
-        if (budget < 0 || candidates >= MAX_CROSSINGS) {
+        if (budget < 0) {
             break;
         }
     }
-    if (best.isEmpty() || bestArea <= 0.0) {
+    if (best.tail < 0 || bestArea <= 0.0) {
         return false;
     }
-    *loop = best;
+    *loop = LoopBetween(*longest, best);
     *loopArea = bestArea;
     return true;
 }

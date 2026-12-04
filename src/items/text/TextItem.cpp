@@ -133,6 +133,8 @@ void TextItem::SetContainerUid(const QString& uid)
         if (!m_alignExplicit) {
             m_align = TextAlign::CENTER;
         }
+        // 挂进容器后排版宽度换成容器内宽：即使宽度碰巧相等，折行口径也变了，重排一次。
+        m_containerLayoutDirty = true;
     }
     update();
 }
@@ -267,9 +269,12 @@ void TextItem::ApplyState(const TextItemState& state)
 
 void TextItem::TextChanged()
 {
-    // 容器文字的高度由容器宽度和换行结果决定，不能回退到单行自然尺寸。
+    // 容器文字的高度由容器宽度和换行结果决定，不能回退到单行自然尺寸；
+    // 折行结果已过期，等下一次容器同步时按脏标记重排。
     if (m_containerUid.isEmpty()) {
         SetContentSize(TextNaturalSize());
+    } else {
+        m_containerLayoutDirty = true;
     }
     update();
 }

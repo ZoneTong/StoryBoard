@@ -1,3 +1,4 @@
+#include "items/shapes/RectangleItem.h"
 #include "items/text/TextItem.h"
 #include "scene/CanvasScene.h"
 #include "scene/Commands.h"
@@ -207,5 +208,36 @@ void selftest::RunTextLayoutTests(Context& ctx)
                       .arg(layoutRow && layoutRow->isHidden() ? QStringLiteral("yes") : QStringLiteral("no"))
                       .arg(fontRow && fontRow->isHidden() ? QStringLiteral("yes") : QStringLiteral("no"))
                       .arg(scene.selectedItems().size()));
+    }
+
+    // 10) 容器文字改字体 / 正文后必须重新折行：容器没动也不能被同步早退跳过。
+    //     属性面板改字号的路径最终落在 SetTextFormat 上，这里直接以同一入口模拟。
+    {
+        CanvasScene scene;
+        scene.SetMode(ToolMode::EDIT);
+        RectangleItem* rect = new RectangleItem();
+        rect->setPos(QPointF(64.0, 64.0));
+        rect->SetContentSize(QSizeF(240.0, 120.0));
+        scene.AddItemsWithUndo({rect}, QStringLiteral("Add rectangle"));
+        TextItem* text = new TextItem();
+        QFont smallFont = TestFont();
+        smallFont.setPointSizeF(10.0);
+        text->SetTextFormat(QStringLiteral("wrap the body many times over and over"), smallFont,
+                            QColor(QStringLiteral("#1E293B")));
+        scene.AddItemsWithUndo({text}, QStringLiteral("Add text"));
+        text->SetContainerUid(rect->Uid());
+        scene.SyncContainerTexts();
+        const QSizeF before = text->ContentSize();
+        ctx.Check(before.width() > 0.0, QStringLiteral("Container text picks up the container width first"),
+                  QString::number(before.width()));
+
+        // 字号加大、正文变长，容器未动：同步不得因“宽度没变、位置没变”而早退。
+        text->SetTextFormat(QStringLiteral("wrap the body many times over and over again and again"), TestFont(),
+                            QColor(QStringLiteral("#1E293B")));
+        scene.SyncContainerTexts();
+        const QSizeF after = text->ContentSize();
+        ctx.Check(after.height() > before.height(),
+                  QStringLiteral("Container text rewraps after the font or body changes while the container stays put"),
+                  QStringLiteral("before=%1 after=%2").arg(before.height()).arg(after.height()));
     }
 }

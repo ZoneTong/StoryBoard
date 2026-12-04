@@ -1,4 +1,6 @@
 #include "canvas/CanvasView.h"
+#include "items/lines/CurveItem.h"
+#include "items/properties/ArrowStyle.h"
 #include "items/shapes/RectangleItem.h"
 #include "items/text/TextItem.h"
 #include "scene/CanvasScene.h"
@@ -9,6 +11,7 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QImage>
 #include <QLineEdit>
 #include <QMouseEvent>
@@ -272,5 +275,42 @@ void selftest::RunItemLockLinkTests(Context& ctx)
         // 解锁后角标不再存在，同样的位置双击不再有解锁语义（回到普通双击）。
         ctx.Check(rect->LockBadgeSceneRect().isEmpty(), QStringLiteral("The badge area disappears once unlocked"),
                   QString());
+    }
+
+    // 8) 锁定的线图元不允许被属性面板改箭头样式：ApplyArrowStart/End 与同批其余入口同一口径，
+    //    锁定后看到的箭头样式不会被改写。
+    {
+        CanvasScene scene;
+        scene.SetMode(ToolMode::EDIT);
+        QUndoStack stack;
+        scene.SetUndoStack(&stack);
+        CurveItem* curve = new CurveItem();
+        curve->SetStrokePoints(QVector<QPointF>{QPointF(64.0, 64.0), QPointF(264.0, 64.0)}, QColor(30, 41, 59), 4.0,
+                               0.0, true);
+        scene.AddItemsWithUndo({curve}, QStringLiteral("Add curve"));
+        curve->setSelected(true);
+        curve->SetLocked(true);
+        const int startBefore = curve->PropertyValue(ItemProperty::ARROW_START).toInt();
+        const int endBefore = curve->PropertyValue(ItemProperty::ARROW_END).toInt();
+
+        PropertiesPanel panel(&scene);
+        panel.Refresh();
+        // 箭头样式走面板真实控件路径：两个下拉框分别是起笔 / 收笔箭头。
+        const QList<QComboBox*> arrowCombos = panel.findChildren<QComboBox*>(QStringLiteral("ItemArrowCombo"));
+        ctx.Check(arrowCombos.size() >= 2, QStringLiteral("The panel exposes both arrow combos"),
+                  QString::number(arrowCombos.size()));
+        const int filledIndex = arrowCombos.isEmpty()
+                                    ? -1
+                                    : arrowCombos.constFirst()->findData(static_cast<int>(ArrowStyle::TRIANGLE_FILLED));
+        if (arrowCombos.size() >= 2 && filledIndex >= 0) {
+            arrowCombos.at(0)->setCurrentIndex(filledIndex);
+            arrowCombos.at(1)->setCurrentIndex(filledIndex);
+        }
+        ctx.Check(curve->PropertyValue(ItemProperty::ARROW_START).toInt() == startBefore &&
+                      curve->PropertyValue(ItemProperty::ARROW_END).toInt() == endBefore,
+                  QStringLiteral("A locked stroke keeps its arrow styles through the panel"),
+                  QStringLiteral("start=%1 end=%2")
+                      .arg(curve->PropertyValue(ItemProperty::ARROW_START).toInt())
+                      .arg(curve->PropertyValue(ItemProperty::ARROW_END).toInt()));
     }
 }

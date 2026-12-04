@@ -382,13 +382,17 @@ void PropertiesPanel::ApplyInteriorAngleB(qreal angle)
 
 void PropertiesPanel::ApplyArrowStart(int style)
 {
+    if (!m_scene) {
+        return;
+    }
     // 需求 9b/9d：直线与曲线共用一条箭头撤销记录，只改箭头样式。
     const QList<LineAbstractItem*> curves = SelectedStrokes();
     QList<CanvasItem*> targets;
     QList<QMap<PropertyKey, QVariant>> before;
     QList<QMap<PropertyKey, QVariant>> after;
     for (LineAbstractItem* curve : curves) {
-        if (!curve || !curve->Properties().Contains(ItemProperty::ARROW_START)) {
+        // 与 ApplyPropertyValues 同一口径：已锁定的图元只允许选中与解锁，不改值。
+        if (!curve || !m_scene->IsItemEditable(curve) || !curve->Properties().Contains(ItemProperty::ARROW_START)) {
             continue;
         }
         QMap<PropertyKey, QVariant> beforeValues;
@@ -412,12 +416,16 @@ void PropertiesPanel::ApplyArrowStart(int style)
 
 void PropertiesPanel::ApplyArrowEnd(int style)
 {
+    if (!m_scene) {
+        return;
+    }
     const QList<LineAbstractItem*> curves = SelectedStrokes();
     QList<CanvasItem*> targets;
     QList<QMap<PropertyKey, QVariant>> before;
     QList<QMap<PropertyKey, QVariant>> after;
     for (LineAbstractItem* curve : curves) {
-        if (!curve || !curve->Properties().Contains(ItemProperty::ARROW_END)) {
+        // 与 ApplyPropertyValues 同一口径：已锁定的图元只允许选中与解锁，不改值。
+        if (!curve || !m_scene->IsItemEditable(curve) || !curve->Properties().Contains(ItemProperty::ARROW_END)) {
             continue;
         }
         QMap<PropertyKey, QVariant> beforeValues;

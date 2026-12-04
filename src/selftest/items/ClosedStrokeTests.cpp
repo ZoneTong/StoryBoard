@@ -431,4 +431,31 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         ctx.Check(scene.CanvasItemCount() == countBefore && text->TextContent() == QStringLiteral("keep the body"),
                   QStringLiteral("Undo restores the body"), text->TextContent());
     }
+
+    // 头部大环 + 尾部大量小自交：交点名额截断不许把最大环挤成尾部小格。
+    // 大环由收笔斜线穿过顶边闭合（面积 ~27 万）；尾部 16 组勾形各产生多个小交点环，
+    // 足以用满 32 个交点名额，扫描必须仍能取到头部大环。
+    {
+        QVector<QPointF> points{QPointF(0.0, 0.0), QPointF(800.0, 0.0), QPointF(800.0, 400.0), QPointF(0.0, 400.0),
+                                QPointF(300.0, -100.0)};
+        for (int u = 0; u < 16; ++u) {
+            const qreal x = 300.0 + u * 60.0;
+            points.append(QPointF(x + 50.0, -60.0));
+            points.append(QPointF(x + 100.0, -100.0));
+            points.append(QPointF(x + 30.0, -60.0));
+            points.append(QPointF(x + 60.0, -100.0));
+        }
+        CurveItem* curve = MakeCurve(points);
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item != nullptr && result.crossed,
+                  QStringLiteral("A stroke with a big head loop and a scribbly tail still converts"),
+                  ClosedStroke::Describe(result));
+        ctx.Check(result.area > 200000.0,
+                  QStringLiteral("The head loop wins over the tail's small cells despite the crossing quota"),
+                  ClosedStroke::Describe(result));
+        if (result.item) {
+            delete result.item;
+        }
+        delete curve;
+    }
 }

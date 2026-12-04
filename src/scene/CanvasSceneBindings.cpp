@@ -537,9 +537,14 @@ void CanvasScene::SyncContainerText(TextItem* text)
     const QRectF rect = container->mapRectToScene(container->ContentRect());
     // 拖动任一图元时鼠标每动一像素都会走到这里：容器宽度与落点都没变就别再重排一次，
     // 否则每个绑定文字每帧都要做一遍折行测量。
-    const QPointF targetPos(rect.left(), rect.center().y() - text->ContentSize().height() / 2.0);
-    if (qFuzzyCompare(rect.width(), text->ContentSize().width()) && text->pos() == targetPos) {
-        return;
+    // 脏标记优先：字体 / 正文改过而容器未动时，宽度和位置都没变但折行已过期，必须重排。
+    if (text->IsContainerLayoutDirty()) {
+        text->SetContainerLayoutDirty(false);
+    } else {
+        const QPointF targetPos(rect.left(), rect.center().y() - text->ContentSize().height() / 2.0);
+        if (qFuzzyCompare(rect.width(), text->ContentSize().width()) && text->pos() == targetPos) {
+            return;
+        }
     }
     const QSizeF size = text->ContainerLayoutSize(rect.width());
     text->SetContentSize(size);
