@@ -6157,6 +6157,18 @@ Use the checkbox to show or hide it.</source>
         <source>Too many segments; keep at most 16.</source>
         <translation>分段过多，最多 16 段。</translation>
     </message>
+    <message>
+        <source>Scale</source>
+        <translation>缩放</translation>
+    </message>
+    <message>
+        <source>100% keeps the curve two grid cells wide</source>
+        <translation>100% 时曲线宽 2 格</translation>
+    </message>
+    <message>
+        <source>About %1 × %2 px</source>
+        <translation>约 %1 × %2 px</translation>
+    </message>
 </context>
 </TS>
 

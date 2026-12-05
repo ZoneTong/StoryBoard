@@ -43,8 +43,12 @@ void MainWindow::InsertFunctionPlot()
     }
     const qreal strokeWidth = qMax<qreal>(0.5, m_brushWidth);
 
+    // 预览与落图元共用一个基准：整条曲线宽 2 格（128px），再乘对话框里的缩放倍率。
+    const qreal span = result.bounds.width() > 1.0 ? result.bounds.width() : result.bounds.height();
+    const qreal baseScale = span > 1.0 ? 128.0 / span : 1.0;
+    const qreal scale = baseScale * dialog.ScaleFactor();
     const QPointF center = m_view->mapToScene(m_view->viewport()->rect().center());
-    const QPointF offset = center - result.bounds.center();
+    const QPointF origin = center - result.bounds.center() * scale;
 
     QList<CanvasItem*> items;
     for (const FunctionPlot::Chain& chain : result.chains) {
@@ -52,7 +56,7 @@ void MainWindow::InsertFunctionPlot()
         QPainterPath path;
         points.reserve(chain.points.size());
         for (int i = 0; i < chain.points.size(); ++i) {
-            const QPointF point = chain.points.at(i) + offset;
+            const QPointF point = origin + chain.points.at(i) * scale;
             points.append(point);
             if (i == 0) {
                 path.moveTo(point);
@@ -95,8 +99,8 @@ void MainWindow::InsertFunctionPlot()
                 auto* shape = static_cast<ShapeAbstractItem*>(ShapeFactory::Create(shapeType));
                 shape->SetStyle(stroke.isValid() ? stroke : QColor(Qt::transparent),
                                 fill.isValid() ? fill : QColor(Qt::transparent), strokeWidth);
-                shape->SetPropertyValue(ItemProperty::POSITION, face.box.topLeft());
-                shape->SetPropertyValue(ItemProperty::SIZE, face.box.size());
+                shape->SetPropertyValue(ItemProperty::POSITION, origin + face.box.topLeft() * scale);
+                shape->SetPropertyValue(ItemProperty::SIZE, face.box.size() * scale);
                 if (!qFuzzyIsNull(face.rotation)) {
                     shape->SetPropertyValue(ItemProperty::ROTATION, face.rotation);
                 }
@@ -110,14 +114,14 @@ void MainWindow::InsertFunctionPlot()
             const FunctionPlot::ShapeGuess line = FunctionPlot::ClassifyLine(points);
             if (line.kind == FunctionPlot::ShapeKind::LINE && stroke.isValid()) {
                 auto* straight = new StraightLineItem();
-                straight->SetEndpoints(line.start, line.end, stroke, strokeWidth);
+                straight->SetEndpoints(origin + line.start * scale, origin + line.end * scale, stroke, strokeWidth);
                 items.append(straight);
                 continue;
             }
             if (line.kind == FunctionPlot::ShapeKind::ARC && stroke.isValid()) {
                 auto* arc = new ArcItem();
-                arc->SetArcGeometry(line.box.topLeft(), line.box.size(), line.startAngle, line.sweep, stroke,
-                                    strokeWidth);
+                arc->SetArcGeometry(origin + line.box.topLeft() * scale, line.box.size() * scale, line.startAngle,
+                                    line.sweep, stroke, strokeWidth);
                 items.append(arc);
                 continue;
             }

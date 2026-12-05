@@ -3,8 +3,12 @@
 #include "ops/FormulaPlot.h"
 
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QFontDatabase>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPlainTextEdit>
 #include <QVBoxLayout>
 
@@ -31,6 +35,70 @@ QString ErrorText(FunctionPlot::ErrorCode code)
 }
 
 } // namespace
+
+// 预览按真实像素画：默认整条曲线宽 2 格（128px），网格就是棋盘格本身。
+class FunctionPlotPreview : public QWidget {
+  public:
+    explicit FunctionPlotPreview(QWidget* parent = nullptr) : QWidget(parent)
+    {
+        setMinimumHeight(150);
+        setAutoFillBackground(true);
+    }
+
+    void SetScene(const FunctionPlot::Result& result, qreal baseScale, qreal factor)
+    {
+        m_result = result;
+        m_baseScale = baseScale;
+        m_factor = factor;
+        update();
+    }
+
+  protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.fillRect(rect(), QColor(QStringLiteral("#FFFFFF")));
+
+        const QPointF center = rect().center();
+        painter.setPen(QPen(QColor(QStringLiteral("#E8ECF2")), 1.0));
+        const int cell = 32; // 预览里一格画 32px，保证两格宽不顶到边
+        for (int x = int(center.x()) % cell; x < width(); x += cell) {
+            painter.drawLine(x, 0, x, height());
+        }
+        for (int y = int(center.y()) % cell; y < height(); y += cell) {
+            painter.drawLine(0, y, width(), y);
+        }
+
+        if (!m_result.ok) {
+            return;
+        }
+
+        const qreal scale = m_baseScale * m_factor;
+        const QPointF origin = center - m_result.bounds.center() * scale;
+        painter.setPen(QPen(QColor(QStringLiteral("#1E293B")), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        for (const FunctionPlot::Chain& chain : m_result.chains) {
+            QPainterPath path;
+            for (int i = 0; i < chain.points.size(); ++i) {
+                const QPointF point = origin + chain.points.at(i) * scale;
+                if (i == 0) {
+                    path.moveTo(point);
+                } else {
+                    path.lineTo(point);
+                }
+            }
+            if (chain.closed) {
+                path.closeSubpath();
+            }
+            painter.drawPath(path);
+        }
+    }
+
+  private:
+    FunctionPlot::Result m_result;
+    qreal m_baseScale = 1.0;
+    qreal m_factor = 1.0;
+};
 
 FunctionPlotDialog::FunctionPlotDialog(QWidget* parent) : QDialog(parent)
 {
@@ -70,6 +138,26 @@ FunctionPlotDialog::FunctionPlotDialog(QWidget* parent) : QDialog(parent)
     m_editor->setFixedHeight(96);
     layout->addWidget(m_editor);
 
+    auto* scaleRow = new QHBoxLayout();
+    scaleRow->addWidget(new QLabel(tr("Scale"), this));
+    m_scale = new QDoubleSpinBox(this);
+    m_scale->setObjectName(QStringLiteral("FunctionPlotScale"));
+    m_scale->setRange(10.0, 400.0);
+    m_scale->setSingleStep(10.0);
+    m_scale->setDecimals(0);
+    m_scale->setValue(100.0);
+    m_scale->setSuffix(QStringLiteral(" %"));
+    m_scale->setToolTip(tr("100% keeps the curve two grid cells wide"));
+    scaleRow->addWidget(m_scale);
+    m_sizeHint = new QLabel(this);
+    m_sizeHint->setObjectName(QStringLiteral("FunctionPlotSizeHint"));
+    scaleRow->addWidget(m_sizeHint, 1);
+    layout->addLayout(scaleRow);
+
+    m_preview = new FunctionPlotPreview(this);
+    m_preview->setObjectName(QStringLiteral("FunctionPlotPreview"));
+    layout->addWidget(m_preview);
+
     m_error = new QLabel(this);
     m_error->setObjectName(QStringLiteral("FunctionPlotError"));
     m_error->setWordWrap(true);
@@ -80,11 +168,42 @@ FunctionPlotDialog::FunctionPlotDialog(QWidget* parent) : QDialog(parent)
     connect(buttons, &QDialogButtonBox::accepted, this, &FunctionPlotDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &FunctionPlotDialog::reject);
     layout->addWidget(buttons);
+
+    connect(m_editor, &QPlainTextEdit::textChanged, this, &FunctionPlotDialog::RefreshPreview);
+    connect(m_scale, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [this](double) { RefreshPreview(); });
+    RefreshPreview();
 }
 
 QString FunctionPlotDialog::FormulaText() const
 {
     return m_editor->toPlainText();
+}
+
+qreal FunctionPlotDialog::ScaleFactor() const
+{
+    return m_scale->value() / 100.0;
+}
+
+void FunctionPlotDialog::RefreshPreview()
+{
+    const FunctionPlot::Result result = FunctionPlot::Sample(FormulaText());
+    // 基准：整条曲线宽 2 格（128px）；纯竖直线没有宽度，就按高度归一。
+    qreal baseScale = 1.0;
+    const qreal span = result.bounds.width() > 1.0 ? result.bounds.width() : result.bounds.height();
+    if (span > 1.0) {
+        baseScale = 128.0 / span;
+    }
+    m_preview->SetScene(result, baseScale, ScaleFactor());
+
+    if (!result.ok) {
+        m_sizeHint->clear();
+        ShowError(ErrorText(result.issue.code));
+        return;
+    }
+    m_error->clear();
+    m_sizeHint->setText(tr("About %1 × %2 px")
+                            .arg(qRound(result.bounds.width() * baseScale * ScaleFactor()))
+                            .arg(qRound(result.bounds.height() * baseScale * ScaleFactor())));
 }
 
 void FunctionPlotDialog::accept()

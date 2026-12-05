@@ -2,6 +2,8 @@
 
 #include <QDialog>
 
+class FunctionPlotPreview;
+class QDoubleSpinBox;
 class QLabel;
 class QPlainTextEdit;
 
@@ -13,13 +15,19 @@ class FunctionPlotDialog : public QDialog {
     explicit FunctionPlotDialog(QWidget* parent = nullptr);
 
     QString FormulaText() const;
+    // 相对「宽 2 格」基准的缩放倍率，1.0 表示整条曲线宽 128px。
+    qreal ScaleFactor() const;
 
   protected:
     void accept() override;
 
   private:
     void ShowError(const QString& message);
+    void RefreshPreview();
 
     QPlainTextEdit* m_editor = nullptr;
     QLabel* m_error = nullptr;
+    QLabel* m_sizeHint = nullptr;
+    FunctionPlotPreview* m_preview = nullptr;
+    QDoubleSpinBox* m_scale = nullptr;
 };
