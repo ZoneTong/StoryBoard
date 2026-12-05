@@ -325,6 +325,10 @@
         <source>This item is locked; unlock it in the properties panel before editing its text.</source>
         <translation>该图元已锁定，请先在属性面板解锁再编辑文字。</translation>
     </message>
+    <message>
+        <source>Stroke</source>
+        <translation>笔画</translation>
+    </message>
 </context>
 <context>
     <name>CustomShapePanel</name><message>

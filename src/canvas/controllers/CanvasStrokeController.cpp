@@ -139,6 +139,8 @@ void CanvasStrokeController::FinishStroke()
         auto* line = new StraightLineItem();
         line->SetEndpoints(a, b, stroke->StrokeColor(), stroke->StrokeWidth());
         line->SetStrokePattern(stroke->strokePattern());
+        // 来源标注：手绘笔画，无论落成直线、曲线还是闭合多边形都记同一条。
+        line->SetRemark(TrView("Stroke"));
         m_scene->removeItem(stroke);
         delete stroke;
         m_scene->CommitNewItem(line, TrView("Add stroke"));
@@ -146,6 +148,7 @@ void CanvasStrokeController::FinishStroke()
         return;
     }
 
+    stroke->SetRemark(TrView("Stroke"));
     m_scene->CommitNewItem(stroke, TrView("Add stroke"));
     m_view->RefreshCursor();
 }
@@ -179,6 +182,7 @@ bool CanvasStrokeController::TryConvertClosedStroke(CurveItem* stroke)
 
     m_scene->removeItem(stroke);
     delete stroke;
+    result.item->SetRemark(TrView("Stroke"));
     m_scene->CommitNewItem(result.item, TrView("Add polygon"));
     m_view->RefreshCursor();
     return true;
