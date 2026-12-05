@@ -52,6 +52,18 @@ int RunSelfTest(const QString& reportPath)
     ctx.Check(QDir(ctx.workDirectory).exists(), QStringLiteral("prepare the self-test work directory"),
               ctx.workDirectory);
 
+    // 环境自检：工作目录必须真的能删文件。受限账号或安全软件把删除挡掉时，
+    // 后面所有"保存后就该删掉"的断言都会连带失败，这里先单独报一句。
+    {
+        const QString probe = QDir(ctx.workDirectory).filePath(QStringLiteral("delete-probe.txt"));
+        QFile probeFile(probe);
+        const bool wrote = probeFile.open(QIODevice::WriteOnly) && probeFile.write("probe") >= 0;
+        probeFile.close();
+        const bool removed = wrote && QFile::remove(probe);
+        ctx.Check(
+            removed && !QFileInfo::exists(probe), QStringLiteral("The self-test work directory allows deleting a file"),
+            QStringLiteral("wrote=%1 removed=%2 exists=%3").arg(wrote).arg(removed).arg(QFileInfo::exists(probe)));
+    }
     // 增量落盘：每条断言后重写报告，进程崩溃时也能看到最后的断言位置。
     ctx.progressHook = [&ctx, resolvedReportPath]() {
         QFile progress(resolvedReportPath);
