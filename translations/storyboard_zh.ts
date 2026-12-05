@@ -209,6 +209,10 @@
         <source>Unlock items</source>
         <translation>解锁图元</translation>
     </message>
+    <message>
+        <source>Convert: %1 → %2</source>
+        <translation>转换：%1 → %2</translation>
+    </message>
 </context>
 <context>
     <name>CanvasTextEditor</name><message>
@@ -3807,6 +3811,38 @@ Recover them now?</source>
     <message>
         <source>Inserted: function (%1 chains) | %2</source>
         <translation>插入：函数（%1 段）| %2</translation>
+    </message>
+    <message>
+        <source>Merge: union</source>
+        <translation>合并：并集</translation>
+    </message>
+    <message>
+        <source>Merge: xor</source>
+        <translation>合并：异或</translation>
+    </message>
+    <message>
+        <source>Merge: fragment</source>
+        <translation>合并：分块</translation>
+    </message>
+    <message>
+        <source>Merge: intersect</source>
+        <translation>合并：交集</translation>
+    </message>
+    <message>
+        <source>Merge: subtract</source>
+        <translation>合并：剪除</translation>
+    </message>
+    <message>
+        <source>Split: along line</source>
+        <translation>分割：沿线</translation>
+    </message>
+    <message>
+        <source>Line art: %1</source>
+        <translation>线稿化：%1</translation>
+    </message>
+    <message>
+        <source>Import: %1</source>
+        <translation>导入：%1</translation>
     </message>
 </context>
 <context>

@@ -14,7 +14,7 @@ namespace LineSplitOps {
 
 // 选中集里必须有填充图元与恰好一条线类切刀。
 bool Supports(CanvasScene* scene);
-// 返回 true 表示至少切出了一块碎片。
-bool Apply(CanvasScene* scene, const QString& commandText);
+// 返回 true 表示至少切出了一块碎片。remark 非空时写进碎片图元的备注。
+bool Apply(CanvasScene* scene, const QString& commandText, const QString& remark = QString());
 
 } // namespace LineSplitOps

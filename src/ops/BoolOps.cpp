@@ -159,12 +159,12 @@ bool Supports(CanvasScene* scene)
     return CollectParticipants(scene).size() >= 2;
 }
 
-bool Apply(CanvasScene* scene, Operation operation, const QString& commandText)
+bool Apply(CanvasScene* scene, Operation operation, const QString& commandText, const QString& remark)
 {
     if (operation == Operation::LINE_SPLIT) {
         // 需求 12 方案 2：线条分割有自己的参与者规则（≥1 填充图元 + 恰 1 条切刀），
         // 交给独立实现，避免共用 collect 的「线条不参与」过滤。
-        return LineSplitOps::Apply(scene, commandText);
+        return LineSplitOps::Apply(scene, commandText, remark);
     }
     QList<BoolOpsParticipant> participants = CollectParticipants(scene);
     if (participants.size() < 2) {
@@ -414,6 +414,7 @@ bool Apply(CanvasScene* scene, Operation operation, const QString& commandText)
     for (const QList<PolygonItem::Layer>& block : results) {
         auto* composite = new PolygonItem(block, top.fillStyle, top.strokeStyle);
         composite->SetName(scene->UniqueItemName(composite->TypeDisplayName()));
+        composite->SetRemark(remark);
         composite->SetLayerId(top.item->LayerId());
         composite->SetZOrder(scene->NextHeight(top.item->LayerId()));
         undo->push(new AddItemCommand(scene, composite, commandText));

@@ -73,6 +73,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunTextLayoutTests(ctx);
     selftest::RunItemLockLinkTests(ctx);
     selftest::RunItemRemarkTests(ctx);
+    selftest::RunItemRemarkSourceTests(ctx);
     selftest::RunHeadlessExportTests(ctx);
     selftest::RunShapeItemTests(ctx);
     selftest::RunBindingBehaviorTests(ctx);

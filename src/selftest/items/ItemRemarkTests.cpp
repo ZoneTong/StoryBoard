@@ -1,4 +1,5 @@
 #include "items/shapes/RectangleItem.h"
+#include "ops/BoolOps.h"
 #include "scene/CanvasScene.h"
 #include "selftest/core/SelfTestContext.h"
 #include "selftest/core/SelftestEntries.h"
@@ -98,6 +99,30 @@ void selftest::RunItemRemarkTests(Context& ctx)
         stack.undo();
         ctx.Check(rect->Remark() == QStringLiteral("导入"), QStringLiteral("Undo restores the old remark"),
                   rect->Remark());
+        scene.SetUndoStack(nullptr);
+    }
+}
+
+// 4) 来源词表：合并结果与类型互换都自动带一条备注，且只记最近一跳。
+void selftest::RunItemRemarkSourceTests(Context& ctx)
+{
+    {
+        CanvasScene scene;
+        scene.SetMode(ToolMode::EDIT);
+        QUndoStack stack;
+        scene.SetUndoStack(&stack);
+        RectangleItem* first = MakeRect(scene);
+        RectangleItem* second = MakeRect(scene);
+        second->setPos(QPointF(160.0, 64.0));
+        scene.clearSelection();
+        first->setSelected(true);
+        second->setSelected(true);
+        const bool merged =
+            BoolOps::Apply(&scene, BoolOps::Operation::UNION, QStringLiteral("Merge"), QStringLiteral("合并：并集"));
+        QList<CanvasItem*> selected = scene.SelectedCanvasItems();
+        ctx.Check(merged && selected.size() == 1 && selected.first()->Remark() == QStringLiteral("合并：并集"),
+                  QStringLiteral("A merge result carries the merge remark"),
+                  selected.isEmpty() ? QString() : selected.first()->Remark());
         scene.SetUndoStack(nullptr);
     }
 }

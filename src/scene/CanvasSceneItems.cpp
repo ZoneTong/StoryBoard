@@ -437,6 +437,10 @@ CanvasItem* CanvasScene::ConvertItemType(CanvasItem* item, const QString& target
         }
     }
     const QString text = tr("Convert to %1").arg(ItemTypeConversion::DisplayNameOf(targetKind));
+    // 备注只记最近一跳：旧类型 → 新类型，不继承上一段历史。
+    converted->SetRemark(
+        tr("Convert: %1 → %2")
+            .arg(ItemTypeConversion::DisplayNameOf(type), ItemTypeConversion::DisplayNameOf(targetKind)));
     if (m_undoStack) {
         // 先 DetachItem 再 AttachItem：AddItemsWithUndo 会重新规划层内高度，互换不该改叠放。
         m_undoStack->push(new ConvertItemCommand(this, item, converted, containerTexts, text));
