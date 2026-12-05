@@ -49,11 +49,12 @@ FunctionPlotDialog::FunctionPlotDialog(QWidget* parent) : QDialog(parent)
     examples->setObjectName(QStringLiteral("FunctionPlotExamples"));
     examples->setTextInteractionFlags(Qt::TextSelectableByMouse);
     examples->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    examples->setText(tr("y = sin(x); x ∈ [-6.28, 6.28]\n"
-                         "x = 2; y ∈ [0, 1]\n"
-                         "x = 2*cos(t); y = sin(t); t ∈ [0, 2*pi]\n"
-                         "r = 1 + cos(θ); θ ∈ [0, 2*pi]\n"
-                         "y = x; x ∈ [0, 2] | y = 2 - x; x ∈ [2, 4]"));
+    // 示例是语法样板，中英文一致，不做翻译。
+    examples->setText(QStringLiteral("y = sin(x); x ∈ [-6.28, 6.28]\n"
+                                     "x = 2; y ∈ [0, 1]\n"
+                                     "x = 2*cos(t); y = sin(t); t ∈ [0, 2*pi]\n"
+                                     "r = 1 + cos(θ); θ ∈ [0, 2*pi]\n"
+                                     "y = x; x ∈ [0, 2] | y = 2 - x; x ∈ [2, 4]"));
     layout->addWidget(examples);
 
     auto* functions = new QLabel(this);
