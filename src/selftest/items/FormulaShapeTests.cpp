@@ -4,6 +4,7 @@
 #include "selftest/core/SelftestEntries.h"
 
 #include <QtMath>
+#include <cmath>
 
 namespace {
 
@@ -92,13 +93,46 @@ void selftest::RunFormulaShapeTests(Context& ctx)
                   QStringLiteral("Classifier recognises a diamond"), KindText(diamondGuess));
     }
 
-    // 不硬凑：正弦曲线既不是直线也不是面族。
+    // 不硬凑：三次曲线既不是直线 / 圆弧 / 正弦，也不是面族。
     {
-        const auto result = FunctionPlot::Sample(QStringLiteral("y = sin(x); x ∈ [0, 2*pi]"));
+        const auto result = FunctionPlot::Sample(QStringLiteral("y = x^3; x ∈ [-1, 1]"));
         const auto line = FunctionPlot::ClassifyLine(result.chains.value(0).points);
         const auto face = FunctionPlot::ClassifyFace(result.chains.value(0).points);
         ctx.Check(line.kind == FunctionPlot::ShapeKind::NONE && face.kind == FunctionPlot::ShapeKind::NONE,
                   QStringLiteral("Classifier keeps unrecognised curves as curves"),
                   KindText(line) + QLatin1Char('/') + KindText(face));
+    }
+
+    // 正弦：两个周期、振幅 16px，应认成正弦族并带对周期数。
+    {
+        QVector<QPointF> points;
+        for (int i = 0; i <= 200; ++i) {
+            const qreal x = i * 128.0 / 200.0;
+            points.append(QPointF(x, 64.0 + 16.0 * std::sin(x * 2.0 * M_PI / 64.0)));
+        }
+        const FunctionPlot::ShapeGuess guess = FunctionPlot::ClassifyLine(points);
+        ctx.Check(guess.kind == FunctionPlot::ShapeKind::SINE && guess.cycles == 2 &&
+                      qAbs(guess.amplitude - 16.0) < 1.0,
+                  QStringLiteral("Two sine periods are recognized as a sine"),
+                  QStringLiteral("kind=%1 cycles=%2 amp=%3")
+                      .arg(int(guess.kind))
+                      .arg(guess.cycles)
+                      .arg(guess.amplitude, 0, 'f', 1));
+    }
+
+    // 半圆 + 直径：扇形，不是多边形；整圆仍归椭圆。
+    {
+        QVector<QPointF> half;
+        const QPointF center(64.0, 64.0);
+        for (int i = 0; i <= 60; ++i) {
+            const qreal angle = M_PI + M_PI * i / 60.0;
+            half.append(center + QPointF(64.0 * std::cos(angle), 64.0 * std::sin(angle)));
+        }
+        half.append(center + QPointF(64.0, 0.0));
+        half.append(half.constFirst()); // 面族识别要求首尾闭合
+        const FunctionPlot::ShapeGuess sector = FunctionPlot::ClassifyFace(half);
+        ctx.Check(sector.kind == FunctionPlot::ShapeKind::SECTOR && qAbs(sector.sweep) == 180.0,
+                  QStringLiteral("A half disk is recognized as a sector"),
+                  QStringLiteral("kind=%1 sweep=%2").arg(int(sector.kind)).arg(sector.sweep));
     }
 }

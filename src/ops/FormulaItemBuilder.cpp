@@ -1,7 +1,9 @@
 #include "ops/FormulaItemBuilder.h"
 
+#include "items/SectorBase.h"
 #include "items/lines/ArcItem.h"
 #include "items/lines/CurveItem.h"
+#include "items/lines/SineItem.h"
 #include "items/lines/StraightLineItem.h"
 #include "items/polygon/PolygonItem.h"
 #include "items/shapes/ShapeAbstractItem.h"
@@ -29,6 +31,8 @@ ShapeType ToShapeType(FunctionPlot::ShapeKind kind)
         return ShapeType::DIAMOND;
     case FunctionPlot::ShapeKind::HEXAGON:
         return ShapeType::HEXAGON;
+    case FunctionPlot::ShapeKind::SECTOR:
+        return ShapeType::SECTOR;
     default:
         return ShapeType::POLYGON;
     }
@@ -77,6 +81,11 @@ QList<CanvasItem*> FormulaItems::Build(const FunctionPlot::Result& result, const
                 if (!qFuzzyIsNull(face.rotation)) {
                     shape->SetPropertyValue(ItemProperty::ROTATION, face.rotation);
                 }
+                // 扇形的角度是几何真相：外接框给的是整圆，起止角决定露出哪一半。
+                if (auto* sector = dynamic_cast<SectorBase*>(shape);
+                    sector && face.kind == FunctionPlot::ShapeKind::SECTOR) {
+                    sector->SetArcAngles(face.startAngle, face.sweep);
+                }
                 items.append(shape);
                 continue;
             }
@@ -90,6 +99,16 @@ QList<CanvasItem*> FormulaItems::Build(const FunctionPlot::Result& result, const
                 straight->SetEndpoints(origin + line.start * scale, origin + line.end * scale, stroke,
                                        style.strokeWidth);
                 items.append(straight);
+                continue;
+            }
+            if (line.kind == FunctionPlot::ShapeKind::SINE && stroke.isValid()) {
+                auto* sine = new SineItem();
+                sine->SetWaveGeometry(line.box.topLeft(), line.box.size(), stroke, style.strokeWidth);
+                SineItem::Params params;
+                params.cycles = qBound(1, line.cycles, 12);
+                params.amplitude = qBound<qreal>(1.0, line.amplitude, 200.0);
+                sine->SetParams(params);
+                items.append(sine);
                 continue;
             }
             if (line.kind == FunctionPlot::ShapeKind::ARC && stroke.isValid()) {

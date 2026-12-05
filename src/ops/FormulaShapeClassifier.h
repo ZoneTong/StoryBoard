@@ -12,7 +12,7 @@ enum class ShapeKind {
     NONE = 0,
     LINE, // 直线
     ARC,  // 圆弧（非整圆）
-    SINE, // 正弦（暂不识别，留给下一批）
+    SINE, // 正弦（半周期以上、两个以上极值才认）
     ELLIPSE,
     SECTOR,
     RECTANGLE,
@@ -37,10 +37,10 @@ struct ShapeGuess {
     int vertices = 0; // 抽稀后的顶点数，供自检与日志定位用
 };
 
-// 线条族：开口链优先认直线、圆弧。
+// 线条族：开口链优先认直线、正弦，最后认圆弧。
 ShapeGuess ClassifyLine(const QVector<QPointF>& points);
 
-// 面族：闭合环优先认椭圆 / 矩形 / 三角形 / 平行四边形 / 菱形 / 正六边形。
+// 面族：闭合环优先认椭圆 / 扇形 / 矩形 / 三角形 / 平行四边形 / 菱形 / 正六边形。
 ShapeGuess ClassifyFace(const QVector<QPointF>& ring);
 
 } // namespace FunctionPlot
