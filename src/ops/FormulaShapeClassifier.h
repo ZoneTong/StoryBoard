@@ -10,9 +10,10 @@ namespace FunctionPlot {
 
 enum class ShapeKind {
     NONE = 0,
-    LINE, // 直线
-    ARC,  // 圆弧（非整圆）
-    SINE, // 正弦（半周期以上、两个以上极值才认）
+    LINE,  // 直线
+    ARC,   // 圆弧（非整圆）
+    SINE,  // 正弦（半周期以上、两个以上极值才认）
+    ANGLE, // 角线：两段共顶点、等长的直线
     ELLIPSE,
     SECTOR,
     RECTANGLE,

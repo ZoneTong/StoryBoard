@@ -1,4 +1,5 @@
 #include "ops/FormulaShapeClassifier.h"
+
 #include "ops/FormulaShapeInternal.h"
 
 #include <QLineF>
@@ -347,7 +348,12 @@ ShapeGuess ClassifyLine(const QVector<QPointF>& points)
     if (guess.kind != ShapeKind::NONE) {
         return guess;
     }
-    return GuessArc(points);
+    guess = GuessArc(points);
+    if (guess.kind != ShapeKind::NONE) {
+        return guess;
+    }
+    // 角线最后认：两段共顶点等长的直线，比圆弧更严格，放在后面不会抢整圆弧。
+    return detail::GuessAngle(points);
 }
 
 ShapeGuess ClassifyFace(const QVector<QPointF>& ring)

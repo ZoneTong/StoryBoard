@@ -109,6 +109,65 @@ ShapeGuess GuessSine(const QVector<QPointF>& points)
     return guess;
 }
 
+
+// 角线：先找离弦最远的点当顶点，再把全链验成「顶点 + 两条直线段」。
+// 角度图元的两条射线共用同一半径，所以只认两条腿等长的角；不等长的角会画歪，
+// 宁可留给曲线。
+ShapeGuess GuessAngle(const QVector<QPointF>& points)
+{
+    ShapeGuess guess;
+    if (points.size() < 5) {
+        return guess;
+    }
+    const QPointF start = points.constFirst();
+    const QPointF end = points.constLast();
+    int cornerIndex = -1;
+    qreal farthest = 0.0;
+    for (int i = 1; i + 1 < points.size(); ++i) {
+        const qreal distance = DistanceToSegment(points.at(i), start, end);
+        if (distance > farthest) {
+            farthest = distance;
+            cornerIndex = i;
+        }
+    }
+    if (cornerIndex < 0 || farthest <= TOLERANCE_PX) {
+        return guess; // 贴着弦走，那是直线
+    }
+    const QPointF vertex = points.at(cornerIndex);
+    // 两条腿各自贴线：任何一点离最近的那条腿都不得超过容差。
+    for (const QPointF& point : points) {
+        const qreal distance = qMin(DistanceToSegment(point, start, vertex), DistanceToSegment(point, vertex, end));
+        if (distance > TOLERANCE_PX) {
+            return guess;
+        }
+    }
+    const qreal firstLeg = QLineF(vertex, start).length();
+    const qreal secondLeg = QLineF(vertex, end).length();
+    if (firstLeg < 8.0 || std::fabs(firstLeg - secondLeg) > TOLERANCE_PX) {
+        return guess;
+    }
+    // 屏幕 y 向下，角度图元按 Qt 口径（y 向上、逆时针为正）存角，这里取负。
+    const qreal startAngle = qRadiansToDegrees(std::atan2(-(start.y() - vertex.y()), start.x() - vertex.x()));
+    const qreal endAngle = qRadiansToDegrees(std::atan2(-(end.y() - vertex.y()), end.x() - vertex.x()));
+    qreal sweep = endAngle - startAngle;
+    while (sweep <= -180.0) {
+        sweep += 360.0;
+    }
+    while (sweep > 180.0) {
+        sweep -= 360.0;
+    }
+    if (std::fabs(sweep) < 5.0 || std::fabs(sweep) > 179.0) {
+        return guess; // 太小是折线噪声，太接近 180° 就是一条直线
+    }
+    guess.kind = ShapeKind::ANGLE;
+    guess.center = vertex;
+    guess.radius = firstLeg;
+    guess.startAngle = startAngle;
+    guess.sweep = sweep;
+    guess.box = QRectF(vertex.x() - firstLeg, vertex.y() - firstLeg, 2.0 * firstLeg, 2.0 * firstLeg);
+    return guess;
+}
+
 // 扇形：一条直径 + 一段过圆心的弧。最远点对正好是直径两端，把环按这两个点拆成两段：
 // 一段贴着直径（弦），另一段贴着以中点为圆心的圆，且弧度要明显长于弦。
 ShapeGuess GuessSector(const QVector<QPointF>& ring)

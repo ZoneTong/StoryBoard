@@ -1,6 +1,7 @@
 #include "ops/FormulaItemBuilder.h"
 
 #include "items/SectorBase.h"
+#include "items/lines/AngleItem.h"
 #include "items/lines/ArcItem.h"
 #include "items/lines/CurveItem.h"
 #include "items/lines/SineItem.h"
@@ -109,6 +110,13 @@ QList<CanvasItem*> FormulaItems::Build(const FunctionPlot::Result& result, const
                 params.amplitude = qBound<qreal>(1.0, line.amplitude, 200.0);
                 sine->SetParams(params);
                 items.append(sine);
+                continue;
+            }
+            if (line.kind == FunctionPlot::ShapeKind::ANGLE && stroke.isValid()) {
+                auto* angle = new AngleItem();
+                angle->SetAngleGeometry(line.box.topLeft(), line.box.size(), line.startAngle, line.sweep, stroke,
+                                        style.strokeWidth);
+                items.append(angle);
                 continue;
             }
             if (line.kind == FunctionPlot::ShapeKind::ARC && stroke.isValid()) {

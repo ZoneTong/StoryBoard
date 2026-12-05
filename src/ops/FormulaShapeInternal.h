@@ -30,6 +30,9 @@ inline qreal DistanceToSegment(const QPointF& point, const QPointF& start, const
 // 正弦：半周期以上、两个以上极值才认。
 ShapeGuess GuessSine(const QVector<QPointF>& points);
 
+// 角线：两段共顶点、等长的直线（角度图元的两条射线同半径，腿不等长表达不了）。
+ShapeGuess GuessAngle(const QVector<QPointF>& points);
+
 // 扇形：一条直径 + 一段过圆心的弧。
 ShapeGuess GuessSector(const QVector<QPointF>& ring);
 

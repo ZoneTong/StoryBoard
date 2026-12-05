@@ -135,4 +135,31 @@ void selftest::RunFormulaShapeTests(Context& ctx)
                   QStringLiteral("A half disk is recognized as a sector"),
                   QStringLiteral("kind=%1 sweep=%2").arg(int(sector.kind)).arg(sector.sweep));
     }
+
+    // 两段共顶点、等长的直角：落角度线；腿不等长则不认。
+    {
+        QVector<QPointF> corner;
+        for (int i = 0; i <= 40; ++i) {
+            corner.append(QPointF(0.0 + i * 64.0 / 40.0, 0.0));
+        }
+        for (int i = 1; i <= 40; ++i) {
+            corner.append(QPointF(64.0, 0.0 + i * 64.0 / 40.0));
+        }
+        const FunctionPlot::ShapeGuess angle = FunctionPlot::ClassifyLine(corner);
+        ctx.Check(angle.kind == FunctionPlot::ShapeKind::ANGLE && qAbs(angle.sweep) > 80.0 && qAbs(angle.sweep) < 100.0,
+                  QStringLiteral("Two equal legs meeting at a vertex become an angle"),
+                  QStringLiteral("kind=%1 sweep=%2").arg(int(angle.kind)).arg(angle.sweep, 0, 'f', 1));
+
+        QVector<QPointF> uneven;
+        for (int i = 0; i <= 40; ++i) {
+            uneven.append(QPointF(i * 128.0 / 40.0, 0.0));
+        }
+        for (int i = 1; i <= 40; ++i) {
+            uneven.append(QPointF(128.0, i * 48.0 / 40.0));
+        }
+        const FunctionPlot::ShapeGuess rejected = FunctionPlot::ClassifyLine(uneven);
+        ctx.Check(rejected.kind != FunctionPlot::ShapeKind::ANGLE,
+                  QStringLiteral("Unequal legs are not forced into an angle"),
+                  QStringLiteral("kind=%1").arg(int(rejected.kind)));
+    }
 }
