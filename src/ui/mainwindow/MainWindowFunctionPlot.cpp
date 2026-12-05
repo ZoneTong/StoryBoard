@@ -1,0 +1,102 @@
+#include "canvas/CanvasView.h"
+#include "items/lines/CurveItem.h"
+#include "items/polygon/PolygonItem.h"
+#include "ops/FormulaPlot.h"
+#include "scene/CanvasScene.h"
+#include "ui/dialogs/FunctionPlotDialog.h"
+#include "ui/mainwindow/MainWindow.h"
+
+#include <QColor>
+#include <QList>
+#include <QPainterPath>
+#include <QStatusBar>
+#include <QUndoStack>
+
+// 函数生成图元：每段采样链一段线，闭合链再加一个无描线的填充面，多件自动成组。
+void MainWindow::InsertFunctionPlot()
+{
+    if (!m_scene->IsActiveLayerWritable()) {
+        statusBar()->showMessage(tr("The current layer is locked or hidden; unlock it before inserting."), 5000);
+        return;
+    }
+
+    FunctionPlotDialog dialog(this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    const FunctionPlot::Result result = FunctionPlot::Sample(dialog.FormulaText());
+    if (!result.ok) {
+        statusBar()->showMessage(tr("The function could not be sampled."), 5000);
+        return;
+    }
+
+    // 样式口径：描线、填充各自为空即不画；两色皆空时描线退回深灰。
+    QColor stroke = m_brushColor.alpha() < 8 ? QColor() : m_brushColor;
+    const QColor fill = m_fillStyle == FillStyle::NONE ? QColor() : m_fillColor;
+    if (!stroke.isValid() && !fill.isValid()) {
+        stroke = QColor(QStringLiteral("#1E293B"));
+    }
+    const qreal strokeWidth = qMax<qreal>(0.5, m_brushWidth);
+
+    const QPointF center = m_view->mapToScene(m_view->viewport()->rect().center());
+    const QPointF offset = center - result.bounds.center();
+
+    QList<CanvasItem*> items;
+    for (const FunctionPlot::Chain& chain : result.chains) {
+        QVector<QPointF> points;
+        QPainterPath path;
+        points.reserve(chain.points.size());
+        for (int i = 0; i < chain.points.size(); ++i) {
+            const QPointF point = chain.points.at(i) + offset;
+            points.append(point);
+            if (i == 0) {
+                path.moveTo(point);
+            } else {
+                path.lineTo(point);
+            }
+        }
+
+        // 线条始终保留：识别命中时后续会换成图形族，这一版先统一落曲线。
+        if (stroke.isValid() && points.size() >= 2) {
+            auto* curve = new CurveItem();
+            curve->SetStrokePoints(points, stroke, strokeWidth, 0.0, true);
+            items.append(curve);
+        }
+
+        // 闭合才补填充面；面不带描线，避免和曲线叠出双描边。
+        if (fill.isValid() && chain.closed && points.size() >= 3) {
+            path.closeSubpath();
+            PolygonItem::Layer layer;
+            layer.path = path;
+            layer.fill = fill;
+            layer.stroke = QColor(Qt::transparent);
+            layer.strokeWidth = 0.5;
+            layer.filled = true;
+            layer.role = PolygonItem::LayerRole::FILLED_AREA;
+            items.append(new PolygonItem({layer}, m_fillStyle, Qt::SolidLine));
+        }
+    }
+
+    if (items.isEmpty()) {
+        statusBar()->showMessage(tr("Nothing to insert: the function produced no visible geometry."), 5000);
+        return;
+    }
+
+    const QString insertText = tr("Insert function");
+    QUndoStack* undoStack = m_scene->UndoStack();
+    const bool groupable = items.size() >= 2;
+    if (groupable && undoStack) {
+        undoStack->beginMacro(insertText);
+    }
+    m_scene->AddItemsWithUndo(items, insertText);
+    for (CanvasItem* item : std::as_const(items)) {
+        item->setSelected(true);
+    }
+    if (groupable) {
+        GroupFailureReason reason = GroupFailureReason::NONE;
+        m_scene->AssignNewGroupWithUndo(items, &reason, tr("Function: %1").arg(result.canonical.left(20)), insertText);
+    }
+    if (groupable && undoStack) {
+        undoStack->endMacro();
+    }
+}
