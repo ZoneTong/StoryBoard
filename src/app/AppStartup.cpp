@@ -188,6 +188,15 @@ void PrepareEnvironment(const CommandLineOptions& options)
             QDir().mkpath(userDirectory);
             qputenv("STORYBOARD_USER_DIR", userDirectory.toUtf8());
         }
+        // 系统临时目录不一定是自检进程能写的：受限账号、漫游配置或安全软件都可能拒绝。
+        // 自检的临时目录一律落在工作目录里，跟"只写自检工作目录"这条口径对齐。
+        const QString tempDirectory = QDir(workDirectory).filePath(QStringLiteral("tmp"));
+        QDir().mkpath(tempDirectory);
+        if (qEnvironmentVariableIsEmpty("TMPDIR")) {
+            qputenv("TMPDIR", tempDirectory.toUtf8());
+        }
+        qputenv("TMP", tempDirectory.toUtf8());
+        qputenv("TEMP", tempDirectory.toUtf8());
     }
 }
 

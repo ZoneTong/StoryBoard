@@ -105,7 +105,8 @@ void selftest::RunMultiCanvasTests(Context& ctx)
     }
 
     QTemporaryDir tempDir;
-    ctx.Check(tempDir.isValid(), QStringLiteral("The multi-canvas temp dir is usable"));
+    ctx.Check(tempDir.isValid(), QStringLiteral("The multi-canvas temp dir is usable"),
+              tempDir.errorString() + QStringLiteral(" | ") + QDir::tempPath());
 
     // 2) 新建画布：标签 +1、名字递增、模式回 VIEW、旧页内容不受影响。
     {
@@ -440,7 +441,11 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         // 保存成功后备份删除、计时停止。
         autoSave->MarkSaved(session);
         ctx.Check(!QFileInfo::exists(scenePath) && !QFileInfo::exists(metaPath) && !autoSave->IsArmed(),
-                  QStringLiteral("A successful save deletes the recovery copy and stops the timer"));
+                  QStringLiteral("A successful save deletes the recovery copy and stops the timer"),
+                  QStringLiteral("scene=%1 meta=%2 armed=%3")
+                      .arg(QFileInfo::exists(scenePath))
+                      .arg(QFileInfo::exists(metaPath))
+                      .arg(autoSave->IsArmed()));
     }
 
     // 13c) 两个画布只有一个变过：到点只重写变过的那份。

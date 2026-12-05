@@ -1,10 +1,13 @@
+#include "ops/ClosedLoops.h"
 #include "ops/FormulaRegions.h"
 #include "ops/PathRegions.h"
 #include "selftest/core/SelfTestContext.h"
 #include "selftest/core/SelftestEntries.h"
 
 #include <QPointF>
+#include <QPolygonF>
 #include <QVector>
+#include <QtMath>
 
 namespace {
 
@@ -56,5 +59,22 @@ void selftest::RunFormulaRegionTests(Context& ctx)
         const QList<QPainterPath> tooFew = FormulaRegions::FromRing({QPointF(0.0, 0.0), QPointF(64.0, 64.0)});
         ctx.Check(regions.isEmpty() && tooFew.isEmpty(), QStringLiteral("A degenerate ring yields no region"),
                   QStringLiteral("collinear=%1 few=%2").arg(regions.size()).arg(tooFew.size()));
+    }
+    // 4) 求交预算：预算耗尽就收手，不当成没自交，也不把已切出的圈吞掉。
+    {
+        QPolygonF dense;
+        for (int i = 0; i < 120; ++i) {
+            const qreal angle = i * 0.37;
+            dense.append(QPointF(64.0 + 40.0 * qCos(angle), 64.0 + 40.0 * qSin(angle)));
+        }
+        ClosedLoops::Options options;
+        options.maxPairChecks = 24;
+        const ClosedLoops::Result split = ClosedLoops::Split(dense, options);
+        ctx.Check(split.truncated && !split.loops.isEmpty(),
+                  QStringLiteral("An exhausted crossing budget stops early and keeps the pieces"),
+                  QStringLiteral("truncated=%1 loops=%2 checks=%3")
+                      .arg(split.truncated)
+                      .arg(split.loops.size())
+                      .arg(split.pairChecks));
     }
 }

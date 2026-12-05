@@ -2,6 +2,7 @@
 #include "app/CanvasSession.h"
 #include "app/CanvasTabsController.h"
 #include "app/DocumentController.h"
+#include "app/PathUtils.h"
 #include "app/Settings.h"
 #include "selftest/core/SelfTestContext.h"
 #include "selftest/core/SelftestEntries.h"
@@ -93,7 +94,11 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
         const bool conflictKept = QFileInfo::exists(conflict);
         ctx.Check(prepared && copied && sourceGone && conflictKept && outcome.failed == 1 && outcome.moved >= 2,
                   QStringLiteral("The old folder moves wholesale, failures never block"),
-                  QStringLiteral("moved=%1 failed=%2").arg(outcome.moved).arg(outcome.failed));
+                  QStringLiteral("moved=%1 failed=%2 prepared=%3 errors=%4")
+                      .arg(outcome.moved)
+                      .arg(outcome.failed)
+                      .arg(prepared)
+                      .arg(outcome.errors.join(QLatin1Char(','))));
     }
 
     // 4) 搬家后打开的画布与最近列表都指向新路径，标签名不变。
@@ -109,8 +114,8 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
         DocumentController::SetMigrateConfirmForTest(nullptr);
         const QString newPath = QFileInfo(toDir.filePath(QStringLiteral("drawing.sbcanvas"))).absoluteFilePath();
         const bool fileMoved = QFileInfo::exists(newPath) && !QFileInfo::exists(oldPath);
-        const bool sessionOk = session && session->FilePath() == newPath;
-        const bool recentOk = window.Settings().recentCanvases.value(0) == newPath;
+        const bool sessionOk = session && PathUtils::SamePath(session->FilePath(), newPath);
+        const bool recentOk = PathUtils::SamePath(window.Settings().recentCanvases.value(0), newPath);
         const bool labelOk = window.Tabs() && window.Tabs()->Tabs()->tabText(window.Tabs()->IndexOf(session)) ==
                                                   QStringLiteral("drawing");
         ctx.Check(saved && fileMoved && sessionOk && recentOk && labelOk,
