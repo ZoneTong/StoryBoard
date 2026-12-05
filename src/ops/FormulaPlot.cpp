@@ -10,6 +10,9 @@
 namespace FunctionPlot {
 namespace {
 
+// 闭合门槛：与画笔收笔同一口径，固定 6px 直线距离，不看描线宽度。
+constexpr qreal CLOSE_GAP = 6.0;
+
 struct Piece {
     QVector<QPointF> points;
     int segment = 0;
@@ -152,12 +155,11 @@ QVector<Chain> ChainPieces(const QVector<Piece>& pieces, const SampleOptions& op
             }
         }
 
-        // 闭合判定与画笔同一口径：两个轴分别落在 0.25 格（16px）以内才算闭合，
-        // 不能只看直线距离——长边错位一点、短边刚好靠上时，单距离会误判成闭合。
+        // 闭合判定与画笔完全同一口径：首尾直线距离 ≤ 6px，两处都不看笔宽。
+        // 函数的端点误差来自区间本身（通常为 0），这个门槛只兜采样抖动，
+        // 不能放宽——放得越宽，越容易把用户故意留的开口补成闭合面。
         if (chain.points.size() >= 8) {
-            const QPointF gap = chain.points.constFirst() - chain.points.constLast();
-            const qreal limit = options.joinTolerance;
-            chain.closed = qAbs(gap.x()) <= limit && qAbs(gap.y()) <= limit;
+            chain.closed = QLineF(chain.points.constFirst(), chain.points.constLast()).length() <= CLOSE_GAP;
         }
         chains.append(chain);
     }

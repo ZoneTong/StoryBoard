@@ -277,6 +277,17 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         delete curve;
     }
 
+    // 口径不看笔宽：同一形状换成 20px 粗笔，8px 缺口照样不算靠近，仍然不闭合。
+    {
+        QVector<QPointF> points{QPointF(0.0, 0.0), QPointF(100.0, 0.0), QPointF(100.0, 100.0), QPointF(0.0, 100.0),
+                                QPointF(8.0, 2.0)};
+        CurveItem* curve = MakeCurve(points, 20.0);
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item == nullptr && result.reason == QStringLiteral("notClosed") && result.gapLimit == 6.0,
+                  QStringLiteral("A wide pen does not widen the closure gap"), ClosedStroke::Describe(result));
+        delete curve;
+    }
+
     // 尾巴很长：收笔穿回来之后还接着画了几段，交点不在末三段里，仍算闭合。
     {
         QVector<QPointF> points{QPointF(0.0, 0.0),   QPointF(100.0, 0.0),  QPointF(100.0, 100.0),

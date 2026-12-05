@@ -12,10 +12,10 @@
 
 namespace {
 
-// 首尾间距：口径是"端点靠拢才算收上"。缺口肉眼可见的笔画不靠这个门槛兜底，
+// 首尾间距：口径是"端点靠拢才算收上"，固定 6px、不随笔宽放大——同一条笔画
+// 不该因为画得粗就更容易闭合。缺口肉眼可见的笔画不靠这个门槛兜底，
 // 而是靠下面的回穿判定接住，所以这里只留一个尽量小的容差。
 constexpr qreal MIN_GAP = 6.0;
-constexpr qreal GAP_WIDTH_FACTOR = 1.5;
 // 小于一个笔宽见方的面积只是笔尖抖动，不生成多边形。
 constexpr qreal MIN_AREA_BASE = 9.0;
 // 外接框任一边小于图元最小尺寸（8px）时，缩放与顶点拖动都没有可操作空间。
@@ -263,7 +263,7 @@ QPainterPath OuterRingOnly(const QPainterPath& part, qreal* area)
 ClosedStroke::Result ClosedStroke::Convert(const CurveItem& stroke, const Style& style)
 {
     Result result;
-    result.gapLimit = qMax(MIN_GAP, GAP_WIDTH_FACTOR * stroke.StrokeWidth());
+    result.gapLimit = MIN_GAP;
     result.minArea = qMax(MIN_AREA_BASE, style.strokeWidth * style.strokeWidth);
 
     const QPainterPath centerline = stroke.SceneCenterline();
