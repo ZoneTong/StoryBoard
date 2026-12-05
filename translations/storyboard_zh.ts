@@ -3848,6 +3848,10 @@ Recover them now?</source>
         <source>Import: %1</source>
         <translation>导入：%1</translation>
     </message>
+    <message>
+        <source> (scaled 1:%1)</source>
+        <translation>（已缩放 1:%1）</translation>
+    </message>
 </context>
 <context>
     <name>QCoreApplication</name><message>
@@ -6224,6 +6228,62 @@ Use the checkbox to show or hide it.</source>
     <message>
         <source>About %1 × %2 px</source>
         <translation>约 %1 × %2 px</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>直线</translation>
+    </message>
+    <message>
+        <source>Arc</source>
+        <translation>圆弧</translation>
+    </message>
+    <message>
+        <source>Sine</source>
+        <translation>正弦</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation>角度线</translation>
+    </message>
+    <message>
+        <source>Ellipse</source>
+        <translation>椭圆</translation>
+    </message>
+    <message>
+        <source>Sector</source>
+        <translation>扇形</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>矩形</translation>
+    </message>
+    <message>
+        <source>Triangle</source>
+        <translation>三角形</translation>
+    </message>
+    <message>
+        <source>Parallelogram</source>
+        <translation>平行四边形</translation>
+    </message>
+    <message>
+        <source>Diamond</source>
+        <translation>菱形</translation>
+    </message>
+    <message>
+        <source>Hexagon</source>
+        <translation>正六边形</translation>
+    </message>
+    <message>
+        <source>Curve</source>
+        <translation>曲线</translation>
+    </message>
+    <message>
+        <source>Filled area</source>
+        <translation>填充面</translation>
+    </message>
+    <message>
+        <source>Amplitude scaled down to fit the canvas</source>
+        <translation>振幅超限，已等比缩小</translation>
     </message>
 </context>
 </TS>

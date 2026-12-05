@@ -47,6 +47,68 @@ qreal FormulaItems::BaseScale(const FunctionPlot::Result& result)
     return span > 1.0 ? 128.0 / span : 1.0;
 }
 
+FormulaItems::KindCounts FormulaItems::Count(const FunctionPlot::Result& result)
+{
+    KindCounts counts;
+    if (!result.ok) {
+        return counts;
+    }
+    for (const FunctionPlot::Chain& chain : result.chains) {
+        if (chain.points.size() < 2) {
+            continue;
+        }
+        // 与 Build 同一条判断链：闭合先认面族，开口再认线 / 正弦 / 角 / 弧。
+        if (chain.closed) {
+            switch (FunctionPlot::ClassifyFace(chain.points).kind) {
+            case FunctionPlot::ShapeKind::ELLIPSE:
+                ++counts.ellipse;
+                continue;
+            case FunctionPlot::ShapeKind::SECTOR:
+                ++counts.sector;
+                continue;
+            case FunctionPlot::ShapeKind::RECTANGLE:
+                ++counts.rectangle;
+                continue;
+            case FunctionPlot::ShapeKind::TRIANGLE:
+                ++counts.triangle;
+                continue;
+            case FunctionPlot::ShapeKind::PARALLELOGRAM:
+                ++counts.parallelogram;
+                continue;
+            case FunctionPlot::ShapeKind::DIAMOND:
+                ++counts.diamond;
+                continue;
+            case FunctionPlot::ShapeKind::HEXAGON:
+                ++counts.hexagon;
+                continue;
+            default:
+                break;
+            }
+            ++counts.curve;       // 认不出的闭合链仍落曲线
+            ++counts.polygonFace; // 并补一块无描线填充面
+            continue;
+        }
+        switch (FunctionPlot::ClassifyLine(chain.points).kind) {
+        case FunctionPlot::ShapeKind::LINE:
+            ++counts.line;
+            continue;
+        case FunctionPlot::ShapeKind::SINE:
+            ++counts.sine;
+            continue;
+        case FunctionPlot::ShapeKind::ANGLE:
+            ++counts.angle;
+            continue;
+        case FunctionPlot::ShapeKind::ARC:
+            ++counts.arc;
+            continue;
+        default:
+            ++counts.curve;
+            continue;
+        }
+    }
+    return counts;
+}
+
 QList<CanvasItem*> FormulaItems::Build(const FunctionPlot::Result& result, const Placement& placement,
                                        const Style& style)
 {

@@ -52,7 +52,11 @@ void MainWindow::InsertFunctionPlot()
     }
 
     // 来源标注：每次生成都覆盖写入，用户之后改这段文字不会被再翻译一次。
-    const QString remark = tr("Inserted: function (%1 chains) | %2").arg(result.chains.size()).arg(result.canonical);
+    QString remark = tr("Inserted: function (%1 chains) | %2").arg(result.chains.size()).arg(result.canonical);
+    if (result.scaled && result.scale > 0.0) {
+        // 振幅超限被等比压过：注明压缩比，免得用户以为公式算错了。
+        remark += tr(" (scaled 1:%1)").arg(qRound(1.0 / result.scale));
+    }
     for (CanvasItem* item : std::as_const(items)) {
         item->SetRemark(remark);
     }

@@ -1,5 +1,6 @@
 #include "ui/dialogs/FunctionPlotDialog.h"
 
+#include "ops/FormulaItemBuilder.h"
 #include "ops/FormulaPlot.h"
 
 #include <QDialogButtonBox>
@@ -9,6 +10,7 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPair>
 #include <QPlainTextEdit>
 #include <QVBoxLayout>
 
@@ -158,6 +160,12 @@ FunctionPlotDialog::FunctionPlotDialog(QWidget* parent) : QDialog(parent)
     m_preview->setObjectName(QStringLiteral("FunctionPlotPreview"));
     layout->addWidget(m_preview);
 
+    // 预览旁标出「会变成什么」：识别族按数量列出，认不出的按曲线 + 填充面写。
+    m_kindLabel = new QLabel(this);
+    m_kindLabel->setObjectName(QStringLiteral("FunctionPlotKinds"));
+    m_kindLabel->setWordWrap(true);
+    layout->addWidget(m_kindLabel);
+
     m_error = new QLabel(this);
     m_error->setObjectName(QStringLiteral("FunctionPlotError"));
     m_error->setWordWrap(true);
@@ -179,6 +187,42 @@ QString FunctionPlotDialog::FormulaText() const
     return m_editor->toPlainText();
 }
 
+QString FunctionPlotDialog::DescribeKinds(const FormulaItems::KindCounts& counts, bool scaled) const
+{
+    QList<QPair<QString, int>> parts;
+    const auto add = [&parts](const QString& name, int value) {
+        if (value > 0) {
+            parts.append({name, value});
+        }
+    };
+    add(tr("Line"), counts.line);
+    add(tr("Arc"), counts.arc);
+    add(tr("Sine"), counts.sine);
+    add(tr("Angle"), counts.angle);
+    add(tr("Ellipse"), counts.ellipse);
+    add(tr("Sector"), counts.sector);
+    add(tr("Rectangle"), counts.rectangle);
+    add(tr("Triangle"), counts.triangle);
+    add(tr("Parallelogram"), counts.parallelogram);
+    add(tr("Diamond"), counts.diamond);
+    add(tr("Hexagon"), counts.hexagon);
+    add(tr("Curve"), counts.curve);
+    add(tr("Filled area"), counts.polygonFace);
+    if (parts.isEmpty()) {
+        return QString();
+    }
+    QStringList tokens;
+    tokens.reserve(parts.size());
+    for (const auto& part : parts) {
+        tokens.append(part.second > 1 ? QStringLiteral("%1 × %2").arg(part.first).arg(part.second) : part.first);
+    }
+    QString text = tokens.join(QStringLiteral(" · "));
+    if (scaled) {
+        text += QStringLiteral("  ·  ") + tr("Amplitude scaled down to fit the canvas");
+    }
+    return text;
+}
+
 qreal FunctionPlotDialog::ScaleFactor() const
 {
     return m_scale->value() / 100.0;
@@ -197,10 +241,12 @@ void FunctionPlotDialog::RefreshPreview()
 
     if (!result.ok) {
         m_sizeHint->clear();
+        m_kindLabel->clear();
         ShowError(ErrorText(result.issue.code));
         return;
     }
     m_error->clear();
+    m_kindLabel->setText(DescribeKinds(FormulaItems::Count(result), result.scaled));
     m_sizeHint->setText(tr("About %1 × %2 px")
                             .arg(qRound(result.bounds.width() * baseScale * ScaleFactor()))
                             .arg(qRound(result.bounds.height() * baseScale * ScaleFactor())));

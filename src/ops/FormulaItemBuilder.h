@@ -28,6 +28,25 @@ struct Placement {
 // 预览与落图元共用的基准倍率：整条曲线宽 2 格（128px），纯竖直线按高度归一。
 qreal BaseScale(const FunctionPlot::Result& result);
 
+// 各识别族的产物数量：只做识别、不建图元，供对话框在预览旁标注「会变成什么」。
+struct KindCounts {
+    int line = 0;
+    int arc = 0;
+    int sine = 0;
+    int angle = 0;
+    int ellipse = 0;
+    int sector = 0;
+    int rectangle = 0;
+    int triangle = 0;
+    int parallelogram = 0;
+    int diamond = 0;
+    int hexagon = 0;
+    int polygonFace = 0;
+    int curve = 0;
+};
+
+KindCounts Count(const FunctionPlot::Result& result);
+
 // 生成未挂场景的图元；返回空列表表示这条公式没有可见几何。
 QList<CanvasItem*> Build(const FunctionPlot::Result& result, const Placement& placement, const Style& style);
 

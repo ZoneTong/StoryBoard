@@ -2,6 +2,9 @@
 
 #include <QDialog>
 
+namespace FormulaItems {
+struct KindCounts;
+}
 class FunctionPlotPreview;
 class QDoubleSpinBox;
 class QLabel;
@@ -23,11 +26,13 @@ class FunctionPlotDialog : public QDialog {
 
   private:
     void ShowError(const QString& message);
+    QString DescribeKinds(const FormulaItems::KindCounts& counts, bool scaled) const;
     void RefreshPreview();
 
     QPlainTextEdit* m_editor = nullptr;
     QLabel* m_error = nullptr;
     QLabel* m_sizeHint = nullptr;
     FunctionPlotPreview* m_preview = nullptr;
+    QLabel* m_kindLabel = nullptr;
     QDoubleSpinBox* m_scale = nullptr;
 };
