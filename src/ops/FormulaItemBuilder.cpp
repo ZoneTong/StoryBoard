@@ -1,0 +1,126 @@
+#include "ops/FormulaItemBuilder.h"
+
+#include "items/lines/ArcItem.h"
+#include "items/lines/CurveItem.h"
+#include "items/lines/StraightLineItem.h"
+#include "items/polygon/PolygonItem.h"
+#include "items/shapes/ShapeAbstractItem.h"
+#include "items/shapes/ShapeFactory.h"
+#include "ops/FormulaRegions.h"
+#include "ops/FormulaShapeClassifier.h"
+
+#include <QPainterPath>
+#include <QVector>
+
+namespace {
+
+ShapeType ToShapeType(FunctionPlot::ShapeKind kind)
+{
+    switch (kind) {
+    case FunctionPlot::ShapeKind::ELLIPSE:
+        return ShapeType::ELLIPSE;
+    case FunctionPlot::ShapeKind::RECTANGLE:
+        return ShapeType::RECTANGLE;
+    case FunctionPlot::ShapeKind::TRIANGLE:
+        return ShapeType::TRIANGLE;
+    case FunctionPlot::ShapeKind::PARALLELOGRAM:
+        return ShapeType::PARALLELOGRAM;
+    case FunctionPlot::ShapeKind::DIAMOND:
+        return ShapeType::DIAMOND;
+    case FunctionPlot::ShapeKind::HEXAGON:
+        return ShapeType::HEXAGON;
+    default:
+        return ShapeType::POLYGON;
+    }
+}
+
+} // namespace
+
+qreal FormulaItems::BaseScale(const FunctionPlot::Result& result)
+{
+    const qreal span = result.bounds.width() > 1.0 ? result.bounds.width() : result.bounds.height();
+    return span > 1.0 ? 128.0 / span : 1.0;
+}
+
+QList<CanvasItem*> FormulaItems::Build(const FunctionPlot::Result& result, const Placement& placement,
+                                       const Style& style)
+{
+    QList<CanvasItem*> items;
+    if (!result.ok) {
+        return items;
+    }
+    const QColor stroke = style.stroke;
+    const QColor fill = style.fill;
+    const qreal scale = placement.scale;
+    const QPointF origin = placement.origin;
+
+    for (const FunctionPlot::Chain& chain : result.chains) {
+        QVector<QPointF> points;
+        points.reserve(chain.points.size());
+        for (const QPointF& sample : chain.points) {
+            points.append(origin + sample * scale);
+        }
+        if (points.size() < 2) {
+            continue;
+        }
+
+        // 闭合先认面族：命中就整条换成图形（自带描线与填充），不再叠同形曲线。
+        if (chain.closed) {
+            const FunctionPlot::ShapeGuess face = FunctionPlot::ClassifyFace(points);
+            const ShapeType shapeType = ToShapeType(face.kind);
+            if (shapeType != ShapeType::POLYGON) {
+                auto* shape = static_cast<ShapeAbstractItem*>(ShapeFactory::Create(shapeType));
+                shape->SetStyle(stroke.isValid() ? stroke : QColor(Qt::transparent),
+                                fill.isValid() ? fill : QColor(Qt::transparent), style.strokeWidth);
+                shape->SetPropertyValue(ItemProperty::POSITION, origin + face.box.topLeft() * scale);
+                shape->SetPropertyValue(ItemProperty::SIZE, face.box.size() * scale);
+                if (!qFuzzyIsNull(face.rotation)) {
+                    shape->SetPropertyValue(ItemProperty::ROTATION, face.rotation);
+                }
+                items.append(shape);
+                continue;
+            }
+        }
+
+        // 开口链认直线与圆弧；认不出就落曲线。
+        if (!chain.closed) {
+            const FunctionPlot::ShapeGuess line = FunctionPlot::ClassifyLine(points);
+            if (line.kind == FunctionPlot::ShapeKind::LINE && stroke.isValid()) {
+                auto* straight = new StraightLineItem();
+                straight->SetEndpoints(origin + line.start * scale, origin + line.end * scale, stroke,
+                                       style.strokeWidth);
+                items.append(straight);
+                continue;
+            }
+            if (line.kind == FunctionPlot::ShapeKind::ARC && stroke.isValid()) {
+                auto* arc = new ArcItem();
+                arc->SetArcGeometry(origin + line.box.topLeft() * scale, line.box.size() * scale, line.startAngle,
+                                    line.sweep, stroke, style.strokeWidth);
+                items.append(arc);
+                continue;
+            }
+        }
+
+        if (stroke.isValid()) {
+            auto* curve = new CurveItem();
+            curve->SetStrokePoints(points, stroke, style.strokeWidth, 0.0, true);
+            items.append(curve);
+        }
+
+        // 闭合才补填充面，且自交换出的每一块各落一个图元；面不带描线，避免和曲线叠出双描边。
+        // 曲线本身保留：函数路径不替换采样线，只在需要的地方补面。
+        if (fill.isValid() && chain.closed) {
+            for (const QPainterPath& region : FormulaRegions::FromRing(points)) {
+                PolygonItem::Layer layer;
+                layer.path = region;
+                layer.fill = fill;
+                layer.stroke = QColor(Qt::transparent);
+                layer.strokeWidth = 0.5;
+                layer.filled = true;
+                layer.role = PolygonItem::LayerRole::FILLED_AREA;
+                items.append(new PolygonItem({layer}, style.fillStyle, Qt::SolidLine));
+            }
+        }
+    }
+    return items;
+}

@@ -77,6 +77,7 @@ void RunAutoSaveRecoveryTests(Context& ctx);
 void RunFormulaPlotTests(Context& ctx);
 void RunFormulaShapeTests(Context& ctx);
 void RunFormulaRegionTests(Context& ctx);
+void RunFormulaItemTests(Context& ctx);
 void RunCropImageTests(Context& ctx);
 void RunImageCompressionTests(Context& ctx);
 
