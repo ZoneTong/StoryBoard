@@ -140,20 +140,6 @@ bool CurveItem::IsSinglePointGeometry() const
     return m_hasDot || (m_drawing && m_rawPoints.size() == 1);
 }
 
-QPainterPath CurveItem::SceneCenterline() const
-{
-    QPainterPath path = m_path;
-    if (path.isEmpty() || m_baseSize.isEmpty()) {
-        return QPainterPath();
-    }
-    // 与 StrokeGeometry::Render 同一条链：基坐标 → 内容尺寸缩放 → 镜像 → 场景。
-    QTransform scaleTransform;
-    scaleTransform.scale(ContentSize().width() / m_baseSize.width(), ContentSize().height() / m_baseSize.height());
-    path = scaleTransform.map(path);
-    path = MirrorTransform().map(path);
-    return mapToScene(path);
-}
-
 bool CurveItem::CanSimplify() const
 {
     // 单点笔迹没有可简化内容；不足三个节点也拍不出新形状。

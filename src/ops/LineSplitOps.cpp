@@ -5,14 +5,17 @@
 #include "items/polygon/PolygonAccess.h"
 #include "items/polygon/PolygonItem.h"
 #include "items/shapes/ShapeAbstractItem.h"
+#include "ops/LineSplitPieces.h"
 #include "ops/MergeRegions.h"
 #include "ops/PathRegions.h"
 #include "scene/CanvasScene.h"
 #include "scene/Commands.h"
 
 #include <QPainterPath>
+#include <QPointF>
 #include <QSet>
 #include <QUndoStack>
+#include <QVector>
 #include <QtMath>
 #include <algorithm>
 #include <limits>
@@ -42,6 +45,18 @@ bool IsKnifeItem(CanvasItem* item)
         return true;
     }
     return false;
+}
+
+// 需求 26：先选为底、后选当刀——选中集里最后一条可编辑的线就是刀。
+CanvasItem* KnifeItemOf(CanvasScene* scene)
+{
+    CanvasItem* knifeItem = nullptr;
+    for (CanvasItem* item : scene->SelectionOrder()) {
+        if (item && scene->IsItemEditable(item) && IsKnifeItem(item)) {
+            knifeItem = item;
+        }
+    }
+    return knifeItem;
 }
 
 // 从路径提取两端点与端点切向：首元素为起点，末元素为终点；
@@ -225,19 +240,20 @@ bool Supports(CanvasScene* scene)
     if (!scene) {
         return false;
     }
-    int fills = 0;
-    int knives = 0;
+    CanvasItem* knifeItem = KnifeItemOf(scene);
+    if (!knifeItem) {
+        return false;
+    }
+    // 刀以外的可编辑图元都是被切对象：填充图形与线条都可以，线条之间也能互切。
     for (CanvasItem* item : scene->SelectionOrder()) {
-        if (!item || !scene->IsItemEditable(item)) {
+        if (!item || item == knifeItem || !scene->IsItemEditable(item)) {
             continue;
         }
-        if (IsFillTarget(item)) {
-            ++fills;
-        } else if (IsKnifeItem(item)) {
-            ++knives;
+        if (IsFillTarget(item) || IsKnifeItem(item)) {
+            return true;
         }
     }
-    return fills >= 1 && knives == 1;
+    return false;
 }
 
 bool Apply(CanvasScene* scene, const QString& commandText)
@@ -245,16 +261,23 @@ bool Apply(CanvasScene* scene, const QString& commandText)
     if (!scene) {
         return false;
     }
+    // 需求 26：后选的线当刀；刀本身保持完整、不被消耗。
+    CanvasItem* knifeItem = KnifeItemOf(scene);
+    auto* knifeLine = dynamic_cast<LineAbstractItem*>(knifeItem);
     Knife knife;
-    CanvasItem* knifeItem = nullptr;
-    bool trajectoryKnife = false;
+    if (!knifeLine || !CollectKnife(knifeItem, &knife)) {
+        return false;
+    }
+    // 刀线全部是曲线族：弧线、正弦的轨迹是弯的，统一按轨迹条带切。
+    const bool trajectoryKnife = true;
     struct Target {
         CanvasItem* item = nullptr;
         QPainterPath fill;
     };
     QList<Target> targets;
+    QList<CanvasItem*> lineTargets;
     for (CanvasItem* item : scene->SelectionOrder()) {
-        if (!item || !scene->IsItemEditable(item)) {
+        if (!item || item == knifeItem || !scene->IsItemEditable(item)) {
             continue;
         }
         if (IsFillTarget(item)) {
@@ -264,13 +287,12 @@ bool Apply(CanvasScene* scene, const QString& commandText)
             if (!target.fill.isEmpty()) {
                 targets.append(target);
             }
-        } else if (IsKnifeItem(item) && !knifeItem && CollectKnife(item, &knife)) {
-            knifeItem = item;
-            // 刀线全部是曲线族：弧线、正弦的轨迹是弯的，统一按轨迹条带切。
-            trajectoryKnife = true;
+        } else if (IsKnifeItem(item)) {
+            // 线条目标走中心线截断，不参与填充的半区 / 条带切法。
+            lineTargets.append(item);
         }
     }
-    if (targets.isEmpty() || !knifeItem) {
+    if (targets.isEmpty() && lineTargets.isEmpty()) {
         return false;
     }
     // 需求 21：直线刀线沿用"端点切向延伸到画布边界"的半区切法，切口是笔直
@@ -362,7 +384,21 @@ bool Apply(CanvasScene* scene, const QString& commandText)
             fragments.append(Fragment{target.item, block.path});
         }
     }
-    if (fragments.isEmpty()) {
+    // 线条目标：用刀线中心线截断被切线，每段单独成一条描线。
+    struct LineCut {
+        CanvasItem* source = nullptr;
+        QList<QVector<QPointF>> pieces;
+    };
+    QList<LineCut> lineCuts;
+    const QVector<QPointF> knifePolyline = LineSplitPieces::ScenePolyline(knifeLine);
+    for (CanvasItem* item : lineTargets) {
+        const QVector<QPointF> subject = LineSplitPieces::ScenePolyline(dynamic_cast<LineAbstractItem*>(item));
+        const QList<QVector<QPointF>> pieces = LineSplitPieces::Cut(subject, knifePolyline);
+        if (pieces.size() >= 2) {
+            lineCuts.append(LineCut{item, pieces});
+        }
+    }
+    if (fragments.isEmpty() && lineCuts.isEmpty()) {
         return false;
     }
 
@@ -372,6 +408,12 @@ bool Apply(CanvasScene* scene, const QString& commandText)
         if (!removedSet.contains(fragment.source)) {
             removedSet.insert(fragment.source);
             removed.append(fragment.source);
+        }
+    }
+    for (const LineCut& cut : lineCuts) {
+        if (!removedSet.contains(cut.source)) {
+            removedSet.insert(cut.source);
+            removed.append(cut.source);
         }
     }
 
@@ -400,6 +442,21 @@ bool Apply(CanvasScene* scene, const QString& commandText)
         item->SetZOrder(scene->NextHeight(source->LayerId()));
         undo->push(new AddItemCommand(scene, item, commandText));
         created.append(item);
+    }
+    for (const LineCut& cut : lineCuts) {
+        const int last = cut.pieces.size() - 1;
+        for (int i = 0; i <= last; ++i) {
+            // 箭头只留在整条笔迹的最外两端：中间被切断的位置不再各带一枚箭头。
+            CanvasItem* piece = LineSplitPieces::MakePiece(cut.source, cut.pieces.at(i), i == 0, i == last);
+            if (!piece) {
+                continue;
+            }
+            piece->SetName(scene->UniqueItemName(piece->TypeDisplayName()));
+            piece->SetLayerId(cut.source->LayerId());
+            piece->SetZOrder(scene->NextHeight(cut.source->LayerId()));
+            undo->push(new AddItemCommand(scene, piece, commandText));
+            created.append(piece);
+        }
     }
     undo->endMacro();
     scene->clearSelection();

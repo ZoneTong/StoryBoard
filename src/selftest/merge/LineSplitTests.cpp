@@ -10,6 +10,7 @@
 #include "items/shapes/ShapeAbstractItem.h"
 #include "items/shapes/ShapeFactory.h"
 #include "ops/LineSplitOps.h"
+#include "ops/LineSplitPieces.h"
 #include "ops/MergeRegions.h"
 #include "ops/PathRegions.h"
 #include "scene/CanvasScene.h"
@@ -586,5 +587,171 @@ void selftest::RunLineSplitTests(Context& ctx)
         const QPainterPath splitFill = leftPiece.united(rightPiece);
         ctx.Check(MergeRegions::FillWithinMask(splitFill, target),
                   QStringLiteral("Split results stay inside the original fill area"));
+    }
+
+    // 需求 26：线条也能被线条切——先选为底、后选当刀；刀本身不被消耗。
+    {
+        CanvasScene scene;
+        scene.ApplyCanvasSize(QSizeF(800.0, 600.0));
+        scene.SetMode(ToolMode::EDIT);
+        QUndoStack undo;
+        scene.SetUndoStack(&undo);
+
+        auto* base = new StraightLineItem();
+        base->SetEndpoints(QPointF(100.0, 200.0), QPointF(500.0, 200.0), QColor(QStringLiteral("#1E293B")), 2.0);
+        scene.AddItemsWithUndo({base}, QStringLiteral("Add line"));
+        auto* knife = new StraightLineItem();
+        knife->SetEndpoints(QPointF(300.0, 120.0), QPointF(300.0, 280.0), QColor(QStringLiteral("#0F172A")), 2.0);
+        scene.AddItemsWithUndo({knife}, QStringLiteral("Add knife"));
+
+        scene.clearSelection();
+        base->setSelected(true);
+        knife->setSelected(true);
+        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("A line selected last works as the knife"));
+
+        // 渲染口径的中心线（内容尺寸缩放后的实际笔迹），与分割用的几何同一条链。
+        const QVector<QPointF> baseCenterline = LineSplitPieces::ScenePolyline(base);
+        const qreal baseY = baseCenterline.constFirst().y();
+        const qreal knifeX = LineSplitPieces::ScenePolyline(knife).constFirst().x();
+        const int before = ItemCount(scene);
+        const int undoCount = undo.count();
+        ctx.Check(LineSplitOps::Apply(&scene, QStringLiteral("Split along line")),
+                  QStringLiteral("A line knife cuts another line"));
+
+        int straights = 0;
+        QVector<QPointF> ends;
+        QVector<QPointF> starts;
+        bool knifeKept = false;
+        bool baseKept = false;
+        QString geometry;
+        for (CanvasItem* item : scene.CanvasItems()) {
+            auto* line = dynamic_cast<StraightLineItem*>(item);
+            if (!line) {
+                continue;
+            }
+            ++straights;
+            knifeKept = knifeKept || line == knife;
+            baseKept = baseKept || line == base;
+            if (line == knife) {
+                continue; // 刀本身不参与端点统计
+            }
+            const QVector<QPointF> centerline = LineSplitPieces::ScenePolyline(line);
+            if (centerline.size() < 2) {
+                continue;
+            }
+            starts.append(centerline.constFirst());
+            ends.append(centerline.constLast());
+            geometry += QStringLiteral("[%1,%2-%3,%4]")
+                            .arg(centerline.constFirst().x(), 0, 'f', 1)
+                            .arg(centerline.constFirst().y(), 0, 'f', 1)
+                            .arg(centerline.constLast().x(), 0, 'f', 1)
+                            .arg(centerline.constLast().y(), 0, 'f', 1);
+        }
+        ctx.Check(!baseKept && knifeKept && straights == 3,
+                  QStringLiteral("The cut line becomes two segments and the knife stays"), geometry);
+
+        // 两段的收尾在切口处相接，且落在刀线上；外端仍是原来的两个端点。
+        int meetingEnds = 0;
+        int outerEnds = 0;
+        for (const QPointF& point : ends + starts) {
+            if (qAbs(point.x() - knifeX) <= 1.0) {
+                ++meetingEnds;
+            }
+            if (qAbs(point.x() - baseCenterline.constFirst().x()) <= 1.0 ||
+                qAbs(point.x() - baseCenterline.constLast().x()) <= 1.0) {
+                ++outerEnds;
+            }
+        }
+        ctx.Check(meetingEnds == 2, QStringLiteral("Both segments end at the crossing point"), geometry);
+        ctx.Check(outerEnds == 2 && qAbs(baseY - ends.constLast().y()) <= 2.0,
+                  QStringLiteral("The outer ends keep the original line position"), geometry);
+        ctx.Check(ItemCount(scene) == before + 1 && undo.count() == undoCount + 1,
+                  QStringLiteral("One undo record covers the whole line cut"),
+                  QStringLiteral("items=%1 undo=%2").arg(ItemCount(scene)).arg(undo.count()));
+
+        // 反选顺序：先选刀、后选被切线，刀的角色随之互换。
+        undo.undo();
+        scene.clearSelection();
+        knife->setSelected(true);
+        base->setSelected(true);
+        ctx.Check(LineSplitOps::Apply(&scene, QStringLiteral("Split along line")),
+                  QStringLiteral("The later selection always becomes the knife"));
+        int cutLines = 0;
+        bool horizontalKept = false;
+        for (CanvasItem* item : scene.CanvasItems()) {
+            auto* line = dynamic_cast<StraightLineItem*>(item);
+            if (!line) {
+                continue;
+            }
+            ++cutLines;
+            const QVector<QPointF> centerline = LineSplitPieces::ScenePolyline(line);
+            if (centerline.size() < 2) {
+                continue;
+            }
+            horizontalKept = horizontalKept || qAbs(centerline.constFirst().x() - 100.0) <= 2.0 ||
+                             qAbs(centerline.constLast().x() - 500.0) <= 2.0;
+        }
+        ctx.Check(cutLines == 3 && horizontalKept,
+                  QStringLiteral("Reversing the order cuts the other line and keeps the long one"),
+                  QString::number(cutLines));
+        undo.undo();
+        ctx.Check(ItemCount(scene) == before, QStringLiteral("Undo restores both original lines"));
+    }
+
+    // 需求 26：手绘曲线同样可以被直线刀切断，刀保持完整。
+    {
+        CanvasScene scene;
+        scene.ApplyCanvasSize(QSizeF(800.0, 600.0));
+        scene.SetMode(ToolMode::EDIT);
+        QUndoStack undo;
+        scene.SetUndoStack(&undo);
+
+        auto* curve = new CurveItem();
+        curve->SetStrokePoints({QPointF(100.0, 300.0), QPointF(200.0, 320.0), QPointF(300.0, 300.0),
+                                QPointF(400.0, 280.0), QPointF(500.0, 300.0)},
+                               QColor(QStringLiteral("#1E293B")), 3.0, 0.0);
+        scene.AddItemsWithUndo({curve}, QStringLiteral("Add curve"));
+        auto* knife = new StraightLineItem();
+        knife->SetEndpoints(QPointF(300.0, 200.0), QPointF(300.0, 400.0), QColor(QStringLiteral("#0F172A")), 2.0);
+        scene.AddItemsWithUndo({knife}, QStringLiteral("Add knife"));
+
+        scene.clearSelection();
+        curve->setSelected(true);
+        knife->setSelected(true);
+        ctx.Check(LineSplitOps::Supports(&scene), QStringLiteral("A curve is a valid cut target"));
+        ctx.Check(LineSplitOps::Apply(&scene, QStringLiteral("Split along line")),
+                  QStringLiteral("A line knife cuts a curve"));
+
+        int curves = 0;
+        bool knifeKept = false;
+        QString widths;
+        for (CanvasItem* item : scene.CanvasItems()) {
+            if (item == knife) {
+                knifeKept = true;
+            }
+            auto* piece = dynamic_cast<CurveItem*>(item);
+            if (!piece) {
+                continue;
+            }
+            ++curves;
+            const QRectF bounds = piece->SceneCenterline().boundingRect();
+            widths += QStringLiteral("[w=%1]").arg(bounds.width(), 0, 'f', 1);
+        }
+        ctx.Check(curves == 2 && knifeKept, QStringLiteral("The curve splits into two pieces"), widths);
+
+        // 刀线没碰到线条：不入栈、场景不变。
+        undo.undo();
+        scene.clearSelection();
+        curve->setSelected(true);
+        auto* farKnife = new StraightLineItem();
+        farKnife->SetEndpoints(QPointF(300.0, 500.0), QPointF(300.0, 560.0), QColor(QStringLiteral("#0F172A")), 2.0);
+        scene.AddItemsWithUndo({farKnife}, QStringLiteral("Add far knife"));
+        scene.clearSelection();
+        curve->setSelected(true);
+        farKnife->setSelected(true);
+        const int undoCount = undo.count();
+        ctx.Check(!LineSplitOps::Apply(&scene, QStringLiteral("Split along line")),
+                  QStringLiteral("A knife that misses the line reports failure"));
+        ctx.Check(undo.count() == undoCount, QStringLiteral("A missed line cut leaves no records"));
     }
 }

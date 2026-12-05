@@ -43,6 +43,9 @@ class LineAbstractItem : public CanvasItem, public StrokeAttributes {
     QPainterPath shape() const override;
     QPainterPath GeometryOutline() const override;
     QPainterPath GeometryPaintedShape() const override;
+    // 笔迹中心线在场景里的实际形状：m_path 存的是基坐标，绘制时才按内容尺寸缩放并叠加
+    // 镜像，所以这里按同一条链路换算。线条分割按它取刀线与被切线的几何。
+    QPainterPath SceneCenterline() const;
 
     QColor StrokeColor() const { return StrokeAttributes::StrokeColor(); }
     qreal StrokeWidth() const { return StrokeAttributes::StrokeWidth(); }

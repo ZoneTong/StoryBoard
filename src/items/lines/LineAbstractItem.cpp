@@ -370,6 +370,20 @@ QPainterPath LineAbstractItem::GeometryOutline() const
     return StrokeGeometry::Outline(m_path, m_baseSize, ContentSize());
 }
 
+QPainterPath LineAbstractItem::SceneCenterline() const
+{
+    QPainterPath path = m_path;
+    if (path.isEmpty() || m_baseSize.isEmpty()) {
+        return QPainterPath();
+    }
+    // 与 StrokeGeometry::Render 同一条链：基坐标 → 内容尺寸缩放 → 镜像 → 场景。
+    QTransform scaleTransform;
+    scaleTransform.scale(ContentSize().width() / m_baseSize.width(), ContentSize().height() / m_baseSize.height());
+    path = scaleTransform.map(path);
+    path = MirrorTransform().map(path);
+    return mapToScene(path);
+}
+
 QPainterPath LineAbstractItem::GeometryPaintedShape() const
 {
     // 完全透明的描线画不出东西，也就不该算作遮挡。
