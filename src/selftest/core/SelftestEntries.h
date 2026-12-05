@@ -12,6 +12,7 @@ void RunLayerVisibilityLockTests(Context& ctx);
 void RunTextItemTests(Context& ctx);
 void RunTextLayoutTests(Context& ctx);
 void RunItemLockLinkTests(Context& ctx);
+void RunItemRemarkTests(Context& ctx);
 void RunHeadlessExportTests(Context& ctx);
 void RunShapeItemTests(Context& ctx);
 void RunBindingBehaviorTests(Context& ctx);

@@ -229,7 +229,8 @@ void selftest::RunShapeItemTests(Context& ctx)
     {
         TriangleItem triangle;
         const ItemPropertySet properties = triangle.Properties();
-        ctx.Check(properties.Size() == 16 && properties.Contains(ItemProperty::BOTTOM_ANGLE1) &&
+        // 17 = 公共属性 8 条（名称 / 备注 / 图层 / 层高 / 位置 / 尺寸 / 旋转 / 透明度）+ 三角形自有 9 条。
+        ctx.Check(properties.Size() == 17 && properties.Contains(ItemProperty::BOTTOM_ANGLE1) &&
                       properties.Contains(ItemProperty::BOTTOM_ANGLE2),
                   QStringLiteral("Triangle properties keep only the two base angles (base length removed)"),
                   QStringLiteral("size=%1").arg(properties.Size()));

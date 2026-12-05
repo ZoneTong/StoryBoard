@@ -35,6 +35,8 @@ enum class ItemProperty {
     ARROW_START,
     ARROW_END,
     NAME,
+    // 备注：图元唯一可见的元信息，记录来源（插入 / 合并 / 转换…）与用户自填说明。
+    REMARK,
     LAYER,
     HEIGHT,
     POSITION,

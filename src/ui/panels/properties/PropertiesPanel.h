@@ -127,6 +127,7 @@ class PropertiesPanel : public QWidget {
     // 属性窗里可直接编辑的身份 / 几何字段，在编辑面板里同样可改：
     // 名称、目标图层、层内高度、位置与尺寸、旋转、平行四边形内角。
     void ApplyItemName(const QString& name);
+    void ApplyItemRemark(const QString& remark);
     // 类型行：扇形 / 弧线 / 角度线三型互换，走 ConvertItemType 的撤销命令。
     void ApplyItemType(const QString& kind);
     // 文字解绑：清空 containerId，文字保留当前位置与尺寸，撤销可回到容器内。

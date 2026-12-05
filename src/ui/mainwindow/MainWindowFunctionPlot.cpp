@@ -152,6 +152,12 @@ void MainWindow::InsertFunctionPlot()
         return;
     }
 
+    // 来源标注：每次生成都覆盖写入，用户之后改这段文字不会被再翻译一次。
+    const QString remark = tr("Inserted: function (%1 chains) | %2").arg(result.chains.size()).arg(result.canonical);
+    for (CanvasItem* item : std::as_const(items)) {
+        item->SetRemark(remark);
+    }
+
     const QString insertText = tr("Insert function");
     QUndoStack* undoStack = m_scene->UndoStack();
     const bool groupable = items.size() >= 2;

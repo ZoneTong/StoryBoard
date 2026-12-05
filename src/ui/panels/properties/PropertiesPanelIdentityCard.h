@@ -36,6 +36,7 @@ class PropertiesPanelIdentityCard : public QWidget {
     void ContainerUnbindChosen();
     void LockChosen(bool locked);
     void LinkChosen(const QString& link);
+    void remarkChosen(const QString& remark);
 
   private:
     QWidget* m_typeRow = nullptr;
@@ -47,6 +48,8 @@ class PropertiesPanelIdentityCard : public QWidget {
     QCheckBox* m_lockCheck = nullptr;
     QWidget* m_linkRow = nullptr;
     QLineEdit* m_linkEdit = nullptr;
+    QWidget* m_remarkRow = nullptr;
+    QLineEdit* m_remarkEdit = nullptr;
     QToolButton* m_linkOpen = nullptr;
     TextValueRow* m_nameRow = nullptr;
     LayerHeightRow* m_layerRow = nullptr;

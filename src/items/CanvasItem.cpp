@@ -25,6 +25,8 @@
 
 namespace {
 constexpr qreal MINIMUM_SIDE = 8.0;
+// 备注长度上限：一段来源标注加公式足够，再长就只截断不报错。
+constexpr int REMARK_MAX_LENGTH = 1000;
 
 QString ColorForLog(const QColor& color)
 {
@@ -371,6 +373,12 @@ QString CanvasItem::LogStateSummary() const
         }
     }
     return summary;
+}
+
+void CanvasItem::SetRemark(const QString& remark)
+{
+    // 备注只做轻量整理：去首尾空白，超过上限按字符截断，不打断正在输入的人。
+    m_remark = remark.trimmed().left(REMARK_MAX_LENGTH);
 }
 
 void CanvasItem::SetLink(const QString& link)
@@ -748,8 +756,8 @@ ItemPropertySet CanvasItem::Properties() const
 {
     // 所有图元共有的属性：名称 / 图层 / 层内叠放 / 位置 / 尺寸 / 旋转 / 不透明度。
     ItemPropertySet properties =
-        ItemPropertySet{ItemProperty::NAME, ItemProperty::LAYER,    ItemProperty::HEIGHT, ItemProperty::POSITION,
-                        ItemProperty::SIZE, ItemProperty::ROTATION, ItemProperty::OPACITY};
+        ItemPropertySet{ItemProperty::NAME,     ItemProperty::REMARK, ItemProperty::LAYER,    ItemProperty::HEIGHT,
+                        ItemProperty::POSITION, ItemProperty::SIZE,   ItemProperty::ROTATION, ItemProperty::OPACITY};
     for (auto it = m_dynamicProperties.constBegin(); it != m_dynamicProperties.constEnd(); ++it) {
         properties.Insert(it.key());
     }
@@ -852,6 +860,9 @@ QJsonObject CanvasItem::BaseJson() const
         json.insert(QStringLiteral("name"), m_name);
     }
     json.insert(QStringLiteral("uid"), m_uid);
+    if (!m_remark.isEmpty()) {
+        json.insert(QStringLiteral("remark"), m_remark);
+    }
     if (!m_link.isEmpty()) {
         json.insert(QStringLiteral("link"), m_link);
     }
@@ -882,6 +893,7 @@ void CanvasItem::ApplyBaseJson(const QJsonObject& json)
     m_flipX = json.value(QStringLiteral("flipX")).toBool(false);
     m_flipY = json.value(QStringLiteral("flipY")).toBool(false);
     m_name = json.value(QStringLiteral("name")).toString().trimmed();
+    SetRemark(json.value(QStringLiteral("remark")).toString());
     SetLink(json.value(QStringLiteral("link")).toString());
     SetLocked(json.value(QStringLiteral("locked")).toBool(false));
     SetUid(json.value(QStringLiteral("uid")).toString());

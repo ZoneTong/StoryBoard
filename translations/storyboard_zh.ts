@@ -1163,6 +1163,18 @@
         <source>https://…</source>
         <translation>https://…</translation>
     </message>
+    <message>
+        <source>Remark</source>
+        <translation>备注</translation>
+    </message>
+    <message>
+        <source>Where it came from</source>
+        <translation>来源或说明</translation>
+    </message>
+    <message>
+        <source>Edit remark</source>
+        <translation>编辑备注</translation>
+    </message>
 </context>
 <context>
     <name>ItemPropertiesDialog</name><message>
@@ -3791,6 +3803,10 @@ Recover them now?</source>
     <message>
         <source>Function: %1</source>
         <translation>函数：%1</translation>
+    </message>
+    <message>
+        <source>Inserted: function (%1 chains) | %2</source>
+        <translation>插入：函数（%1 段）| %2</translation>
     </message>
 </context>
 <context>

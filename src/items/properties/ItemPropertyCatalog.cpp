@@ -89,6 +89,8 @@ const QList<ItemPropertyDescriptor*>& ItemPropertyCatalog::All()
                                    ItemPropertyGroup::VALUE, ItemPropertyKind::ENUM},
         new ItemPropertyDescriptor{ItemProperty::NAME, QStringLiteral("name"), QStringLiteral("Item name"),
                                    ItemPropertyGroup::IDENTITY, ItemPropertyKind::TEXT},
+        new ItemPropertyDescriptor{ItemProperty::REMARK, QStringLiteral("remark"), QStringLiteral("Remark"),
+                                   ItemPropertyGroup::IDENTITY, ItemPropertyKind::TEXT},
         new ItemPropertyDescriptor{ItemProperty::LAYER, QStringLiteral("layer"), QStringLiteral("Layer"),
                                    ItemPropertyGroup::IDENTITY, ItemPropertyKind::INTEGER, 0.0, 999.0},
         new ItemPropertyDescriptor{ItemProperty::HEIGHT, QStringLiteral("height"), QStringLiteral("Height"),
@@ -110,6 +112,9 @@ const QList<ItemPropertyDescriptor*>& ItemPropertyCatalog::All()
             if (descriptor->key == ItemProperty::NAME) {
                 descriptor->reader = [](const CanvasItem* item) { return item->Name(); };
                 descriptor->writer = [](CanvasItem* item, const QVariant& value) { item->SetName(value.toString()); };
+            } else if (descriptor->key == ItemProperty::REMARK) {
+                descriptor->reader = [](const CanvasItem* item) { return item->Remark(); };
+                descriptor->writer = [](CanvasItem* item, const QVariant& value) { item->SetRemark(value.toString()); };
             } else if (descriptor->key == ItemProperty::LAYER) {
                 descriptor->reader = [](const CanvasItem* item) { return item->LayerId(); };
                 descriptor->writer = [](CanvasItem* item, const QVariant& value) { item->SetLayerId(value.toInt()); };
