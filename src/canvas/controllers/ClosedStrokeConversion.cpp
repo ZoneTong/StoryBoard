@@ -2,6 +2,7 @@
 
 #include "items/lines/CurveItem.h"
 #include "items/polygon/PolygonItem.h"
+#include "ops/ClosedLoops.h"
 #include "ops/PathRegions.h"
 
 #include <QLineF>
@@ -41,71 +42,9 @@ bool EndPointGap(const QPainterPath& path, qreal* gap)
     return true;
 }
 
-// 线段相交判定：只认两段都落在彼此范围内的情况，端点接触也算。
-bool SegmentHit(const QPointF& firstFrom, const QPointF& firstTo, const QPointF& secondFrom, const QPointF& secondTo,
-                QPointF* hit)
-{
-    QLineF first(firstFrom, firstTo);
-    QLineF second(secondFrom, secondTo);
-    QPointF point;
-    if (first.intersects(second, &point) != QLineF::BoundedIntersection) {
-        return false;
-    }
-    *hit = point;
-    return true;
-}
-
-// 外接框相交的廉价预筛：QRectF::intersects 对零面积矩形一律返回 false，
-// 水平和竖直段的外接框正好是零面积，所以先各向外撑开 1px，避免把正交线段漏掉。
-bool BoxesOverlap(const QPointF& firstFrom, const QPointF& firstTo, const QPointF& secondFrom, const QPointF& secondTo)
-{
-    QRectF first = QRectF(firstFrom, firstTo).normalized();
-    QRectF second = QRectF(secondFrom, secondTo).normalized();
-    first.adjust(-1.0, -1.0, 1.0, 1.0);
-    second.adjust(-1.0, -1.0, 1.0, 1.0);
-    return first.intersects(second);
-}
-
-// 交点在轨迹上的位置：head 段先经过、tail 段后经过，循环体就是 head+1 … tail 这一段。
-struct Crossing {
-    int head = -1;
-    int tail = -1;
-    QPointF hit;
-};
-
-// 交点切出的闭环：从交点沿轨迹一路走回交点。交点落在 head 段与 tail 段上，
-// 所以首尾两条边正好沿轨迹方向，环外那段轨迹（起笔的引线、收笔的尾巴）
-// 一点都不进环——笔迹只是轨迹，轨迹没围起来的地方不生成填充区。
-QPainterPath LoopBetween(const QPolygonF& ring, const Crossing& crossing)
-{
-    QPainterPath loop;
-    loop.setFillRule(Qt::OddEvenFill);
-    loop.moveTo(crossing.hit);
-    for (int i = crossing.head + 1; i <= crossing.tail; ++i) {
-        loop.lineTo(ring.at(i));
-    }
-    loop.lineTo(crossing.hit);
-    loop.closeSubpath();
-    return loop;
-}
-
-// 交点切出的环面积：交点 + head+1..tail 的折线围成的简单多边形，鞋带公式就地算。
-// 不建 QPainterPath——选最大环要枚举预算内的全部交点，路径构造的成本省不起。
-qreal LoopAreaBetween(const QPolygonF& ring, const Crossing& crossing)
-{
-    qreal sum = 0.0;
-    QPointF previous = crossing.hit;
-    for (int i = crossing.head + 1; i <= crossing.tail; ++i) {
-        const QPointF& point = ring.at(i);
-        sum += previous.x() * point.y() - point.x() * previous.y();
-        previous = point;
-    }
-    sum += previous.x() * crossing.hit.y() - crossing.hit.x() * previous.y();
-    return qAbs(sum) * 0.5;
-}
-
-// 收笔与自身之前轨迹相交就必须落成多边形：取围出面积最大的那个交点环，
-// 环外的尾巴全部丢掉。首尾靠拢只是兜底，不压过相交。
+// 收笔与自身之前轨迹相交就必须落成多边形：取围出面积最大的那个圈，
+// 圈外的尾巴全部丢掉。首尾靠拢只是兜底，不压过相交。
+// 求交与取环和函数生成共用 ClosedLoops，这里只按画笔口径挑最大的一圈。
 bool SelfCrossing(const QPainterPath& path, QPainterPath* loop, qreal* loopArea)
 {
     const QList<QPolygonF> rings = path.toSubpathPolygons();
@@ -118,51 +57,26 @@ bool SelfCrossing(const QPainterPath& path, QPainterPath* loop, qreal* loopArea)
             longest = &candidate;
         }
     }
-    const int count = longest->size();
-    if (count < 4) {
+    if (longest->size() < 4) {
         return false;
     }
-    // 整条笔迹都算"之前的轨迹"：只要有一对不相邻的线段相交就判相交，
-    // 外接框先做一次廉价排除，避免长笔迹逐对做线段求交。
-    // 判定是 O(n²)：超长笔画（几千个拍平点）会在这里卡住界面，给不了结论就按"没自交"处理，
-    // 让调用方走首尾靠拢那条口径，宁可少转一次多边形，也不能收笔时顿一下。
-    // 面积比对只做鞋带求和不建路径，预算内的交点全部枚举：截断名额会让
-    // "头部大环 + 尾部涂一堆小圈"的笔迹错过最大环，落成尾部小格。
-    int budget = MAX_PAIR_CHECKS;
-    Crossing best;
-    qreal bestArea = 0.0;
-    QPointF hit;
-    for (int i = count - 2; i >= 2; --i) {
-        for (int j = 0; j <= i - 2; ++j) {
-            if (--budget < 0) {
-                break;
-            }
-            if (!BoxesOverlap(longest->at(i), longest->at(i + 1), longest->at(j), longest->at(j + 1))) {
-                continue;
-            }
-            if (!SegmentHit(longest->at(i), longest->at(i + 1), longest->at(j), longest->at(j + 1), &hit)) {
-                continue;
-            }
-            // 交点落在起笔点且是首段：这只是收笔回到起点的自身接触，交给首尾靠拢口径。
-            if (j == 0 && QLineF(hit, longest->at(0)).length() < 0.5) {
-                continue;
-            }
-            const Crossing crossing{j, i, hit};
-            const qreal candidateArea = LoopAreaBetween(*longest, crossing);
-            if (candidateArea > bestArea) {
-                bestArea = candidateArea;
-                best = crossing;
-            }
-        }
-        if (budget < 0) {
-            break;
-        }
-    }
-    if (best.tail < 0 || bestArea <= 0.0) {
+    // 预算给到逐对求交这一步：超长笔画拿不到结论就按"没自交"处理，
+    // 宁可少转一次多边形，也不能收笔时顿一下。
+    ClosedLoops::Options options;
+    options.closedRing = false;
+    options.skipStartHit = true;
+    options.maxPairChecks = MAX_PAIR_CHECKS;
+    QPolygonF ring;
+    qreal ringArea = 0.0;
+    if (!ClosedLoops::LargestLoop(*longest, options, &ring, &ringArea)) {
         return false;
     }
-    *loop = LoopBetween(*longest, best);
-    *loopArea = bestArea;
+    QPainterPath built;
+    built.setFillRule(Qt::OddEvenFill);
+    built.addPolygon(ring);
+    built.closeSubpath();
+    *loop = built;
+    *loopArea = ringArea;
     return true;
 }
 
