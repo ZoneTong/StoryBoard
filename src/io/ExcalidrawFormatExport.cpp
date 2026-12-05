@@ -365,6 +365,13 @@ QJsonObject StoryBoardToScene(const QJsonObject& document, QStringList* warnings
         // 规范字段：index 决定同层级叠放次序，用补零的字母串保证字典序与数值序一致。
         element.insert(QStringLiteral("created"), 1);
         element.insert(QStringLiteral("index"), QStringLiteral("a%1").arg(index, 6, 10, QLatin1Char('0')));
+        // 备注：Excalidraw 没有对应字段，并进 customData；回读时按它还原。
+        const QString remark = item.value(QStringLiteral("remark")).toString();
+        if (!remark.isEmpty()) {
+            QJsonObject custom = element.value(QStringLiteral("customData")).toObject();
+            custom.insert(QStringLiteral("remark"), remark);
+            element.insert(QStringLiteral("customData"), custom);
+        }
         elements.append(element);
         ++index;
     }

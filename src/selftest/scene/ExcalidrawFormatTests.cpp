@@ -251,6 +251,8 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
         // 元素级超链接与锁定只做格式往返，不参与画板交互。
         item.insert(QStringLiteral("link"), QStringLiteral("https://example.com/storyboard"));
         item.insert(QStringLiteral("locked"), true);
+        // 备注不是 Excalidraw 原生字段，靠 customData 带着走，导出再导入不能丢。
+        item.insert(QStringLiteral("remark"), QStringLiteral("Inserted: ellipse"));
 
         QJsonObject document;
         document.insert(QStringLiteral("format"), QStringLiteral("StoryBoardCanvas"));
@@ -313,6 +315,9 @@ void selftest::RunExcalidrawFormatTests(Context& ctx)
                   QStringLiteral("The export imports back (3 items round-trip)"),
                   QStringLiteral("items=%1").arg(roundTrip.value(QStringLiteral("items")).toArray().size()));
         const QJsonObject roundTripShape = roundTrip.value(QStringLiteral("items")).toArray().at(0).toObject();
+        ctx.Check(roundTripShape.value(QStringLiteral("remark")).toString() == QStringLiteral("Inserted: ellipse"),
+                  QStringLiteral("The remark field round-trips through customData"),
+                  roundTripShape.value(QStringLiteral("remark")).toString());
         ctx.Check(roundTripShape.value(QStringLiteral("link")).toString() ==
                           QStringLiteral("https://example.com/storyboard") &&
                       roundTripShape.value(QStringLiteral("locked")).toBool(true),
