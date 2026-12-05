@@ -171,6 +171,8 @@ class MainWindow : public QMainWindow {
     void InsertShape(ShapeType type, qreal triangleAngle1 = -1.0, qreal triangleAngle2 = -1.0, qreal cornerRatio = 0.0);
     // 线条插入入口：直线 / 弧线 / 正弦都不是形状类型，按形态分派。
     void InsertCurve(LineGlyph glyph, ArrowStyle startArrow = ArrowStyle::NONE, ArrowStyle endArrow = ArrowStyle::NONE);
+    // 函数生成图元：一段一线，闭合加填充面，多件成组。
+    void InsertFunctionPlot();
     // 需求 16：自检需要直接驱动工具栏样式取值（填充样式 / 画笔色 / 描线宽度）验证新图元生成。
     friend void selftest::RunFillStyleBasicTests(selftest::Context&);
     friend void selftest::RunMainWindowShapeMenuTests(selftest::Context&);

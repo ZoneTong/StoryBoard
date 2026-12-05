@@ -103,7 +103,29 @@ void MainWindowEditActionsController::ApplyBoolOperation(BoolOps::Operation oper
         commandText = MainWindow::tr("Split along line");
         break;
     }
-    if (!BoolOps::Apply(m_window->Scene(), operation, commandText)) {
+    // 备注即来源：合并 / 分割各记一条，重做时随结果图元一起回来。
+    QString remark;
+    switch (operation) {
+    case BoolOps::Operation::UNION:
+        remark = MainWindow::tr("Merge: union");
+        break;
+    case BoolOps::Operation::XOR:
+        remark = MainWindow::tr("Merge: xor");
+        break;
+    case BoolOps::Operation::FRAGMENT:
+        remark = MainWindow::tr("Merge: fragment");
+        break;
+    case BoolOps::Operation::INTERSECT:
+        remark = MainWindow::tr("Merge: intersect");
+        break;
+    case BoolOps::Operation::SUBTRACT:
+        remark = MainWindow::tr("Merge: subtract");
+        break;
+    case BoolOps::Operation::LINE_SPLIT:
+        remark = MainWindow::tr("Split: along line");
+        break;
+    }
+    if (!BoolOps::Apply(m_window->Scene(), operation, commandText, remark)) {
         // 线条分割的常见失败是切刀没碰到填充图形，提示比通用文案更具体。
         if (operation == BoolOps::Operation::LINE_SPLIT) {
             m_window->statusBar()->showMessage(

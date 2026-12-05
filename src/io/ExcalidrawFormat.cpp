@@ -136,6 +136,12 @@ QJsonArray ElementsToItems(const QJsonArray& elements, QStringList* warnings, QJ
             continue;
         }
         // Excalidraw 元素级附加信息原样留在 native JSON；frameId 已经换算成 layer。
+        // 备注：导出时并进了 customData，这里原样搬回字段。
+        const QJsonObject custom = element.value(QStringLiteral("customData")).toObject();
+        const QString remark = custom.value(QStringLiteral("remark")).toString().trimmed();
+        if (!remark.isEmpty()) {
+            item.insert(QStringLiteral("remark"), remark);
+        }
         const QString link = element.value(QStringLiteral("link")).toString().trimmed();
         if (!link.isEmpty()) {
             item.insert(QStringLiteral("link"), link);

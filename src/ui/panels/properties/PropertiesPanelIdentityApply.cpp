@@ -63,6 +63,16 @@ void PropertiesPanel::ApplyItemName(const QString& name)
     ApplyPropertyValues({{ItemProperty::NAME, value}}, tr("Rename item"), {item});
 }
 
+void PropertiesPanel::ApplyItemRemark(const QString& remark)
+{
+    const QList<CanvasItem*> items = SelectedItems();
+    if (items.size() != 1 || !m_scene) {
+        return;
+    }
+    // 备注和名称一样走公共属性通道，撤销 / 重做与自动命名共用同一套命令。
+    ApplyPropertyValues({{ItemProperty::REMARK, remark.trimmed()}}, tr("Edit remark"), items);
+}
+
 void PropertiesPanel::ApplyItemLayer(int layerId)
 {
     const QList<CanvasItem*> items = SelectedItems();

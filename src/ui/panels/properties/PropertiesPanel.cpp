@@ -182,6 +182,7 @@ PropertiesPanel::PropertiesPanel(CanvasScene* scene, QWidget* parent) : QWidget(
         }
         Refresh();
     });
+    connect(m_identityCard, &PropertiesPanelIdentityCard::remarkChosen, this, &PropertiesPanel::ApplyItemRemark);
     connect(m_identityCard, &PropertiesPanelIdentityCard::ContainerUnbindChosen, this,
             &PropertiesPanel::ApplyTextContainerUnbind);
     connect(m_geometryCard, &PropertiesPanelGeometryCard::geometryChosen, this, &PropertiesPanel::ApplyItemPlacement);

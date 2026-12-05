@@ -183,6 +183,11 @@ void ImportExportController::ImportOutlineImageFile(const QString& file, const L
 
     const QString imageName = QFileInfo(file).fileName();
     const QString insertText = MainWindow::tr("Import outline image");
+    // 来源标注：线稿化出的每一笔都记下来源图片名。
+    const QString remark = MainWindow::tr("Line art: %1").arg(imageName);
+    for (CanvasItem* item : std::as_const(items)) {
+        item->SetRemark(remark);
+    }
     CanvasScene* scene = m_window->m_scene;
     QUndoStack* undoStack = scene->UndoStack();
     // 多笔轮廓默认合成一个组，组名取源图片文件名；插入与建组合成一条撤销记录。
@@ -278,6 +283,7 @@ void ImportExportController::ImportImageFiles(const QStringList& files)
         item->SetStyle(QColor(Qt::transparent), QColor(Qt::transparent), 1.0);
         item->SetFillStyle(FillStyle::NONE);
         item->SetName(QFileInfo(file).fileName());
+        item->SetRemark(MainWindow::tr("Import: %1").arg(QFileInfo(file).fileName()));
         item->SetContentSize(size);
         item->setPos(viewCenter - QPointF(size.width() / 2.0, size.height() / 2.0) +
                      QPointF(offsetIndex * 26.0, offsetIndex * 26.0));

@@ -72,6 +72,8 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunTextItemTests(ctx);
     selftest::RunTextLayoutTests(ctx);
     selftest::RunItemLockLinkTests(ctx);
+    selftest::RunItemRemarkTests(ctx);
+    selftest::RunItemRemarkSourceTests(ctx);
     selftest::RunHeadlessExportTests(ctx);
     selftest::RunShapeItemTests(ctx);
     selftest::RunBindingBehaviorTests(ctx);
@@ -131,6 +133,10 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunInteractionRegressionTests(ctx);
     selftest::RunLayerPanelCurrentRowTests(ctx);
     selftest::RunAutoSaveRecoveryTests(ctx);
+    selftest::RunFormulaPlotTests(ctx);
+    selftest::RunFormulaShapeTests(ctx);
+    selftest::RunFormulaRegionTests(ctx);
+    selftest::RunFormulaItemTests(ctx);
 
     int passCount = 0;
     for (const QString& line : ctx.lines) {

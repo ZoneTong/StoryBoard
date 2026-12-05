@@ -209,6 +209,10 @@
         <source>Unlock items</source>
         <translation>解锁图元</translation>
     </message>
+    <message>
+        <source>Convert: %1 → %2</source>
+        <translation>转换：%1 → %2</translation>
+    </message>
 </context>
 <context>
     <name>CanvasTextEditor</name><message>
@@ -320,6 +324,10 @@
     <message>
         <source>This item is locked; unlock it in the properties panel before editing its text.</source>
         <translation>该图元已锁定，请先在属性面板解锁再编辑文字。</translation>
+    </message>
+    <message>
+        <source>Stroke</source>
+        <translation>笔画</translation>
     </message>
 </context>
 <context>
@@ -1162,6 +1170,18 @@
     <message>
         <source>https://…</source>
         <translation>https://…</translation>
+    </message>
+    <message>
+        <source>Remark</source>
+        <translation>备注</translation>
+    </message>
+    <message>
+        <source>Where it came from</source>
+        <translation>来源或说明</translation>
+    </message>
+    <message>
+        <source>Edit remark</source>
+        <translation>编辑备注</translation>
     </message>
 </context>
 <context>
@@ -3764,7 +3784,79 @@ Recover them now?</source>
         <source>The current layer is locked or hidden; lines cannot be inserted. Unlock or switch layers in the layer panel first.</source>
         <translation>当前图层已锁定或已隐藏，无法在该图层插入线条。请先在右侧图层面板解锁或切换图层。</translation>
     </message>
-    </context>
+        <message>
+        <source>Insert function</source>
+        <translation>插入函数</translation>
+    </message>
+    <message>
+        <source>Function…</source>
+        <translation>函数…</translation>
+    </message>
+    <message>
+        <source>Insert items from a math formula; 1 unit = 1 grid cell</source>
+        <translation>按数学公式生成图元；1 单位 = 1 格</translation>
+    </message>
+    <message>
+        <source>The current layer is locked or hidden; unlock it before inserting.</source>
+        <translation>当前图层被锁定或隐藏，请先解锁再插入。</translation>
+    </message>
+    <message>
+        <source>The function could not be sampled.</source>
+        <translation>函数采样失败。</translation>
+    </message>
+    <message>
+        <source>Nothing to insert: the function produced no visible geometry.</source>
+        <translation>没有可插入的图元：函数没有产生可见几何。</translation>
+    </message>
+    <message>
+        <source>Function: %1</source>
+        <translation>函数：%1</translation>
+    </message>
+    <message>
+        <source>Inserted: function (%1 chains) | %2</source>
+        <translation>插入：函数（%1 段）| %2</translation>
+    </message>
+    <message>
+        <source>Merge: union</source>
+        <translation>合并：并集</translation>
+    </message>
+    <message>
+        <source>Merge: xor</source>
+        <translation>合并：异或</translation>
+    </message>
+    <message>
+        <source>Merge: fragment</source>
+        <translation>合并：分块</translation>
+    </message>
+    <message>
+        <source>Merge: intersect</source>
+        <translation>合并：交集</translation>
+    </message>
+    <message>
+        <source>Merge: subtract</source>
+        <translation>合并：剪除</translation>
+    </message>
+    <message>
+        <source>Split: along line</source>
+        <translation>分割：沿线</translation>
+    </message>
+    <message>
+        <source>Line art: %1</source>
+        <translation>线稿化：%1</translation>
+    </message>
+    <message>
+        <source>Import: %1</source>
+        <translation>导入：%1</translation>
+    </message>
+    <message>
+        <source> (scaled 1:%1)</source>
+        <translation>（已缩放 1:%1）</translation>
+    </message>
+    <message>
+        <source>Inserted: %1</source>
+        <translation>插入：%1</translation>
+    </message>
+</context>
 <context>
     <name>QCoreApplication</name><message>
         <location filename="../src/items/CanvasTypes.h" line="75"/>
@@ -6093,6 +6185,109 @@ Use the checkbox to show or hide it.</source>
     <message>
         <source>Adjust angle</source>
         <translation>调整角度</translation>
+    </message>
+</context>
+<context>
+    <name>FunctionPlotDialog</name>
+    <message>
+        <source>Insert function</source>
+        <translation>插入函数</translation>
+    </message>
+    <message>
+        <source>One formula unit equals one grid cell (64 px). y grows downward, exactly as the value computes. Use ; inside a segment and | between segments.</source>
+        <translation>一条公式单位等于一格（64 px）；y 随屏幕向下递增，算出多少就落多少。段内用 ;，段间用 |。</translation>
+    </message>
+    <message>
+        <source>Supported functions: %1. Constants: pi, e.</source>
+        <translation>支持的函数：%1；常量：pi、e。</translation>
+    </message>
+    <message>
+        <source>The expression cannot be read. Check names, brackets and the explicit multiplication sign.</source>
+        <translation>表达式读不通，检查名称、括号与显式乘号。</translation>
+    </message>
+    <message>
+        <source>A range is missing, or the range variable does not match the expression.</source>
+        <translation>缺少区间，或区间变量与表达式不符。</translation>
+    </message>
+    <message>
+        <source>The range is empty, reversed to zero length, or longer than 128 cells.</source>
+        <translation>区间为空、上下限相同，或跨度超过 128 格。</translation>
+    </message>
+    <message>
+        <source>Unrecognised syntax. Segments use ; inside and | between.</source>
+        <translation>写法不认识：段内用 ;，段间用 |。</translation>
+    </message>
+    <message>
+        <source>Too many segments; keep at most 16.</source>
+        <translation>分段过多，最多 16 段。</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>缩放</translation>
+    </message>
+    <message>
+        <source>100% keeps the curve two grid cells wide</source>
+        <translation>100% 时曲线宽 2 格</translation>
+    </message>
+    <message>
+        <source>About %1 × %2 px</source>
+        <translation>约 %1 × %2 px</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <translation>直线</translation>
+    </message>
+    <message>
+        <source>Arc</source>
+        <translation>圆弧</translation>
+    </message>
+    <message>
+        <source>Sine</source>
+        <translation>正弦</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <translation>角度线</translation>
+    </message>
+    <message>
+        <source>Ellipse</source>
+        <translation>椭圆</translation>
+    </message>
+    <message>
+        <source>Sector</source>
+        <translation>扇形</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>矩形</translation>
+    </message>
+    <message>
+        <source>Triangle</source>
+        <translation>三角形</translation>
+    </message>
+    <message>
+        <source>Parallelogram</source>
+        <translation>平行四边形</translation>
+    </message>
+    <message>
+        <source>Diamond</source>
+        <translation>菱形</translation>
+    </message>
+    <message>
+        <source>Hexagon</source>
+        <translation>正六边形</translation>
+    </message>
+    <message>
+        <source>Curve</source>
+        <translation>曲线</translation>
+    </message>
+    <message>
+        <source>Filled area</source>
+        <translation>填充面</translation>
+    </message>
+    <message>
+        <source>Amplitude scaled down to fit the canvas</source>
+        <translation>振幅超限，已等比缩小</translation>
     </message>
 </context>
 </TS>

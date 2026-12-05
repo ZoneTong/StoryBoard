@@ -23,7 +23,7 @@ enum class Operation {
 
 // 至少两个可编辑图元才能做合并形状。
 bool Supports(CanvasScene* scene);
-// 返回 true 表示生成了多边形。
-bool Apply(CanvasScene* scene, Operation operation, const QString& commandText);
+// 返回 true 表示生成了多边形。remark 非空时写进结果图元的备注，记录来源。
+bool Apply(CanvasScene* scene, Operation operation, const QString& commandText, const QString& remark = QString());
 
 } // namespace BoolOps

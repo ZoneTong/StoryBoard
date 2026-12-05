@@ -118,6 +118,9 @@ class CanvasItem : public QGraphicsObject {
     void AssignNewUid();
     // Excalidraw 元素级附加信息：超链接与锁定只做格式往返，当前不改变画板交互。
     QString Link() const { return m_link; }
+    // 备注：来源标注与用户说明共用一段文本，空串表示没有备注；上限 1000 字符。
+    QString Remark() const { return m_remark; }
+    void SetRemark(const QString& remark);
     void SetLink(const QString& link);
     bool IsLocked() const { return m_locked; }
     void SetLocked(bool locked);
@@ -269,6 +272,7 @@ class CanvasItem : public QGraphicsObject {
     QString m_name;
     QString m_uid;
     QString m_link;
+    QString m_remark;
     bool m_locked = false;
     QMap<PropertyKey, QVariant> m_dynamicProperties;
     DragKind m_drag = DragKind::NONE;
