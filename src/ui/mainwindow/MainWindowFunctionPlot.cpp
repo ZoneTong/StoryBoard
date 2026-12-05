@@ -1,7 +1,12 @@
 #include "canvas/CanvasView.h"
+#include "items/lines/ArcItem.h"
 #include "items/lines/CurveItem.h"
+#include "items/lines/StraightLineItem.h"
 #include "items/polygon/PolygonItem.h"
+#include "items/shapes/ShapeAbstractItem.h"
+#include "items/shapes/ShapeFactory.h"
 #include "ops/FormulaPlot.h"
+#include "ops/FormulaShapeClassifier.h"
 #include "scene/CanvasScene.h"
 #include "ui/dialogs/FunctionPlotDialog.h"
 #include "ui/mainwindow/MainWindow.h"
@@ -56,8 +61,69 @@ void MainWindow::InsertFunctionPlot()
             }
         }
 
-        // 线条始终保留：识别命中时后续会换成图形族，这一版先统一落曲线。
-        if (stroke.isValid() && points.size() >= 2) {
+        if (points.size() < 2) {
+            continue;
+        }
+
+        // 闭合先认面族：命中就整条换成图形（自带描线与填充），不再叠同形曲线。
+        if (chain.closed) {
+            const FunctionPlot::ShapeGuess face = FunctionPlot::ClassifyFace(points);
+            ShapeType shapeType = ShapeType::POLYGON;
+            switch (face.kind) {
+            case FunctionPlot::ShapeKind::ELLIPSE:
+                shapeType = ShapeType::ELLIPSE;
+                break;
+            case FunctionPlot::ShapeKind::RECTANGLE:
+                shapeType = ShapeType::RECTANGLE;
+                break;
+            case FunctionPlot::ShapeKind::TRIANGLE:
+                shapeType = ShapeType::TRIANGLE;
+                break;
+            case FunctionPlot::ShapeKind::PARALLELOGRAM:
+                shapeType = ShapeType::PARALLELOGRAM;
+                break;
+            case FunctionPlot::ShapeKind::DIAMOND:
+                shapeType = ShapeType::DIAMOND;
+                break;
+            case FunctionPlot::ShapeKind::HEXAGON:
+                shapeType = ShapeType::HEXAGON;
+                break;
+            default:
+                break;
+            }
+            if (shapeType != ShapeType::POLYGON) {
+                auto* shape = static_cast<ShapeAbstractItem*>(ShapeFactory::Create(shapeType));
+                shape->SetStyle(stroke.isValid() ? stroke : QColor(Qt::transparent),
+                                fill.isValid() ? fill : QColor(Qt::transparent), strokeWidth);
+                shape->SetPropertyValue(ItemProperty::POSITION, face.box.topLeft());
+                shape->SetPropertyValue(ItemProperty::SIZE, face.box.size());
+                if (!qFuzzyIsNull(face.rotation)) {
+                    shape->SetPropertyValue(ItemProperty::ROTATION, face.rotation);
+                }
+                items.append(shape);
+                continue;
+            }
+        }
+
+        // 开口链认直线与圆弧；认不出就落曲线。
+        if (!chain.closed) {
+            const FunctionPlot::ShapeGuess line = FunctionPlot::ClassifyLine(points);
+            if (line.kind == FunctionPlot::ShapeKind::LINE && stroke.isValid()) {
+                auto* straight = new StraightLineItem();
+                straight->SetEndpoints(line.start, line.end, stroke, strokeWidth);
+                items.append(straight);
+                continue;
+            }
+            if (line.kind == FunctionPlot::ShapeKind::ARC && stroke.isValid()) {
+                auto* arc = new ArcItem();
+                arc->SetArcGeometry(line.box.topLeft(), line.box.size(), line.startAngle, line.sweep, stroke,
+                                    strokeWidth);
+                items.append(arc);
+                continue;
+            }
+        }
+
+        if (stroke.isValid()) {
             auto* curve = new CurveItem();
             curve->SetStrokePoints(points, stroke, strokeWidth, 0.0, true);
             items.append(curve);
