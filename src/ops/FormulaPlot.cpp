@@ -152,9 +152,12 @@ QVector<Chain> ChainPieces(const QVector<Piece>& pieces, const SampleOptions& op
             }
         }
 
-        if (chain.points.size() >= 8 &&
-            Near(chain.points.constFirst(), chain.points.constLast(), options.joinTolerance)) {
-            chain.closed = true;
+        // 闭合判定与画笔同一口径：两个轴分别落在 0.25 格（16px）以内才算闭合，
+        // 不能只看直线距离——长边错位一点、短边刚好靠上时，单距离会误判成闭合。
+        if (chain.points.size() >= 8) {
+            const QPointF gap = chain.points.constFirst() - chain.points.constLast();
+            const qreal limit = options.joinTolerance;
+            chain.closed = qAbs(gap.x()) <= limit && qAbs(gap.y()) <= limit;
         }
         chains.append(chain);
     }

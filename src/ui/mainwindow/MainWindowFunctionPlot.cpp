@@ -6,6 +6,7 @@
 #include "items/shapes/ShapeAbstractItem.h"
 #include "items/shapes/ShapeFactory.h"
 #include "ops/FormulaPlot.h"
+#include "ops/FormulaRegions.h"
 #include "ops/FormulaShapeClassifier.h"
 #include "scene/CanvasScene.h"
 #include "ui/dialogs/FunctionPlotDialog.h"
@@ -133,17 +134,19 @@ void MainWindow::InsertFunctionPlot()
             items.append(curve);
         }
 
-        // 闭合才补填充面；面不带描线，避免和曲线叠出双描边。
-        if (fill.isValid() && chain.closed && points.size() >= 3) {
-            path.closeSubpath();
-            PolygonItem::Layer layer;
-            layer.path = path;
-            layer.fill = fill;
-            layer.stroke = QColor(Qt::transparent);
-            layer.strokeWidth = 0.5;
-            layer.filled = true;
-            layer.role = PolygonItem::LayerRole::FILLED_AREA;
-            items.append(new PolygonItem({layer}, m_fillStyle, Qt::SolidLine));
+        // 闭合才补填充面，且自交换出的每一块各落一个图元；面不带描线，避免和曲线叠出双描边。
+        // 曲线本身保留：函数路径不替换采样线，只在需要的地方补面。
+        if (fill.isValid() && chain.closed) {
+            for (const QPainterPath& region : FormulaRegions::FromRing(points)) {
+                PolygonItem::Layer layer;
+                layer.path = region;
+                layer.fill = fill;
+                layer.stroke = QColor(Qt::transparent);
+                layer.strokeWidth = 0.5;
+                layer.filled = true;
+                layer.role = PolygonItem::LayerRole::FILLED_AREA;
+                items.append(new PolygonItem({layer}, m_fillStyle, Qt::SolidLine));
+            }
         }
     }
 

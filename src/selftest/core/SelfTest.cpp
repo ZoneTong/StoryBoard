@@ -135,7 +135,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunAutoSaveRecoveryTests(ctx);
     selftest::RunFormulaPlotTests(ctx);
     selftest::RunFormulaShapeTests(ctx);
-    selftest::RunFormulaShapeTests(ctx);
+    selftest::RunFormulaRegionTests(ctx);
 
     int passCount = 0;
     for (const QString& line : ctx.lines) {
