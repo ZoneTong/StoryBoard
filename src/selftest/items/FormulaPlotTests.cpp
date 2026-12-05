@@ -22,7 +22,7 @@ QString Reason(const FunctionPlot::Result& result)
 
 void selftest::RunFormulaPlotTests(Context& ctx)
 {
-    // 单段显式正弦：一个单位 = 一格 = 64px，y 轴朝上翻到屏幕朝下。
+    // 单段显式正弦：一个单位 = 一格 = 64px，逻辑坐标 y 向下，公式值原样落。
     {
         const auto result = FunctionPlot::Sample(QStringLiteral("y = sin(x); x ∈ [0, 2*pi]"));
         ctx.Check(result.ok && result.chains.size() == 1, QStringLiteral("Formula samples a single sine chain"),
@@ -35,10 +35,10 @@ void selftest::RunFormulaPlotTests(Context& ctx)
     // 运算优先级与一元负号：2 + 3*4^2 = 50，-2^2 = -4。
     {
         const auto power = FunctionPlot::Sample(QStringLiteral("y = 2 + 3*4^2; x ∈ [0, 1]"));
-        ctx.Check(power.ok && qAbs(power.chains.value(0).points.value(0).y() + 50.0 * 64.0) < 1.0,
+        ctx.Check(power.ok && qAbs(power.chains.value(0).points.value(0).y() - 50.0 * 64.0) < 1.0,
                   QStringLiteral("Formula respects * and ^ precedence"), Reason(power));
         const auto unary = FunctionPlot::Sample(QStringLiteral("y = -2^2; x ∈ [0, 1]"));
-        ctx.Check(unary.ok && qAbs(unary.chains.value(0).points.value(0).y() - 4.0 * 64.0) < 1.0,
+        ctx.Check(unary.ok && qAbs(unary.chains.value(0).points.value(0).y() + 4.0 * 64.0) < 1.0,
                   QStringLiteral("Formula binds unary minus looser than power"), Reason(unary));
     }
 

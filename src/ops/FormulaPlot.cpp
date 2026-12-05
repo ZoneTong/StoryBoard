@@ -48,8 +48,8 @@ QPointF EvaluatePoint(const Branch& branch, double t, qreal unit, double clip, b
     if (!*ok || !std::isfinite(a) || !std::isfinite(b) || std::fabs(a) > clip || std::fabs(b) > clip) {
         return QPointF();
     }
-    // 公式 y 轴朝上，屏幕 y 轴朝下，落坐标时翻一次。
-    return QPointF(a * unit, -b * unit);
+    // 逻辑坐标的 y 就是屏幕向下的 y：公式算出多少落多少，不取负、不二次翻转。
+    return QPointF(a * unit, b * unit);
 }
 
 void SampleBranch(const Branch& branch, int index, const SampleOptions& options, QVector<Piece>* pieces)
