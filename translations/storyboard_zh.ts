@@ -3852,6 +3852,10 @@ Recover them now?</source>
         <source> (scaled 1:%1)</source>
         <translation>（已缩放 1:%1）</translation>
     </message>
+    <message>
+        <source>Inserted: %1</source>
+        <translation>插入：%1</translation>
+    </message>
 </context>
 <context>
     <name>QCoreApplication</name><message>

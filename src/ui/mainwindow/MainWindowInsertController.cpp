@@ -140,6 +140,8 @@ void MainWindowInsertController::InsertTextAtCursor()
     // 空正文起步：输入框直接盖在图元上，输入非空才成为画布上的一条文字。
     item->SetTextFormat(QString(), item->TextFont(), textColor);
     item->setPos(TextTopLeft(item->ContentSize()));
+    // 来源标注：插入即写，之后用户改文字不影响这条记录。
+    item->SetRemark(MainWindow::tr("Inserted: %1").arg(item->DisplayName()));
 
     m_window->SetToolMode(ToolMode::EDIT);
     // 先挂进场景（不进撤销栈）让预览可见；提交时非空才补 "Add text" 记录，空正文直接丢弃。
@@ -215,6 +217,7 @@ void MainWindowInsertController::InsertShape(ShapeType type, qreal triangleAngle
         item = shape;
     }
 
+    item->SetRemark(MainWindow::tr("Inserted: %1").arg(ShapeTypes::Name(type)));
     m_window->m_scene->clearSelection();
     m_window->m_scene->AddItemsWithUndo({item}, MainWindow::tr("Insert %1").arg(ShapeTypes::Name(type)));
     item->setSelected(true);
@@ -280,6 +283,7 @@ void MainWindow::InsertCurve(LineGlyph glyph, ArrowStyle startArrow, ArrowStyle 
     }
     curve->SetStrokePattern(m_strokeStyle);
     curve->SetArrowStyles(startArrow, endArrow);
+    curve->SetRemark(tr("Inserted: %1").arg(curve->DisplayName()));
 
     m_scene->clearSelection();
     m_scene->AddItemsWithUndo({curve}, tr("Insert %1").arg(curve->DisplayName()));
@@ -393,6 +397,9 @@ void MainWindowInsertController::InsertCompositeShape(ShapeType type)
         faces.append(top);
     }
 
+    for (CanvasItem* face : std::as_const(faces)) {
+        face->SetRemark(MainWindow::tr("Inserted: %1").arg(ShapeTypes::Name(type)));
+    }
     m_window->m_scene->clearSelection();
     m_window->m_scene->AddItemsWithUndo(faces, MainWindow::tr("Insert %1").arg(ShapeTypes::Name(type)));
     m_window->m_scene->AssignNewGroup(faces);
@@ -443,6 +450,8 @@ void MainWindowInsertController::InsertBrace(bool left)
         m_window->SetToolMode(ToolMode::EDIT);
     }
 
+    item->SetRemark(
+        MainWindow::tr("Inserted: %1").arg(left ? MainWindow::tr("Left brace") : MainWindow::tr("Right brace")));
     m_window->m_scene->clearSelection();
     m_window->m_scene->AddItemsWithUndo(
         {item}, MainWindow::tr("Insert %1").arg(left ? MainWindow::tr("Left brace") : MainWindow::tr("Right brace")));
@@ -554,6 +563,7 @@ void MainWindowInsertController::InsertCustomShape(const QString& filePath)
     const int activeLayerId = m_window->m_scene->ActiveLayerId();
     for (CanvasItem* item : std::as_const(items)) {
         item->SetLayerId(activeLayerId);
+        item->SetRemark(MainWindow::tr("Inserted: %1").arg(customShape.name));
     }
 
     m_window->m_scene->clearSelection();
