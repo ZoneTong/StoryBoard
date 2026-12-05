@@ -34,6 +34,7 @@ void RunMultiCanvasTests(Context& ctx);
 void RunCanvasDuplicateTests(Context& ctx);
 void RunTranslationAuditTests(Context& ctx);
 void RunMainWindowShapeMenuTests(Context& ctx);
+void RunFunctionPlotWindowTests(Context& ctx);
 void RunFillStyleBasicTests(Context& ctx);
 void RunFillStylePatternTests(Context& ctx);
 void RunCanvasOcclusionBoundaryTests(Context& ctx);

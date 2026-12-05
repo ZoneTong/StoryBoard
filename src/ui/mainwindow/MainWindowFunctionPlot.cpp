@@ -14,16 +14,21 @@
 // 函数生成图元：每段采样链一段线，闭合链再加一个无描线的填充面，多件自动成组。
 void MainWindow::InsertFunctionPlot()
 {
-    if (!m_scene->IsActiveLayerWritable()) {
-        statusBar()->showMessage(tr("The current layer is locked or hidden; unlock it before inserting."), 5000);
-        return;
-    }
-
     FunctionPlotDialog dialog(this);
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
-    const FunctionPlot::Result result = FunctionPlot::Sample(dialog.FormulaText());
+    InsertFunctionPlot(dialog.FormulaText(), dialog.ScaleFactor());
+}
+
+// 落图元本体：文本与倍率已经拿到，不再碰对话框，自检可以直接驱动到成组与撤销。
+void MainWindow::InsertFunctionPlot(const QString& formulaText, qreal scaleFactor)
+{
+    if (!m_scene->IsActiveLayerWritable()) {
+        statusBar()->showMessage(tr("The current layer is locked or hidden; unlock it before inserting."), 5000);
+        return;
+    }
+    const FunctionPlot::Result result = FunctionPlot::Sample(formulaText);
     if (!result.ok) {
         statusBar()->showMessage(tr("The function could not be sampled."), 5000);
         return;
@@ -41,7 +46,7 @@ void MainWindow::InsertFunctionPlot()
 
     // 预览与落图元共用一个基准：整条曲线宽 2 格（128px），再乘对话框里的缩放倍率。
     FormulaItems::Placement placement;
-    placement.scale = FormulaItems::BaseScale(result) * dialog.ScaleFactor();
+    placement.scale = FormulaItems::BaseScale(result) * scaleFactor;
     const QPointF center = m_view->mapToScene(m_view->viewport()->rect().center());
     placement.origin = center - result.bounds.center() * placement.scale;
 

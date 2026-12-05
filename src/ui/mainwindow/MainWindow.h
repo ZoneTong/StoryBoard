@@ -173,6 +173,8 @@ class MainWindow : public QMainWindow {
     void InsertCurve(LineGlyph glyph, ArrowStyle startArrow = ArrowStyle::NONE, ArrowStyle endArrow = ArrowStyle::NONE);
     // 函数生成图元：一段一线，闭合加填充面，多件成组。
     void InsertFunctionPlot();
+    // 免对话框版本：文本与缩放已定，供自检驱动成组与撤销。
+    void InsertFunctionPlot(const QString& formulaText, qreal scaleFactor);
     // 需求 16：自检需要直接驱动工具栏样式取值（填充样式 / 画笔色 / 描线宽度）验证新图元生成。
     friend void selftest::RunFillStyleBasicTests(selftest::Context&);
     friend void selftest::RunMainWindowShapeMenuTests(selftest::Context&);
