@@ -10,6 +10,7 @@
 #include "selftest/core/SelftestEntries.h"
 
 #include <QColor>
+#include <QElapsedTimer>
 #include <QJsonObject>
 #include <QLineF>
 #include <QList>
@@ -277,6 +278,17 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         delete curve;
     }
 
+    // 口径不看笔宽：同一形状换成 20px 粗笔，8px 缺口照样不算靠近，仍然不闭合。
+    {
+        QVector<QPointF> points{QPointF(0.0, 0.0), QPointF(100.0, 0.0), QPointF(100.0, 100.0), QPointF(0.0, 100.0),
+                                QPointF(8.0, 2.0)};
+        CurveItem* curve = MakeCurve(points, 20.0);
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        ctx.Check(result.item == nullptr && result.reason == QStringLiteral("notClosed") && result.gapLimit == 6.0,
+                  QStringLiteral("A wide pen does not widen the closure gap"), ClosedStroke::Describe(result));
+        delete curve;
+    }
+
     // 尾巴很长：收笔穿回来之后还接着画了几段，交点不在末三段里，仍算闭合。
     {
         QVector<QPointF> points{QPointF(0.0, 0.0),   QPointF(100.0, 0.0),  QPointF(100.0, 100.0),
@@ -453,6 +465,27 @@ void selftest::RunClosedStrokeTests(Context& ctx)
         ctx.Check(result.area > 200000.0,
                   QStringLiteral("The head loop wins over the tail's small cells despite the crossing quota"),
                   ClosedStroke::Describe(result));
+        if (result.item) {
+            delete result.item;
+        }
+        delete curve;
+    }
+
+    // 超长笔迹：逐对求交预算必须兜住，收笔转换不能因为点数多就卡住界面。
+    {
+        QVector<QPointF> points;
+        for (int i = 0; i < 3000; ++i) {
+            points.append(QPointF(i * 0.5, (i % 2) ? 60.0 : 0.0));
+        }
+        points.append(QPointF(0.0, 30.0));
+        CurveItem* curve = MakeCurve(points);
+        QElapsedTimer timer;
+        timer.start();
+        const ClosedStroke::Result result = ClosedStroke::Convert(*curve, SolidStyle());
+        const qint64 elapsed = timer.elapsed();
+        ctx.Check(elapsed < 2000,
+                  QStringLiteral("A 3000-point stroke converts without stalling (pair-check budget holds)"),
+                  QStringLiteral("%1 ms / %2").arg(elapsed).arg(ClosedStroke::Describe(result)));
         if (result.item) {
             delete result.item;
         }

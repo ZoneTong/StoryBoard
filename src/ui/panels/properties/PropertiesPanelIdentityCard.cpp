@@ -187,6 +187,36 @@ PropertiesPanelIdentityCard::PropertiesPanelIdentityCard(QWidget* parent) : QWid
     linkLayout->addWidget(m_linkOpen);
     layout->addWidget(m_linkRow);
 
+    // 备注行：来源标注与用户说明共用，写进图元 JSON 的 remark 字段；同样只对单选开放。
+    m_remarkRow = new QWidget(this);
+    m_remarkRow->setObjectName(QStringLiteral("ItemRemarkRow"));
+    RowMetrics::ApplyRow(m_remarkRow);
+    auto* remarkLayout = new QHBoxLayout(m_remarkRow);
+    remarkLayout->setContentsMargins(0, 0, 0, 0);
+    remarkLayout->setSpacing(4);
+    auto* remarkIcon = new QToolButton(m_remarkRow);
+    remarkIcon->setObjectName(QStringLiteral("ItemRowIcon"));
+    remarkIcon->setIcon(IconFactory::Make(IconId::TEXT, QColor(139, 144, 156), RowMetrics::GlyphSize()));
+    remarkIcon->setIconSize(QSize(RowMetrics::GlyphSize(), RowMetrics::GlyphSize()));
+    remarkIcon->setFixedSize(RowMetrics::IconButtonSize());
+    remarkIcon->setAutoRaise(true);
+    remarkIcon->setFocusPolicy(Qt::NoFocus);
+    remarkIcon->setToolTip(PropertiesPanel::tr("Remark"));
+    remarkLayout->addWidget(remarkIcon);
+    m_remarkEdit = new QLineEdit(m_remarkRow);
+    m_remarkEdit->setObjectName(QStringLiteral("ItemRemarkEdit"));
+    m_remarkEdit->setPlaceholderText(PropertiesPanel::tr("Where it came from"));
+    m_remarkEdit->setToolTip(PropertiesPanel::tr("Remark"));
+    m_remarkEdit->setMaxLength(1000);
+    connect(m_remarkEdit, &QLineEdit::editingFinished, this, [this]() {
+        const QString remark = m_remarkEdit->text().trimmed();
+        if (!m_refreshing && m_item && remark != m_item->Remark()) {
+            emit remarkChosen(remark);
+        }
+    });
+    remarkLayout->addWidget(m_remarkEdit, 1);
+    layout->addWidget(m_remarkRow);
+
     connect(m_nameRow, &TextValueRow::textChosen, this, [this](const QString& name) {
         if (!m_refreshing && m_item && name != m_item->Name()) {
             emit nameChosen(name);
@@ -221,6 +251,7 @@ void PropertiesPanelIdentityCard::Refresh(CanvasScene* scene, const QList<Canvas
     m_typeRow->setVisible(convertible);
     m_lockRow->setVisible(enabled);
     m_linkRow->setVisible(enabled && item != nullptr);
+    m_remarkRow->setVisible(enabled && item != nullptr);
 
     // 所属图形行只对已绑定容器的文字出现；容器被删掉时仍显示原 uid，便于看出是孤儿。
     TextItem* text = dynamic_cast<TextItem*>(item);
@@ -239,6 +270,7 @@ void PropertiesPanelIdentityCard::Refresh(CanvasScene* scene, const QList<Canvas
         m_nameRow->Refresh(QString());
         m_linkEdit->clear();
         m_linkOpen->setEnabled(false);
+        m_remarkEdit->clear();
         m_layerRow->Refresh(nullptr, 0, 0, 0);
         m_refreshing = false;
         return;
@@ -277,6 +309,9 @@ void PropertiesPanelIdentityCard::Refresh(CanvasScene* scene, const QList<Canvas
             m_linkEdit->setText(item->Link());
         }
         m_linkOpen->setEnabled(!m_linkEdit->text().trimmed().isEmpty());
+        if (!m_remarkEdit->hasFocus()) {
+            m_remarkEdit->setText(item->Remark());
+        }
 
         // 与属性窗一致：同层最高高度上再加一格；不改当前值，允许保留下来的空洞。
         int maximum = 0;

@@ -256,7 +256,7 @@ bool Supports(CanvasScene* scene)
     return false;
 }
 
-bool Apply(CanvasScene* scene, const QString& commandText)
+bool Apply(CanvasScene* scene, const QString& commandText, const QString& remark)
 {
     if (!scene) {
         return false;
@@ -437,6 +437,7 @@ bool Apply(CanvasScene* scene, const QString& commandText)
         layer.role = PolygonItem::LayerRole::FILLED_AREA;
         auto* item =
             new PolygonItem(QList<PolygonItem::Layer>{layer}, shapeSource->fillStyle(), shapeSource->StrokeStyle());
+        item->SetRemark(remark);
         item->SetName(scene->UniqueItemName(item->TypeDisplayName()));
         item->SetLayerId(source->LayerId());
         item->SetZOrder(scene->NextHeight(source->LayerId()));
