@@ -60,7 +60,7 @@ class AutoSaveService : public QObject {
     void Evaluate();
     bool NeedsBackup(const State& state) const;
     void WriteSnapshot(const QString& id, const State& state);
-    void OnWritten(const QString& id, quint64 generation, quint64 revision);
+    void OnWritten(const QString& id, quint64 generation, quint64 revision, bool wrote);
     // 置位当前令牌并换一枚新的：在途写盘作废（并自删），后续写盘照常可用。
     static void CancelInFlight(State& state);
     void RemoveFiles(const QString& id);

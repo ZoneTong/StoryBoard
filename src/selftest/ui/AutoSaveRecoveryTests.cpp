@@ -70,6 +70,15 @@ bool HasBackup(const QString& directory, const QString& id)
     return QFileInfo::exists(BackupScenePath(directory, id)) || QFileInfo::exists(BackupMetaPath(directory, id));
 }
 
+QByteArray ReadBackupBytes(const QString& directory, const QString& id)
+{
+    QFile file(BackupScenePath(directory, id));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return QByteArray();
+    }
+    return file.readAll();
+}
+
 // 自检里没有事件循环在跑，手工转几圈并等待给定毫秒数。
 void SpinEventLoop(int milliseconds)
 {
@@ -169,6 +178,26 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
         ghostScene.write("{}");
         ghostScene.close();
     }
+    // 跨目录配对：元数据在便携目录、场景落在用户目录（换配置目录之后会这样）。
+    // 两边各缺一半不算残片，必须配对后当一条可恢复记录交出来。
+    QDir().mkpath(primaryDir);
+    QDir().mkpath(legacyDir);
+    bool splitPrepared = false;
+    {
+        QJsonObject splitMeta;
+        splitMeta.insert(QStringLiteral("format"), QStringLiteral("StoryBoardRecovery"));
+        splitMeta.insert(QStringLiteral("version"), 1);
+        splitMeta.insert(QStringLiteral("sessionUuid"), QStringLiteral("split-1"));
+        splitMeta.insert(QStringLiteral("displayName"), QStringLiteral("Split copy"));
+        QFile metaFile(BackupMetaPath(primaryDir, QStringLiteral("split-1")));
+        const bool metaOk = metaFile.open(QIODevice::WriteOnly) &&
+                            metaFile.write(QJsonDocument(splitMeta).toJson(QJsonDocument::Compact)) > 0;
+        metaFile.close();
+        QFile sceneFile(BackupScenePath(legacyDir, QStringLiteral("split-1")));
+        const bool sceneOk = sceneFile.open(QIODevice::WriteOnly) && sceneFile.write("{}") > 0;
+        sceneFile.close();
+        splitPrepared = metaOk && sceneOk;
+    }
 
     MainWindow window;
     window.resize(1100, 760);
@@ -207,6 +236,21 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
     ctx.Check(!QFileInfo::exists(QDir(primaryDir).filePath(QStringLiteral("ghost-2.sbcanvas"))),
               QStringLiteral("A scene file without its metadata is cleaned up"));
 
+    QJsonObject splitEntry;
+    for (const QJsonObject& entry : recoverable) {
+        if (entry.value(QStringLiteral("sessionUuid")).toString() == QStringLiteral("split-1")) {
+            splitEntry = entry;
+        }
+    }
+    const QString splitScene = splitEntry.value(QStringLiteral("_scenePath")).toString();
+    ctx.Check(
+        splitPrepared && !splitScene.isEmpty() &&
+            PathUtils::SamePath(QFileInfo(splitScene).absolutePath(), legacyDir) &&
+            QFileInfo::exists(BackupMetaPath(primaryDir, QStringLiteral("split-1"))) &&
+            QFileInfo::exists(BackupScenePath(legacyDir, QStringLiteral("split-1"))),
+        QStringLiteral("Meta and scene split across recovery folders pair up instead of being pruned"),
+        QStringLiteral("scene=%1 prepared=%2 legacy=%3").arg(splitScene).arg(splitPrepared ? 1 : 0).arg(legacyDir));
+
     // 审查 3：在途快照被取消后自删，且这页还能继续备份。
     CanvasSession* session = window.Tabs() ? window.Tabs()->Current() : nullptr;
     if (!session || !session->Scene()) {
@@ -243,6 +287,35 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
     const bool backedUpAgain = WaitForBackup(liveDir, recoveryId, 3000);
     ctx.Check(backedUpAgain, QStringLiteral("The canvas is backed up again after a cancelled snapshot"),
               QStringLiteral("id=%1 dir=%2").arg(recoveryId, liveDir));
+
+    // 写盘失败不许记成「已备份」：否则这一版改动永久丢失兜底，用户以为还有备份。
+    // 用只读恢复目录造一次真实失败，恢复权限后再触发，必须把这一版补上。
+    auto* third = ShapeFactory::Create(ShapeType::RECTANGLE);
+    third->SetContentSize(QSizeF(60.0, 40.0));
+    third->setPos(QPointF(200.0, 120.0));
+    scene->AddItemsWithUndo({third}, QStringLiteral("Add third rect"));
+    const QByteArray beforeFailure = ReadBackupBytes(liveDir, recoveryId);
+    QFile::setPermissions(liveDir, QFileDevice::ReadOwner | QFileDevice::ExeOwner);
+    QFile permissionProbe(QDir(liveDir).filePath(QStringLiteral("write-probe")));
+    const bool blocked = !permissionProbe.open(QIODevice::WriteOnly);
+    permissionProbe.close();
+    permissionProbe.remove();
+    autoSave->TriggerNowForTest();
+    SpinEventLoop(600);
+    const QByteArray afterFailure = ReadBackupBytes(liveDir, recoveryId);
+    QFile::setPermissions(liveDir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    autoSave->TriggerNowForTest();
+    WaitForBackup(liveDir, recoveryId, 3000);
+    SpinEventLoop(300);
+    const QByteArray afterRetry = ReadBackupBytes(liveDir, recoveryId);
+    if (blocked) {
+        ctx.Check(!beforeFailure.isEmpty() && afterFailure == beforeFailure && afterRetry != beforeFailure,
+                  QStringLiteral("A failed snapshot is retried instead of being counted as backed up"),
+                  QStringLiteral("sameAfterFail=%1 retriedDiffers=%2 dir=%3")
+                      .arg(afterFailure == beforeFailure ? 1 : 0)
+                      .arg(afterRetry != beforeFailure ? 1 : 0)
+                      .arg(liveDir));
+    }
 
     autoSave->Forget(session);
     AutoSaveService::SetWriteGateForTest(nullptr);

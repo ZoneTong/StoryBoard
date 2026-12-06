@@ -18,6 +18,7 @@
 #include <QMessageBox>
 #include <QPointer>
 #include <QSaveFile>
+#include <QSet>
 #include <QThread>
 #include <QUndoStack>
 
@@ -276,16 +277,15 @@ void AutoSaveService::WriteSnapshot(const QString& id, const State& state)
                 guard,
                 [guard, id, generation, revision, sceneOk]() {
                     if (guard) {
-                        guard->OnWritten(id, generation, revision);
+                        guard->OnWritten(id, generation, revision, sceneOk);
                     }
-                    Q_UNUSED(sceneOk)
                 },
                 Qt::QueuedConnection);
         }
     });
 }
 
-void AutoSaveService::OnWritten(const QString& id, quint64 generation, quint64 revision)
+void AutoSaveService::OnWritten(const QString& id, quint64 generation, quint64 revision, bool wrote)
 {
     auto it = m_states.find(id);
     if (it == m_states.end() || it->generation != generation) {
@@ -293,7 +293,10 @@ void AutoSaveService::OnWritten(const QString& id, quint64 generation, quint64 r
         return;
     }
     it->writing = false;
-    it->backedUpRevision = revision;
+    // 写失败不能记成已备份：记了这版改动就再也不重试，用户以为有兜底其实没有。
+    if (wrote) {
+        it->backedUpRevision = revision;
+    }
     Evaluate();
 }
 
@@ -317,52 +320,62 @@ QList<QJsonObject> AutoSaveService::CollectRecoverable() const
 {
     QList<QJsonObject> result;
     const QDateTime now = QDateTime::currentDateTime();
-    QStringList seenIds;
-    // 配置同级与用户配置目录都可能有一份，按 id 去重，先出现的优先。
+    const QString sceneSuffix = QString::fromLatin1(SCENE_SUFFIX);
+
+    // 场景与元数据可能分落在两个候选目录（便携版 ↔ 安装版切换、配置目录变更之后）：
+    // 先按 id 把两个目录配对起来，再判孤儿，否则两边会各删一半，把能恢复的内容删光。
+    QHash<QString, QString> sceneById;    // id → 场景绝对路径
+    QList<QPair<QString, QString>> metas; // (元数据路径, 所在目录)
     for (const QString& dirPath : AppSettings::RecoveryDirCandidates()) {
-        QDir dir(dirPath);
-        if (!dir.exists()) {
+        const QDir dir(dirPath);
+        if (dirPath.isEmpty() || !dir.exists()) {
             continue;
         }
-        const QStringList metas = dir.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Time);
-        for (const QString& name : metas) {
-            const QString path = dir.filePath(name);
-            QFile file(path);
-            if (!file.open(QIODevice::ReadOnly)) {
-                continue;
-            }
-            const QJsonObject meta = QJsonDocument::fromJson(file.readAll()).object();
-            file.close();
-            const QString id = meta.value(QStringLiteral("sessionUuid")).toString();
-            if (id.isEmpty() || seenIds.contains(id)) {
-                continue;
-            }
-            const QString scenePath = dir.filePath(id + QString::fromLatin1(SCENE_SUFFIX));
-            const QFileInfo info(scenePath);
-            if (!info.exists()) {
-                // 只剩元数据：没有可恢复内容，清掉这对残片。
-                dir.remove(name);
-                continue;
-            }
-            const QDateTime savedAt = info.lastModified();
-            if (savedAt.isValid() && savedAt.daysTo(now) > MAX_AGE_DAYS) {
-                dir.remove(name);
-                dir.remove(scenePath);
-                continue;
-            }
-            seenIds.append(id);
-            QJsonObject entry = meta;
-            entry.insert(QStringLiteral("_scenePath"), scenePath);
-            result.append(entry);
-        }
-        // 反向残片：只有场景没有元数据（写元数据失败留下的旧账）永远进不了列表，顺手清掉。
-        const QString metaSuffix = QString::fromLatin1(META_SUFFIX);
-        const QString sceneSuffix = QString::fromLatin1(SCENE_SUFFIX);
         for (const QString& name : dir.entryList({QStringLiteral("*") + sceneSuffix}, QDir::Files)) {
             const QString id = name.left(name.size() - sceneSuffix.size());
-            if (!QFileInfo::exists(dir.filePath(id + metaSuffix))) {
-                dir.remove(name);
+            if (!sceneById.contains(id)) {
+                sceneById.insert(id, dir.filePath(name));
             }
+        }
+        for (const QString& name : dir.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Time)) {
+            metas.append(qMakePair(dir.filePath(name), dirPath));
+        }
+    }
+
+    QSet<QString> claimed;
+    for (const auto& metaFile : metas) {
+        QFile file(metaFile.first);
+        if (!file.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        const QJsonObject meta = QJsonDocument::fromJson(file.readAll()).object();
+        file.close();
+        const QString id = meta.value(QStringLiteral("sessionUuid")).toString();
+        if (id.isEmpty() || claimed.contains(id)) {
+            continue;
+        }
+        const QString scenePath = sceneById.value(id);
+        if (scenePath.isEmpty()) {
+            // 真正只剩元数据：没有可恢复内容，删掉这条残片。
+            QFile::remove(metaFile.first);
+            continue;
+        }
+        const QDateTime savedAt = QFileInfo(scenePath).lastModified();
+        if (savedAt.isValid() && savedAt.daysTo(now) > MAX_AGE_DAYS) {
+            QFile::remove(metaFile.first);
+            QFile::remove(scenePath);
+            continue;
+        }
+        claimed.insert(id);
+        QJsonObject entry = meta;
+        entry.insert(QStringLiteral("_scenePath"), scenePath);
+        result.append(entry);
+    }
+
+    // 反向残片：没有元数据的场景永远进不了列表，顺手清掉。
+    for (auto it = sceneById.cbegin(); it != sceneById.cend(); ++it) {
+        if (!claimed.contains(it.key())) {
+            QFile::remove(it.value());
         }
     }
     return result;
