@@ -57,4 +57,28 @@ inline bool SamePath(const QString& left, const QString& right)
     return a.compare(b, PathCaseSensitivity()) == 0;
 }
 
+// path 是否落在 root 里面（不含相等）。新建目录还不存在时按绝对路径比。
+inline bool IsInside(const QString& path, const QString& root)
+{
+    const QString inner = NormalizedPath(path);
+    const QString outer = NormalizedPath(root);
+    if (inner.isEmpty() || outer.isEmpty()) {
+        return false;
+    }
+    if (inner.startsWith(outer + QLatin1Char('/'), PathCaseSensitivity())) {
+        return true;
+    }
+    // 符号链接：canonical 只解析已存在的一段，未创建的新目录按原样比一次。
+    const QString innerRaw = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
+    const QString outerRaw = QDir::cleanPath(QFileInfo(root).absoluteFilePath());
+    return !innerRaw.isEmpty() && !outerRaw.isEmpty() &&
+           innerRaw.startsWith(outerRaw + QLatin1Char('/'), PathCaseSensitivity());
+}
+
+// 同一个位置，或目标就在源里面（搬目录时不接受，见 MoveContents）。
+inline bool IsSameOrInside(const QString& path, const QString& root)
+{
+    return SamePath(path, root) || IsInside(path, root);
+}
+
 } // namespace PathUtils

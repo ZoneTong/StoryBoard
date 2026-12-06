@@ -1,5 +1,7 @@
 #pragma once
 
+#include "app/PathUtils.h"
+
 #include <QByteArray>
 #include <QFile>
 #include <QIODevice>
@@ -43,6 +45,11 @@ inline WriteOutcome WriteFile(const QString& path, const QByteArray& bytes,
 // 同目录内搬迁单个文件；目标已存在会被覆盖，冲突与否由调用方先判。
 inline bool MoveFile(const QString& source, const QString& target)
 {
+    // 目标是源自己：不写不删直接成功。走正常流程会把源当新副本写一遍、
+    // 改名覆盖后再「删源」，删掉的正是刚搬好的那一份。
+    if (PathUtils::SamePath(source, target)) {
+        return true;
+    }
     QFile from(source);
     if (!from.open(QIODevice::ReadOnly)) {
         return false;

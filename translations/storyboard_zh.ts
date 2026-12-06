@@ -3687,6 +3687,9 @@ In edit mode, items on visible, unlocked layers can be edited</source>
         <source>Move canvas folder</source>
         <translation>搬迁画布目录</translation>
     </message><message>
+        <source>The new folder is inside the old one. Pick a folder outside &quot;%1&quot;.</source>
+        <translation>新目录在旧目录里面。请选旧目录之外的位置（%1 之外）。</translation>
+    </message><message>
         <source>Move %1 items from
 %2
 to
@@ -6080,6 +6083,10 @@ Use the checkbox to show or hide it.</source>
     <message>
         <source>Nothing falls inside the canvas: the values are out of range, or the expression has no real solution over this range.</source>
         <translation>这段区间里没有能落进画布的点：数值超出范围，或表达式在此没有实数解。</translation>
+    </message>
+    <message>
+        <source>The new folder is inside the old one. Pick a folder outside &quot;%1&quot;.</source>
+        <translation>新目录在旧目录里面。请选旧目录之外的位置（%1 之外）。</translation>
     </message>
 </context>
 <context>

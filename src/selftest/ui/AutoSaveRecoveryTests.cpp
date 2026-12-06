@@ -137,6 +137,16 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
                       .arg(PathUtils::SamePath(probe, backtracked) ? 1 : 0)
                       .arg(PathUtils::SamePath(probe, other) ? 1 : 0));
 
+        // 包含判定：要真隔一层斜杠，同名前缀的兄弟目录不算，自己也不算「在自己里面」。
+        const QString sibling = filesDir + QStringLiteral("x");
+        ctx.Check(PathUtils::IsInside(probe, filesDir) && !PathUtils::IsInside(sibling, filesDir) &&
+                      !PathUtils::IsInside(filesDir, filesDir),
+                  QStringLiteral("Path containment needs a real separator and excludes the folder itself"),
+                  QStringLiteral("inside=%1 sibling=%2 self=%3")
+                      .arg(PathUtils::IsInside(probe, filesDir) ? 1 : 0)
+                      .arg(PathUtils::IsInside(sibling, filesDir) ? 1 : 0)
+                      .arg(PathUtils::IsInside(filesDir, filesDir) ? 1 : 0));
+
         const QString upperCase = QDir(filesDir).filePath(QStringLiteral("PROBE.PNG"));
         ctx.Check(PathUtils::PathCaseSensitivity() == Qt::CaseInsensitive && PathUtils::SamePath(probe, upperCase),
                   QStringLiteral("Path identity ignores case so one canvas never opens twice"),

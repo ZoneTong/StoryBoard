@@ -193,6 +193,29 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
                       .arg(outcome.errors.join(QLatin1Char(','))));
     }
 
+    // 9) 自己搬给自己、或把新目录放进旧目录里：一个文件都不许动，更不许把自己删掉。
+    {
+        QTemporaryDir dir;
+        const QString keep = dir.filePath(QStringLiteral("keep.sbcanvas"));
+        const bool prepared = WriteBytes(keep, "KEEP");
+        const bool selfMoved = FileOps::MoveFile(keep, keep);
+
+        QTemporaryDir nested;
+        const QString fromDir = nested.filePath(QStringLiteral("from"));
+        const QString inside = fromDir + QStringLiteral("/inner");
+        const bool seeded = WriteBytes(fromDir + QStringLiteral("/a.sbcanvas"), "A") &&
+                            WriteBytes(fromDir + QStringLiteral("/sub/b.png"), "B");
+        const CanvasDirectoryMigrator::Outcome outcome = CanvasDirectoryMigrator::MoveContents(fromDir, inside);
+        ctx.Check(prepared && selfMoved && ReadBytes(keep) == QByteArray("KEEP"),
+                  QStringLiteral("Moving a file onto itself keeps its content"), ReadBytes(keep));
+        ctx.Check(seeded && outcome.moved == 0 && outcome.failed == 0 &&
+                      ReadBytes(fromDir + QStringLiteral("/a.sbcanvas")) == QByteArray("A") &&
+                      ReadBytes(fromDir + QStringLiteral("/sub/b.png")) == QByteArray("B") &&
+                      !QFileInfo::exists(inside + QStringLiteral("/a.sbcanvas")),
+                  QStringLiteral("Moving a folder into its own subfolder touches nothing"),
+                  QStringLiteral("moved=%1 failed=%2").arg(outcome.moved).arg(outcome.failed));
+    }
+
     // 8) 统一的原子写：写到一半放弃 / 打不开目标，旧文件都原样保留，不留半截新文件。
     {
         QTemporaryDir dir;

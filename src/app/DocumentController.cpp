@@ -449,6 +449,14 @@ void DocumentController::MigrateCanvasesDirectory(const QString& fromDir, const 
     if (from.isEmpty() || to.isEmpty() || PathUtils::SamePath(from, to) || !QDir(from).exists()) {
         return;
     }
+    // 新目录在旧目录里面：搬目录会把新目录自己当成待搬内容，越搬越深。
+    // 迁移层也拦了一道，这里先给出人话提示，别让用户看到「搬了 0 项」。
+    if (PathUtils::IsSameOrInside(to, from)) {
+        ReportWarning(m_window, MainWindow::tr("Move canvas folder"),
+                      MainWindow::tr("The new folder is inside the old one. Pick a folder outside \"%1\".")
+                          .arg(QDir::toNativeSeparators(from)));
+        return;
+    }
     const int entryCount = QDir(from).entryList(QDir::AllEntries | QDir::NoDotAndDotDot).size();
     if (entryCount == 0) {
         return;

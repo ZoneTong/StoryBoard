@@ -1,6 +1,7 @@
 #include "app/CanvasDirectoryMigrator.h"
 
 #include "app/FileOps.h"
+#include "app/PathUtils.h"
 
 #include <QDir>
 #include <QFile>
@@ -55,6 +56,11 @@ CanvasDirectoryMigrator::Outcome CanvasDirectoryMigrator::MoveContents(const QSt
     Outcome outcome;
     QDir from(fromDir);
     const QString targetRoot = QFileInfo(toDir).absoluteFilePath();
+    // 新目录就在旧目录里面：列目录时会把自己也算进去，越搬越深，最后连删带搬把内容清空。
+    // 这种请求一个文件都不动，交给上层提示用户换个位置。
+    if (PathUtils::IsSameOrInside(targetRoot, fromDir)) {
+        return outcome;
+    }
     QDir().mkpath(targetRoot);
     const QFileInfoList entries =
         from.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
