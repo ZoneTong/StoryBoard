@@ -163,6 +163,12 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
         ghost.write(QJsonDocument(ghostMeta).toJson(QJsonDocument::Compact));
         ghost.close();
     }
+    // 反向残片：只有场景没有元数据，同样进不了列表，也要清掉。
+    QFile ghostScene(QDir(primaryDir).filePath(QStringLiteral("ghost-2.sbcanvas")));
+    if (ghostScene.open(QIODevice::WriteOnly)) {
+        ghostScene.write("{}");
+        ghostScene.close();
+    }
 
     MainWindow window;
     window.resize(1100, 760);
@@ -198,6 +204,8 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
               QStringLiteral("scene=%1 primary=%2").arg(legacyScene, primaryDir));
     ctx.Check(!QFileInfo::exists(QDir(primaryDir).filePath(QStringLiteral("ghost-1.json"))),
               QStringLiteral("A metadata file without its scene file is cleaned up"));
+    ctx.Check(!QFileInfo::exists(QDir(primaryDir).filePath(QStringLiteral("ghost-2.sbcanvas"))),
+              QStringLiteral("A scene file without its metadata is cleaned up"));
 
     // 审查 3：在途快照被取消后自删，且这页还能继续备份。
     CanvasSession* session = window.Tabs() ? window.Tabs()->Current() : nullptr;

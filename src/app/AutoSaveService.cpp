@@ -264,6 +264,10 @@ void AutoSaveService::WriteSnapshot(const QString& id, const State& state)
             QFile::remove(metaPath);
             return;
         }
+        if (!metaOk) {
+            // 元数据没落成，场景文件就是孤儿：恢复列表只认 json，留着永远进不了列表也清不掉。
+            QFile::remove(scenePath);
+        }
         if (!sceneOk || !metaOk) {
             qWarning("auto-save failed for %s", qUtf8Printable(id));
         }
@@ -350,6 +354,15 @@ QList<QJsonObject> AutoSaveService::CollectRecoverable() const
             QJsonObject entry = meta;
             entry.insert(QStringLiteral("_scenePath"), scenePath);
             result.append(entry);
+        }
+        // 反向残片：只有场景没有元数据（写元数据失败留下的旧账）永远进不了列表，顺手清掉。
+        const QString metaSuffix = QString::fromLatin1(META_SUFFIX);
+        const QString sceneSuffix = QString::fromLatin1(SCENE_SUFFIX);
+        for (const QString& name : dir.entryList({QStringLiteral("*") + sceneSuffix}, QDir::Files)) {
+            const QString id = name.left(name.size() - sceneSuffix.size());
+            if (!QFileInfo::exists(dir.filePath(id + metaSuffix))) {
+                dir.remove(name);
+            }
         }
     }
     return result;
