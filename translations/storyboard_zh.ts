@@ -4095,6 +4095,15 @@ Recover them now?</source>
         <source>Choose canvas folder</source>
         <translation>选择画布文件夹</translation>
     </message><message>
+        <source>Choose recovery folder</source>
+        <translation>选择恢复文件夹</translation>
+    </message><message>
+        <source>Recovery folder</source>
+        <translation>恢复文件夹</translation>
+    </message><message>
+        <source>Where unsaved work is backed up after a crash. Only this folder is written and scanned.</source>
+        <translation>崩溃后未保存的改动备份在这里；程序只写这一个目录，也只扫这一个目录。</translation>
+    </message><message>
         <source>Move everything from the old folder (images and subfolders included)</source>
         <translation>把旧目录内容整体搬过去（含图片、子目录）</translation>
     </message><message>
@@ -6056,7 +6065,19 @@ Use the checkbox to show or hide it.</source>
     </message><message>
         <source>The height did not change.</source>
         <translation>层内高度未变化。</translation>
-    </message></context>
+    </message>    <message>
+        <source>Choose recovery folder</source>
+        <translation>选择恢复文件夹</translation>
+    </message>
+    <message>
+        <source>Recovery folder</source>
+        <translation>恢复文件夹</translation>
+    </message>
+    <message>
+        <source>Where unsaved work is backed up after a crash. Only this folder is written and scanned.</source>
+        <translation>崩溃后未保存的改动备份在这里；程序只写这一个目录，也只扫这一个目录。</translation>
+    </message>
+</context>
 <context>
     <name>StrokeItem</name><message>
         <source>Stroke</source>

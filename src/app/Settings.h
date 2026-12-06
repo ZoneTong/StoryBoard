@@ -64,6 +64,9 @@ class AppSettings {
     LogLevel logLevel = LogLevel::LOG_WARNING;
     // 日志目录；空串表示用默认目录（配置目录/logs），换目录后旧日志留在原处。
     QString logDirectory;
+    // 崩溃恢复目录；空串表示默认目录（用户数据目录/recovery）。
+    // 只认这一个目录：不再按便携/用户两处各扫一遍，备份放在哪一目了然。
+    QString recoveryDirectory;
 
     // 图片线稿化参数，见 LineArtConverter::Options。用户可在设置里调整。
     int lineArtColorLevels = 6;
@@ -92,9 +95,8 @@ class AppSettings {
     static QString DefaultCanvasesDir();
     static QString CanvasesDir();
     static void EnsureCanvasesDir();
-    // 未保存改动临时备份目录：配置文件同级优先（便携版跟着配置走），其次是用户配置目录。
-    // 两个候选都要扫：旧版本只写用户配置目录，升级后那批残片仍要能被发现。
-    static QStringList RecoveryDirCandidates();
+    // 未保存改动临时备份目录：只有一个，用户可在设置里改；空串走默认目录。
+    static QString DefaultRecoveryDir();
     static QString RecoveryDir();
     static void EnsureRecoveryDir();
     // 自定义图形模板目录：与 StoryBoard.ini 同级，固定叫 shapes。

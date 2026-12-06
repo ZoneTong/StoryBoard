@@ -23,12 +23,15 @@ class SettingsDialogCanvasPage : public QWidget {
     QPushButton* CanvasColorButton() const { return m_canvasColorButton; }
     QPushButton* ChangeDirectoryButton() const { return m_changeButton; }
     QCheckBox* MigrateCheck() const { return m_migrateCheck; }
+    QPushButton* RecoveryChangeButton() const { return m_recoveryButton; }
     QString CanvasDirectory() const { return m_canvasesDir; }
+    QString RecoveryDirectory() const { return m_recoveryDir; }
 
     void WriteTo(AppSettings& settings) const;
     void Reset(const AppSettings& defaults);
     void SetCanvasColor(const QColor& color);
     void SetCanvasesDirectory(const QString& dir);
+    void SetRecoveryDirectory(const QString& dir);
 
   signals:
     void canvasColorChosen(const QColor& color);
@@ -38,6 +41,7 @@ class SettingsDialogCanvasPage : public QWidget {
   private:
     static void RefreshColorButton(QPushButton* button, const QColor& color);
     void RefreshDirectoryRow();
+    void RefreshRecoveryRow();
 
     QGroupBox* m_group = nullptr;
     QSpinBox* m_canvasWidthSpin = nullptr;
@@ -49,4 +53,7 @@ class SettingsDialogCanvasPage : public QWidget {
     QCheckBox* m_migrateCheck = nullptr;
     QString m_canvasesDir;
     QString m_originalDir;
+    QLineEdit* m_recoveryEdit = nullptr;
+    QPushButton* m_recoveryButton = nullptr;
+    QString m_recoveryDir;
 };

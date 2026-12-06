@@ -300,15 +300,13 @@ void AutoSaveService::RemoveFiles(const QString& id)
     if (id.isEmpty()) {
         return;
     }
-    // 新快照写在首个可写候选里，旧版本可能在另一个候选里留了同名残片：两个都要清。
-    for (const QString& candidate : AppSettings::RecoveryDirCandidates()) {
-        if (candidate.isEmpty()) {
-            continue;
-        }
-        QDir dir(candidate);
-        dir.remove(id + QString::fromLatin1(SCENE_SUFFIX));
-        dir.remove(id + QString::fromLatin1(META_SUFFIX));
+    const QString dirPath = AppSettings::RecoveryDir();
+    if (dirPath.isEmpty()) {
+        return;
     }
+    QDir dir(dirPath);
+    dir.remove(id + QString::fromLatin1(SCENE_SUFFIX));
+    dir.remove(id + QString::fromLatin1(META_SUFFIX));
 }
 
 QList<QJsonObject> AutoSaveService::CollectRecoverable() const
@@ -317,29 +315,24 @@ QList<QJsonObject> AutoSaveService::CollectRecoverable() const
     const QDateTime now = QDateTime::currentDateTime();
     const QString sceneSuffix = QString::fromLatin1(SCENE_SUFFIX);
 
-    // 场景与元数据可能分落在两个候选目录（便携版 ↔ 安装版切换、配置目录变更之后）：
-    // 先按 id 把两个目录配对起来，再判孤儿，否则两边会各删一半，把能恢复的内容删光。
-    QHash<QString, QString> sceneById;    // id → 场景绝对路径
-    QList<QPair<QString, QString>> metas; // (元数据路径, 所在目录)
-    for (const QString& dirPath : AppSettings::RecoveryDirCandidates()) {
-        const QDir dir(dirPath);
-        if (dirPath.isEmpty() || !dir.exists()) {
-            continue;
-        }
+    // 恢复目录只有一个：场景与元数据都在这一个目录里，按 id 配上对再判孤儿。
+    const QString dirPath = AppSettings::RecoveryDir();
+    QHash<QString, QString> sceneById; // id → 场景绝对路径
+    QStringList metaPaths;
+    const QDir dir(dirPath);
+    if (!dirPath.isEmpty() && dir.exists()) {
         for (const QString& name : dir.entryList({QStringLiteral("*") + sceneSuffix}, QDir::Files)) {
             const QString id = name.left(name.size() - sceneSuffix.size());
-            if (!sceneById.contains(id)) {
-                sceneById.insert(id, dir.filePath(name));
-            }
+            sceneById.insert(id, dir.filePath(name));
         }
         for (const QString& name : dir.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Time)) {
-            metas.append(qMakePair(dir.filePath(name), dirPath));
+            metaPaths.append(dir.filePath(name));
         }
     }
 
     QSet<QString> claimed;
-    for (const auto& metaFile : metas) {
-        QFile file(metaFile.first);
+    for (const QString& metaPath : metaPaths) {
+        QFile file(metaPath);
         if (!file.open(QIODevice::ReadOnly)) {
             continue;
         }
@@ -352,12 +345,12 @@ QList<QJsonObject> AutoSaveService::CollectRecoverable() const
         const QString scenePath = sceneById.value(id);
         if (scenePath.isEmpty()) {
             // 真正只剩元数据：没有可恢复内容，删掉这条残片。
-            QFile::remove(metaFile.first);
+            QFile::remove(metaPath);
             continue;
         }
         const QDateTime savedAt = QFileInfo(scenePath).lastModified();
         if (savedAt.isValid() && savedAt.daysTo(now) > MAX_AGE_DAYS) {
-            QFile::remove(metaFile.first);
+            QFile::remove(metaPath);
             QFile::remove(scenePath);
             continue;
         }

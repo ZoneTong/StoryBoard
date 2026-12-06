@@ -94,6 +94,30 @@ SettingsDialogCanvasPage::SettingsDialogCanvasPage(const AppSettings& settings, 
     connect(openButton, &QPushButton::clicked, this, &SettingsDialogCanvasPage::openFolderRequested);
     form->addRow(SettingsDialog::tr("Canvas storage"), storageRow);
 
+    // 恢复目录只有一处：崩溃后的临时备份写在这里，启动扫描也从这里读。
+    m_recoveryDir =
+        settings.recoveryDirectory.isEmpty() ? AppSettings::DefaultRecoveryDir() : settings.recoveryDirectory;
+    m_recoveryEdit = new QLineEdit(m_group);
+    m_recoveryEdit->setObjectName(QStringLiteral("RecoveryDirectoryEdit"));
+    m_recoveryEdit->setReadOnly(true);
+    m_recoveryButton = new QPushButton(SettingsDialog::tr("Change…"), m_group);
+    m_recoveryButton->setObjectName(QStringLiteral("RecoveryDirectoryChangeButton"));
+    auto* recoveryRow = new QHBoxLayout();
+    recoveryRow->setSpacing(8);
+    recoveryRow->addWidget(m_recoveryEdit, 1);
+    recoveryRow->addWidget(m_recoveryButton);
+    connect(m_recoveryButton, &QPushButton::clicked, this, [this]() {
+        const QString dir =
+            QFileDialog::getExistingDirectory(this, SettingsDialog::tr("Choose recovery folder"), m_recoveryDir);
+        if (!dir.isEmpty()) {
+            SetRecoveryDirectory(dir);
+        }
+    });
+    m_recoveryEdit->setToolTip(
+        SettingsDialog::tr("Where unsaved work is backed up after a crash. Only this folder is written and scanned."));
+    form->addRow(SettingsDialog::tr("Recovery folder"), recoveryRow);
+    RefreshRecoveryRow();
+
     // 迁移是一次性动作：只在目录换到别处时才有意义，默认不勾。
     m_migrateCheck = new QCheckBox(SettingsDialog::tr("Move everything from the old folder (images and "
                                                       "subfolders included)"),
@@ -107,6 +131,8 @@ void SettingsDialogCanvasPage::WriteTo(AppSettings& settings) const
 {
     // 与默认目录一致就存空串：CanvasesDir() 空值回落默认，用户换回默认时不留下死路径。
     settings.canvasesDirectory = m_canvasesDir == AppSettings::DefaultCanvasesDir() ? QString() : m_canvasesDir;
+    // 换成默认目录同样存空串：RecoveryDir() 空值回落默认。
+    settings.recoveryDirectory = m_recoveryDir == AppSettings::DefaultRecoveryDir() ? QString() : m_recoveryDir;
     // 需求 16：画布宽高必须是棋盘格的整数倍，不接受半格；这里吸附到最近的 64 倍数。
     constexpr int CELL = 64;
     const int width = qMax(CELL, qRound(m_canvasWidthSpin->value() / static_cast<qreal>(CELL)) * CELL);
@@ -121,6 +147,26 @@ void SettingsDialogCanvasPage::SetCanvasesDirectory(const QString& dir)
     }
     m_canvasesDir = QDir::cleanPath(dir);
     RefreshDirectoryRow();
+}
+
+void SettingsDialogCanvasPage::SetRecoveryDirectory(const QString& dir)
+{
+    if (dir.isEmpty()) {
+        return;
+    }
+    m_recoveryDir = QDir::cleanPath(dir);
+    RefreshRecoveryRow();
+}
+
+void SettingsDialogCanvasPage::RefreshRecoveryRow()
+{
+    if (!m_recoveryEdit) {
+        return;
+    }
+    const QString native = QDir::toNativeSeparators(m_recoveryDir);
+    m_recoveryEdit->setText(native);
+    m_recoveryEdit->setCursorPosition(0);
+    m_recoveryEdit->setToolTip(native);
 }
 
 void SettingsDialogCanvasPage::RefreshDirectoryRow()
@@ -163,6 +209,7 @@ void SettingsDialogCanvasPage::Reset(const AppSettings& defaults)
     // 都以它为基准（真正搬迁的源目录由 SettingsDialog 另存）。恢复默认只该改目标目录，
     // 连基准一起写回默认值会让判定按一个错误（甚至不存在）的目录算。
     SetCanvasesDirectory(AppSettings::DefaultCanvasesDir());
+    SetRecoveryDirectory(AppSettings::DefaultRecoveryDir());
 }
 
 void SettingsDialogCanvasPage::SetCanvasColor(const QColor& color)

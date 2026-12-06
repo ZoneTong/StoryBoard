@@ -143,26 +143,18 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
                   QStringLiteral("same=%1").arg(PathUtils::SamePath(probe, upperCase) ? 1 : 0));
     }
 
-    // 审查 8：候选目录的顺序与可写性，以及两个目录一起扫、按 id 去重。
-    const QStringList candidates = AppSettings::RecoveryDirCandidates();
-    ctx.Check(
-        candidates.size() >= 2 &&
-            PathUtils::SamePath(candidates.constFirst(),
-                                QDir(QFileInfo(configPath).absolutePath()).filePath(QStringLiteral("recovery"))) &&
-            PathUtils::SamePath(AppSettings::RecoveryDir(), candidates.constFirst()),
-        QStringLiteral("Recovery lives beside the portable config, with the user folder as fallback"),
-        QStringLiteral("candidates=%1 chosen=%2")
-            .arg(candidates.join(QStringLiteral("|")))
-            .arg(AppSettings::RecoveryDir()));
+    // 审查 8：恢复目录只有一个，没配置时用默认目录，配置后只认配置的那个。
+    const QString defaultDir = AppSettings::DefaultRecoveryDir();
+    ctx.Check(!defaultDir.isEmpty() && PathUtils::SamePath(AppSettings::RecoveryDir(), defaultDir),
+              QStringLiteral("Recovery uses one default folder until a different one is configured"),
+              QStringLiteral("dir=%1 default=%2").arg(AppSettings::RecoveryDir(), defaultDir));
 
-    const QString primaryDir = candidates.value(0);
-    const QString legacyDir = candidates.value(1);
-    const bool backupsWritten = WriteBackup(primaryDir, QStringLiteral("legacy-1"), QStringLiteral("Portable copy")) &&
-                                WriteBackup(legacyDir, QStringLiteral("legacy-1"), QStringLiteral("Old copy")) &&
-                                WriteBackup(legacyDir, QStringLiteral("legacy-2"), QStringLiteral("Legacy only"));
+    const QString recoveryDir = AppSettings::RecoveryDir();
+    const bool backupsWritten = WriteBackup(recoveryDir, QStringLiteral("recover-1"), QStringLiteral("First copy")) &&
+                                WriteBackup(recoveryDir, QStringLiteral("recover-2"), QStringLiteral("Second copy"));
     // 只剩元数据的残片要顺手清掉。
-    QDir().mkpath(primaryDir);
-    QFile ghost(QDir(primaryDir).filePath(QStringLiteral("ghost-1.json")));
+    QDir().mkpath(recoveryDir);
+    QFile ghost(QDir(recoveryDir).filePath(QStringLiteral("ghost-1.json")));
     if (ghost.open(QIODevice::WriteOnly)) {
         QJsonObject ghostMeta;
         ghostMeta.insert(QStringLiteral("sessionUuid"), QStringLiteral("ghost-1"));
@@ -170,30 +162,10 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
         ghost.close();
     }
     // 反向残片：只有场景没有元数据，同样进不了列表，也要清掉。
-    QFile ghostScene(QDir(primaryDir).filePath(QStringLiteral("ghost-2.sbcanvas")));
+    QFile ghostScene(QDir(recoveryDir).filePath(QStringLiteral("ghost-2.sbcanvas")));
     if (ghostScene.open(QIODevice::WriteOnly)) {
         ghostScene.write("{}");
         ghostScene.close();
-    }
-    // 跨目录配对：元数据在便携目录、场景落在用户目录（换配置目录之后会这样）。
-    // 两边各缺一半不算残片，必须配对后当一条可恢复记录交出来。
-    QDir().mkpath(primaryDir);
-    QDir().mkpath(legacyDir);
-    bool splitPrepared = false;
-    {
-        QJsonObject splitMeta;
-        splitMeta.insert(QStringLiteral("format"), QStringLiteral("StoryBoardRecovery"));
-        splitMeta.insert(QStringLiteral("version"), 1);
-        splitMeta.insert(QStringLiteral("sessionUuid"), QStringLiteral("split-1"));
-        splitMeta.insert(QStringLiteral("displayName"), QStringLiteral("Split copy"));
-        QFile metaFile(BackupMetaPath(primaryDir, QStringLiteral("split-1")));
-        const bool metaOk = metaFile.open(QIODevice::WriteOnly) &&
-                            metaFile.write(QJsonDocument(splitMeta).toJson(QJsonDocument::Compact)) > 0;
-        metaFile.close();
-        QFile sceneFile(BackupScenePath(legacyDir, QStringLiteral("split-1")));
-        const bool sceneOk = sceneFile.open(QIODevice::WriteOnly) && sceneFile.write("{}") > 0;
-        sceneFile.close();
-        splitPrepared = metaOk && sceneOk;
     }
 
     MainWindow window;
@@ -208,45 +180,28 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
     }
 
     const QList<QJsonObject> recoverable = autoSave->CollectRecoverableForTest();
-    QJsonObject legacyEntry;
+    QJsonObject firstEntry;
     for (const QJsonObject& entry : recoverable) {
-        if (entry.value(QStringLiteral("sessionUuid")).toString() == QStringLiteral("legacy-1")) {
-            legacyEntry = entry;
+        if (entry.value(QStringLiteral("sessionUuid")).toString() == QStringLiteral("recover-1")) {
+            firstEntry = entry;
         }
     }
-    const QString legacyScene = legacyEntry.value(QStringLiteral("_scenePath")).toString();
-    // 别的用例也可能在候选目录里留下备份，这里只认本用例摆进去的两份，不对总数下断言。
+    const QString firstScene = firstEntry.value(QStringLiteral("_scenePath")).toString();
     QStringList recoveredIds;
     for (const QJsonObject& entry : recoverable) {
         recoveredIds.append(entry.value(QStringLiteral("sessionUuid")).toString());
     }
-    ctx.Check(
-        backupsWritten && recoveredIds.count(QStringLiteral("legacy-1")) == 1 &&
-            recoveredIds.contains(QStringLiteral("legacy-2")),
-        QStringLiteral("Both recovery folders are scanned and duplicate ids collapse to one entry"),
-        QStringLiteral("ids=%1 written=%2").arg(recoveredIds.join(QStringLiteral(","))).arg(backupsWritten ? 1 : 0));
-    ctx.Check(PathUtils::SamePath(QFileInfo(legacyScene).absolutePath(), primaryDir),
-              QStringLiteral("The portable folder wins when both folders hold the same session"),
-              QStringLiteral("scene=%1 primary=%2").arg(legacyScene, primaryDir));
-    ctx.Check(!QFileInfo::exists(QDir(primaryDir).filePath(QStringLiteral("ghost-1.json"))),
+    ctx.Check(backupsWritten && recoveredIds.count(QStringLiteral("recover-1")) == 1 &&
+                  recoveredIds.contains(QStringLiteral("recover-2")),
+              QStringLiteral("The recovery folder is scanned and each session appears once"),
+              QStringLiteral("ids=%1 written=%2").arg(recoveredIds.join(QLatin1Char(',')), backupsWritten ? 1 : 0));
+    ctx.Check(PathUtils::SamePath(QFileInfo(firstScene).absolutePath(), recoveryDir),
+              QStringLiteral("A recovered scene points back into the recovery folder"),
+              QStringLiteral("scene=%1 dir=%2").arg(firstScene, recoveryDir));
+    ctx.Check(!QFileInfo::exists(QDir(recoveryDir).filePath(QStringLiteral("ghost-1.json"))),
               QStringLiteral("A metadata file without its scene file is cleaned up"));
-    ctx.Check(!QFileInfo::exists(QDir(primaryDir).filePath(QStringLiteral("ghost-2.sbcanvas"))),
+    ctx.Check(!QFileInfo::exists(QDir(recoveryDir).filePath(QStringLiteral("ghost-2.sbcanvas"))),
               QStringLiteral("A scene file without its metadata is cleaned up"));
-
-    QJsonObject splitEntry;
-    for (const QJsonObject& entry : recoverable) {
-        if (entry.value(QStringLiteral("sessionUuid")).toString() == QStringLiteral("split-1")) {
-            splitEntry = entry;
-        }
-    }
-    const QString splitScene = splitEntry.value(QStringLiteral("_scenePath")).toString();
-    ctx.Check(
-        splitPrepared && !splitScene.isEmpty() &&
-            PathUtils::SamePath(QFileInfo(splitScene).absolutePath(), legacyDir) &&
-            QFileInfo::exists(BackupMetaPath(primaryDir, QStringLiteral("split-1"))) &&
-            QFileInfo::exists(BackupScenePath(legacyDir, QStringLiteral("split-1"))),
-        QStringLiteral("Meta and scene split across recovery folders pair up instead of being pruned"),
-        QStringLiteral("scene=%1 prepared=%2 legacy=%3").arg(splitScene).arg(splitPrepared ? 1 : 0).arg(legacyDir));
 
     // 审查 3：在途快照被取消后自删，且这页还能继续备份。
     CanvasSession* session = window.Tabs() ? window.Tabs()->Current() : nullptr;
@@ -319,4 +274,14 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
     SpinEventLoop(200);
     ctx.Check(!HasBackup(liveDir, recoveryId), QStringLiteral("Forgetting the session removes its backup"),
               QStringLiteral("id=%1").arg(recoveryId));
+
+    // 换恢复目录：只认设置里的那一个，默认目录不再参与。
+    const QString customDir = QDir(root).filePath(QStringLiteral("custom-recovery"));
+    AppSettings configured;
+    configured.Load();
+    configured.recoveryDirectory = customDir;
+    const bool savedConfigured = configured.Save();
+    ctx.Check(savedConfigured && PathUtils::SamePath(AppSettings::RecoveryDir(), customDir),
+              QStringLiteral("A configured recovery folder replaces the default one"),
+              QStringLiteral("dir=%1 expected=%2").arg(AppSettings::RecoveryDir(), customDir));
 }

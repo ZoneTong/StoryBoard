@@ -301,6 +301,11 @@ void MergeSettings(SettingsMap& values, const AppSettings& settings)
         values.insert(QStringLiteral("paths/recent%1").arg(i), settings.recentCanvases.at(i));
     }
     values.insert(QStringLiteral("paths/canvasesDirectory"), settings.canvasesDirectory);
+    if (settings.recoveryDirectory.isEmpty()) {
+        values.remove(QStringLiteral("paths/recoveryDirectory"));
+    } else {
+        values.insert(QStringLiteral("paths/recoveryDirectory"), settings.recoveryDirectory);
+    }
 
     values.insert(QStringLiteral("window/geometryBase64"), QString::fromLatin1(settings.windowGeometry.toBase64()));
 
@@ -421,6 +426,7 @@ void AppSettings::Load()
         }
     }
     canvasesDirectory = values.value(QStringLiteral("paths/canvasesDirectory"), canvasesDirectory);
+    recoveryDirectory = values.value(QStringLiteral("paths/recoveryDirectory")).trimmed();
     windowGeometry = QByteArray::fromBase64(values.value(QStringLiteral("window/geometryBase64")).toLatin1());
     dockOrder = values.value(QStringLiteral("layout/dockOrder")).split(QLatin1Char(','), Qt::SkipEmptyParts);
     for (QString& name : dockOrder) {
@@ -566,41 +572,28 @@ void AppSettings::EnsureCanvasesDir()
     QDir().mkpath(CanvasesDir());
 }
 
-QStringList AppSettings::RecoveryDirCandidates()
+QString AppSettings::DefaultRecoveryDir()
 {
-    // 便携版把 StoryBoard.ini 放在 exe 旁，恢复目录也应跟着配置走；
-    // 旧版本固定写用户配置目录，两个位置都算候选，升级后上一份崩溃备份才找得到。
-    QStringList candidates;
-    const QString configDir = QFileInfo(SettingsFilePath()).absolutePath();
-    if (!configDir.isEmpty()) {
-        candidates.append(QDir::cleanPath(QDir(configDir).filePath(QStringLiteral("recovery"))));
+    const QString base = UserConfigDirectory();
+    if (base.isEmpty()) {
+        return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("recovery"));
     }
-    const QString userBase = UserConfigDirectory();
-    const QString userRecovery = userBase.isEmpty()
-                                     ? QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("recovery"))
-                                     : QDir(userBase).filePath(QStringLiteral("recovery"));
-    if (!userRecovery.isEmpty() && !candidates.contains(userRecovery)) {
-        candidates.append(userRecovery);
-    }
-    return candidates;
+    return QDir(base).filePath(QStringLiteral("recovery"));
 }
 
 QString AppSettings::RecoveryDir()
 {
-    // 取第一个能建出来的候选：配置文件同级优先，只读安装目录会自然落到用户配置目录。
-    const QStringList candidates = RecoveryDirCandidates();
-    for (const QString& candidate : candidates) {
-        if (candidate.isEmpty()) {
-            continue;
-        }
-        if (!QDir(candidate).exists() && !QDir().mkpath(candidate)) {
-            continue;
-        }
-        if (QFileInfo(candidate).isWritable()) {
-            return candidate;
-        }
+    // 单一目录：设置里填了就用它，没填用默认；不再按「便携 / 用户」两处轮流找，
+    // 备份落在哪里、恢复时看哪里，只有一处答案。
+    const SettingsMap values = ReadSettingsFile(SettingsFilePath());
+    QString dir = values.value(QStringLiteral("paths/recoveryDirectory")).trimmed();
+    if (dir.isEmpty()) {
+        dir = DefaultRecoveryDir();
     }
-    return candidates.isEmpty() ? QString() : candidates.constFirst();
+    if (!dir.isEmpty()) {
+        QDir().mkpath(dir);
+    }
+    return dir;
 }
 
 void AppSettings::EnsureRecoveryDir()

@@ -56,6 +56,11 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
                   page.ChangeDirectoryButton() ? page.ChangeDirectoryButton()->text() : QStringLiteral("(missing)"));
         ctx.Check(page.MigrateCheck() && !page.MigrateCheck()->isEnabled(),
                   QStringLiteral("With an unchanged folder the migrate option stays disabled"), page.CanvasDirectory());
+        // 恢复目录同样一行可改，默认落在 AppSettings 的默认目录上。
+        ctx.Check(page.RecoveryChangeButton() != nullptr &&
+                      PathUtils::SamePath(page.RecoveryDirectory(), AppSettings::DefaultRecoveryDir()),
+                  QStringLiteral("The canvas page exposes one recovery folder, defaulting to the built-in one"),
+                  page.RecoveryDirectory());
         page.SetCanvasesDirectory(newDir.path());
         ctx.Check(page.MigrateCheck()->isEnabled(), QStringLiteral("A non-empty old folder and a new place enable it"),
                   page.CanvasDirectory());
@@ -74,6 +79,11 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
         ctx.Check(written && settings.canvasesDirectory.isEmpty(),
                   QStringLiteral("The folder is saved, the default stores an empty string"),
                   settings.canvasesDirectory);
+        page.SetRecoveryDirectory(chosen.path());
+        page.WriteTo(settings);
+        const bool recoveryWritten = PathUtils::SamePath(settings.recoveryDirectory, QDir::cleanPath(chosen.path()));
+        ctx.Check(recoveryWritten, QStringLiteral("The recovery folder is written back to the settings"),
+                  settings.recoveryDirectory);
     }
 
     // 3) 搬家：跨目录复制→删源，失败项只记错误不打断；旧目录内容整体搬走。
