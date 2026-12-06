@@ -479,12 +479,30 @@ void AppSettings::Load()
     }
 }
 
+namespace {
+
+// 恢复目录每轮备份都要问一次：解析一次、建一次就够了，别每次都读 ini 再摸一遍盘。
+// 配置文件被改写（Load / Save / 设置窗应用后）时失效，下一轮重新解析。
+QString g_recoveryDirCache;
+bool g_recoveryDirCached = false;
+
+void ResetRecoveryDirCache()
+{
+    g_recoveryDirCache.clear();
+    g_recoveryDirCached = false;
+}
+
+} // namespace
+
 bool AppSettings::Save() const
 {
     const QString path = SettingsFilePath();
     SettingsMap values = ReadSettingsFile(path);
     MergeSettings(values, *this);
-    return WriteSettingsFile(path, values);
+    const bool saved = WriteSettingsFile(path, values);
+    // 恢复目录可能刚被改过：缓存一律作废，下一次按盘上的值重新解析。
+    ResetRecoveryDirCache();
+    return saved;
 }
 
 bool AppSettings::SaveLineArt() const
@@ -583,6 +601,9 @@ QString AppSettings::DefaultRecoveryDir()
 
 QString AppSettings::RecoveryDir()
 {
+    if (g_recoveryDirCached) {
+        return g_recoveryDirCache;
+    }
     // 单一目录：设置里填了就用它，没填用默认；不再按「便携 / 用户」两处轮流找，
     // 备份落在哪里、恢复时看哪里，只有一处答案。
     const SettingsMap values = ReadSettingsFile(SettingsFilePath());
@@ -593,15 +614,15 @@ QString AppSettings::RecoveryDir()
     if (!dir.isEmpty()) {
         QDir().mkpath(dir);
     }
+    g_recoveryDirCache = dir;
+    g_recoveryDirCached = true;
     return dir;
 }
 
 void AppSettings::EnsureRecoveryDir()
 {
-    const QString dir = RecoveryDir();
-    if (!dir.isEmpty()) {
-        QDir().mkpath(dir);
-    }
+    // 目录在 RecoveryDir() 里已经建过，这里只负责触发一次解析。
+    RecoveryDir();
 }
 
 QString AppSettings::ShapesDir()
