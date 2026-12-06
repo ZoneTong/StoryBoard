@@ -53,6 +53,21 @@ void selftest::RunFormulaPlotTests(Context& ctx)
                   QStringLiteral("A reciprocal also breaks at its pole"), Reason(reciprocal));
     }
 
+    // 极点落在 x 轴上：x = tan(y) 就是 y = tan(x) 的转置，断链、包围盒口径必须一致。
+    {
+        const auto xPole = FunctionPlot::Sample(QStringLiteral("x = tan(y); y ∈ [-3, 3]"));
+        const qreal limit = 8.0 * 64.0 * 2.0 + 1.0;
+        ctx.Check(xPole.ok && xPole.chains.size() >= 2 && !xPole.scaled && xPole.bounds.width() <= limit,
+                  QStringLiteral("A pole in the x direction also breaks the chain"), Reason(xPole));
+        const auto xReciprocal = FunctionPlot::Sample(QStringLiteral("x = 1/y; y ∈ [-1, 1]"));
+        ctx.Check(xReciprocal.ok && xReciprocal.chains.size() >= 2 && !xReciprocal.scaled &&
+                      xReciprocal.bounds.width() <= limit,
+                  QStringLiteral("A reciprocal in x keeps the same bounds as its y twin"), Reason(xReciprocal));
+        const auto parametric = FunctionPlot::Sample(QStringLiteral("x = tan(t); y = t; t ∈ [-3, 3]"));
+        ctx.Check(parametric.ok && parametric.chains.size() >= 2 && !parametric.scaled,
+                  QStringLiteral("A parametric pole on x breaks the chain too"), Reason(parametric));
+    }
+
     // 参数式椭圆：半轴 3 与 2 个单位，闭合成环。
     {
         const auto result = FunctionPlot::Sample(QStringLiteral("x = 3*cos(t); y = 2*sin(t); t ∈ [0, 2*pi]"));
