@@ -57,6 +57,46 @@ QPointF EvaluatePoint(const Branch& branch, double t, qreal unit, double clip, b
     return QPointF(a * unit, b * unit);
 }
 
+// 极点口径只在这里写一遍：什么算发散、什么时候断链、什么情况不许拼接。
+// 采样断链与拼接守卫共用同一份判断，免得改了一轴忘了另一轴
+// （x = tan(y) 曾因为只认 y 而连成一条横线横穿全图）。
+// 阈值统一取 8 格：渐近线两侧的采样点会落在好几格之外，连续陡坡不会。
+struct PoleRule {
+    qreal limit = 0.0;
+
+    bool Beyond(qreal value) const { return qAbs(value) > limit; }
+
+    // 发散可能落在任一坐标轴上：x = tan(y) 炸的是 x，y = tan(x) 炸的是 y。
+    bool Beyond(const QPointF& point) const { return Beyond(point.x()) || Beyond(point.y()); }
+
+    // 相邻两点在任一轴上跳得比阈值还远：可能是极点，要中点复核。
+    bool Jumped(const QPointF& lhs, const QPointF& rhs) const
+    {
+        return Beyond(lhs.x() - rhs.x()) || Beyond(lhs.y() - rhs.y());
+    }
+
+    // 中点复核：连续陡坡的中点只会落在两端之间；渐近线不是把中点甩到区间之外一大截，
+    // 就是干脆越过裁剪上限（middleOk 直接失败）。两轴取更远的那个。
+    bool IsPole(const QPointF& lhs, const QPointF& rhs, const QPointF& middle, bool middleOk) const
+    {
+        if (!middleOk) {
+            return true;
+        }
+        const auto outsideOf = [](qreal value, qreal lo, qreal hi) {
+            return value < lo ? lo - value : (value > hi ? value - hi : 0.0);
+        };
+        const qreal outsideX = outsideOf(middle.x(), qMin(lhs.x(), rhs.x()), qMax(lhs.x(), rhs.x()));
+        const qreal outsideY = outsideOf(middle.y(), qMin(lhs.y(), rhs.y()), qMax(lhs.y(), rhs.y()));
+        return qMax(outsideX, outsideY) > limit;
+    }
+
+    // 两端各自都远离原点（同一轴）：多半是隔着一个极点对望，连起来就是一根跨区直线。
+    bool FarOnSameAxis(const QPointF& lhs, const QPointF& rhs) const
+    {
+        return (Beyond(lhs.x()) && Beyond(rhs.x())) || (Beyond(lhs.y()) && Beyond(rhs.y()));
+    }
+};
+
 void SampleBranch(const Branch& branch, int index, const SampleOptions& options, QVector<Piece>* pieces)
 {
     const double length = branch.upper - branch.lower;
@@ -67,21 +107,14 @@ void SampleBranch(const Branch& branch, int index, const SampleOptions& options,
 
     Piece current;
     current.segment = index;
-    // 渐近线两侧会采到一大一小、也可能同号的两个超大值：相邻两点跨过 8 格就复核中点，
-    // 中点的值比两端更远离 0 说明中间真的有个极点（连续陡坡的中点只会落在两端之间）。
-    // 漏判会让一根竖线把包围盒撑爆，整条曲线被等比缩到看不见。
-    const qreal poleLimit = 8.0 * options.pixelsPerUnit;
-    // 发散可能落在任一坐标轴上：x = tan(y) 炸的是 x，y = tan(x) 炸的是 y，判定必须两轴一起看。
-    const auto beyondPole = [poleLimit](const QPointF& point) {
-        return qAbs(point.x()) > poleLimit || qAbs(point.y()) > poleLimit;
-    };
+    const PoleRule pole{8.0 * options.pixelsPerUnit};
     QPointF previous;
     double previousT = 0.0;
     bool hasPrevious = false;
     bool skipSpike = false;
     const auto endPiece = [&]() {
         // 断在极点上的那一端留着个几格高的尖点，一并剪掉，免得包围盒还是被撑大。
-        while (current.points.size() > 1 && beyondPole(current.points.constLast())) {
+        while (current.points.size() > 1 && pole.Beyond(current.points.constLast())) {
             current.points.removeLast();
         }
         if (current.points.size() >= 2) {
@@ -99,20 +132,10 @@ void SampleBranch(const Branch& branch, int index, const SampleOptions& options,
             endPiece();
             continue;
         }
-        if (hasPrevious && (qAbs(point.x() - previous.x()) > poleLimit || qAbs(point.y() - previous.y()) > poleLimit)) {
+        if (hasPrevious && pole.Jumped(previous, point)) {
             bool middleOk = false;
             const QPointF middle = EvaluatePoint(branch, 0.5 * (previousT + t), options.pixelsPerUnit, clip, &middleOk);
-            // 连续陡坡的中点只会落在两端之间；渐近线不是把中点甩到区间之外一大截，
-            // 就是干脆越过裁剪上限（middleOk 直接失败），两种都当极点断链。两轴取更远的那个。
-            const qreal loX = qMin(previous.x(), point.x());
-            const qreal hiX = qMax(previous.x(), point.x());
-            const qreal loY = qMin(previous.y(), point.y());
-            const qreal hiY = qMax(previous.y(), point.y());
-            const auto outsideOf = [](qreal value, qreal lo, qreal hi) {
-                return value < lo ? lo - value : (value > hi ? value - hi : 0.0);
-            };
-            const qreal outside = qMax(outsideOf(middle.x(), loX, hiX), outsideOf(middle.y(), loY, hiY));
-            if (!middleOk || outside > poleLimit) {
+            if (pole.IsPole(previous, point, middle, middleOk)) {
                 if (current.points.size() > 1) {
                     current.points.removeLast();
                 }
@@ -120,7 +143,7 @@ void SampleBranch(const Branch& branch, int index, const SampleOptions& options,
                 continue;
             }
         }
-        if (skipSpike && beyondPole(point)) {
+        if (skipSpike && pole.Beyond(point)) {
             continue;
         }
         skipSpike = false;
@@ -169,15 +192,9 @@ void PrependHead(QVector<QPointF>* target, const QVector<QPointF>& head)
 
 QVector<Chain> ChainPieces(const QVector<Piece>& pieces, const SampleOptions& options)
 {
-    // 两端都在 8 格以外的"邻近"多半是隔着一个极点对望，连起来就是一根跨区直线。
-    // 两轴都要看：x 向奇点隔开的两片在 y 上可能贴得很近。
-    const qreal poleLimit = 8.0 * options.pixelsPerUnit;
-    const auto farOnSameAxis = [poleLimit](const QPointF& lhs, const QPointF& rhs) {
-        return (qAbs(lhs.x()) > poleLimit && qAbs(rhs.x()) > poleLimit) ||
-               (qAbs(lhs.y()) > poleLimit && qAbs(rhs.y()) > poleLimit);
-    };
-    const auto joins = [poleLimit, &options, &farOnSameAxis](const QPointF& lhs, const QPointF& rhs) {
-        return Near(lhs, rhs, options.joinTolerance) && !farOnSameAxis(lhs, rhs);
+    const PoleRule pole{8.0 * options.pixelsPerUnit};
+    const auto joins = [&pole, &options](const QPointF& lhs, const QPointF& rhs) {
+        return Near(lhs, rhs, options.joinTolerance) && !pole.FarOnSameAxis(lhs, rhs);
     };
     QVector<bool> used(pieces.size(), false);
     QVector<Chain> chains;
