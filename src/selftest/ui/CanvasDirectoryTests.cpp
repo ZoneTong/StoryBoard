@@ -235,4 +235,36 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
                       .arg(int(missing))
                       .arg(ReadBytes(path)));
     }
+
+    // 10) 软链接本身也是内容：顶层与子目录里的链接都要搬链接本体，旧目录清掉时不丢入口。
+    //     Windows 建链接要权限，建不出来时会话只校验「源链接原样保留、算失败」。
+    {
+        QTemporaryDir dir;
+        const QString fileTarget = dir.filePath(QStringLiteral("shared/pic.png"));
+        const QString fromDir = dir.filePath(QStringLiteral("from"));
+        const QString toDir = dir.filePath(QStringLiteral("to"));
+        const QString topLink = fromDir + QStringLiteral("/top-link.png");
+        const QString nestedLink = fromDir + QStringLiteral("/album/inner-link.png");
+        const bool prepared = WriteBytes(fileTarget, "PNG") && QDir().mkpath(fromDir + QStringLiteral("/album"));
+        const bool madeTop = prepared && FileOps::CreateSymlink(fileTarget, topLink, false);
+        const bool madeNested = madeTop && FileOps::CreateSymlink(fileTarget, nestedLink, false);
+        const CanvasDirectoryMigrator::Outcome outcome = CanvasDirectoryMigrator::MoveContents(fromDir, toDir);
+        const QString movedTop = toDir + QStringLiteral("/top-link.png");
+        const QString movedNested = toDir + QStringLiteral("/album/inner-link.png");
+        if (madeTop) {
+            ctx.Check(QFileInfo(movedTop).isSymLink() && ReadBytes(movedTop) == QByteArray("PNG") &&
+                          !QFileInfo::exists(topLink) && madeNested && QFileInfo(movedNested).isSymLink() &&
+                          ReadBytes(movedNested) == QByteArray("PNG") && outcome.failed == 0,
+                      QStringLiteral("Symbolic links move as links, top level and nested alike"),
+                      QStringLiteral("failed=%1 top=%2 nested=%3")
+                          .arg(outcome.failed)
+                          .arg(QFileInfo(movedTop).isSymLink() ? 1 : 0)
+                          .arg(QFileInfo(movedNested).isSymLink() ? 1 : 0));
+        } else {
+            ctx.Check(
+                QFileInfo(topLink).isSymLink() && outcome.failed >= 1,
+                QStringLiteral("A link that cannot be recreated stays put and counts as failed"),
+                QStringLiteral("failed=%1 kept=%2").arg(outcome.failed).arg(QFileInfo(topLink).isSymLink() ? 1 : 0));
+        }
+    }
 }

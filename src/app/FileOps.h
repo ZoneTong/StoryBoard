@@ -3,11 +3,19 @@
 #include "app/PathUtils.h"
 
 #include <QByteArray>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QIODevice>
 #include <QSaveFile>
 #include <QString>
 #include <functional>
+
+#ifdef Q_OS_WIN
+#include <QtCore/qt_windows.h>
+#else
+#include <unistd.h>
+#endif
 
 // 破坏性文件操作的唯一口径，保存画布 / 写配置 / 备份 / 搬目录都走这里：
 // 1) 覆盖写：用到一半就断也只留旧文件，绝不落半截新文件（QSaveFile 的临时文件 + 改名）；
@@ -75,6 +83,91 @@ inline bool MoveFile(const QString& source, const QString& target)
     }
     // 源删不掉（被占用 / 只读）：撤掉刚落的副本，宁可搬不动，也不留两份分叉的内容。
     QFile::remove(target);
+    return false;
+}
+
+// 链接原文：相对链接必须保持相对写法，Qt 的 symLinkTarget() 只给解析后的绝对路径，
+// 这里按平台取原始文本；取不到返回空串。
+inline QString RawSymlinkTarget(const QString& path)
+{
+#ifdef Q_OS_WIN
+    return QFileInfo(path).symLinkTarget();
+#else
+    const QByteArray encoded = QFile::encodeName(path);
+    QByteArray buffer(4096, Qt::Uninitialized);
+    const ssize_t size = ::readlink(encoded.constData(), buffer.data(), static_cast<size_t>(buffer.size()));
+    if (size <= 0) {
+        return QString();
+    }
+    return QFile::decodeName(QByteArray(buffer.constData(), static_cast<int>(size)));
+#endif
+}
+
+inline bool CreateSymlink(const QString& linkText, const QString& linkPath, bool isDirectory)
+{
+#ifdef Q_OS_WIN
+    // 0x2 = SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE（开发者模式下免管理员），
+    // 0x1 = SYMBOLIC_LINK_FLAG_DIRECTORY。旧系统不认这个标志时直接失败，交给调用方保留源链接。
+    DWORD flags = 0x2;
+    if (isDirectory) {
+        flags |= 0x1;
+    }
+    return ::CreateSymbolicLinkW(reinterpret_cast<LPCWSTR>(linkPath.utf16()),
+                                 reinterpret_cast<LPCWSTR>(linkText.utf16()), flags) != 0;
+#else
+    Q_UNUSED(isDirectory);
+    return ::symlink(QFile::encodeName(linkText).constData(), QFile::encodeName(linkPath).constData()) == 0;
+#endif
+}
+
+// 删链接本身（不是它指向的内容）。Windows 上指向目录的链接要用 RemoveDirectoryW，
+// DeleteFileW 删不掉；Unix 上 unlink 对任何链接都有效。
+inline bool RemoveSymlink(const QString& path, bool targetIsDirectory)
+{
+#ifdef Q_OS_WIN
+    if (targetIsDirectory && ::RemoveDirectoryW(reinterpret_cast<LPCWSTR>(path.utf16())) != 0) {
+        return true;
+    }
+#else
+    Q_UNUSED(targetIsDirectory);
+#endif
+    return QFile::remove(path);
+}
+
+// 软链接本身也是内容：只搬目标文件、把链接留在旧目录，旧目录一清入口就没了。
+// 绝对链接指向同一个绝对目标；相对链接按源位置解析后，再写成新位置下的相对路径，
+// 否则链接跟着搬一遭就断了。链接目标落在被搬的树里时，改成指向新树里的对应位置。
+inline bool MoveSymlink(const QString& source, const QString& target, const QString& sourceRoot,
+                        const QString& targetRoot)
+{
+    if (PathUtils::SamePath(source, target)) {
+        return true;
+    }
+    const QFileInfo targetInfo(target);
+    if (targetInfo.exists() || targetInfo.isSymLink()) {
+        return false;
+    }
+    const QString rawTarget = RawSymlinkTarget(source);
+    if (rawTarget.isEmpty()) {
+        return false;
+    }
+    const QString oldDir = QFileInfo(source).absolutePath();
+    const QString resolved =
+        QDir::cleanPath(QDir::isRelativePath(rawTarget) ? QDir(oldDir).absoluteFilePath(rawTarget) : rawTarget);
+    const QString oldRoot = QDir::cleanPath(QFileInfo(sourceRoot).absoluteFilePath());
+    const QString moved = PathUtils::IsInside(resolved, oldRoot) && resolved.startsWith(oldRoot + QLatin1Char('/'))
+                              ? targetRoot + resolved.mid(oldRoot.size())
+                              : resolved;
+    const QString linkText =
+        QDir::isRelativePath(rawTarget) ? QDir(targetInfo.absolutePath()).relativeFilePath(moved) : moved;
+    if (!CreateSymlink(linkText, target, QFileInfo(moved).isDir())) {
+        return false;
+    }
+    if (RemoveSymlink(source, QFileInfo(moved).isDir())) {
+        return true;
+    }
+    // 旧链接删不掉：撤掉刚建的，别留下两条入口。
+    RemoveSymlink(target, QFileInfo(moved).isDir());
     return false;
 }
 
