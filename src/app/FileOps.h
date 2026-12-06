@@ -94,12 +94,22 @@ inline QString RawSymlinkTarget(const QString& path)
     return QFileInfo(path).symLinkTarget();
 #else
     const QByteArray encoded = QFile::encodeName(path);
-    QByteArray buffer(4096, Qt::Uninitialized);
-    const ssize_t size = ::readlink(encoded.constData(), buffer.data(), static_cast<size_t>(buffer.size()));
-    if (size <= 0) {
-        return QString();
+    // readlink 不会因为缓冲区小就报错，只会静默截断：读到满就翻倍重读，
+    // 免得把一个被截短的目标当成真目标重建出一条错链，还把原链接删了。
+    QByteArray buffer(1024, Qt::Uninitialized);
+    for (;;) {
+        const ssize_t size = ::readlink(encoded.constData(), buffer.data(), static_cast<size_t>(buffer.size()));
+        if (size < 0) {
+            return QString();
+        }
+        if (size < buffer.size()) {
+            return QFile::decodeName(QByteArray(buffer.constData(), static_cast<int>(size)));
+        }
+        if (buffer.size() >= (1 << 20)) {
+            return QString();
+        }
+        buffer.resize(buffer.size() * 2);
     }
-    return QFile::decodeName(QByteArray(buffer.constData(), static_cast<int>(size)));
 #endif
 }
 
@@ -155,9 +165,11 @@ inline bool MoveSymlink(const QString& source, const QString& target, const QStr
     const QString resolved =
         QDir::cleanPath(QDir::isRelativePath(rawTarget) ? QDir(oldDir).absoluteFilePath(rawTarget) : rawTarget);
     const QString oldRoot = QDir::cleanPath(QFileInfo(sourceRoot).absoluteFilePath());
-    const QString moved = PathUtils::IsInside(resolved, oldRoot) && resolved.startsWith(oldRoot + QLatin1Char('/'))
-                              ? targetRoot + resolved.mid(oldRoot.size())
-                              : resolved;
+    // 前缀按同一套大小写口径比：Windows 上链接里写死的盘符 / 目录大小写常和源根不一致，
+    // 用区分大小写的 startsWith 会漏掉重映射，搬完就成了指回空目录的悬空链接。
+    const bool insideTree = PathUtils::IsInside(resolved, oldRoot) && resolved.size() > oldRoot.size() &&
+                            resolved.left(oldRoot.size()).compare(oldRoot, PathUtils::PathCaseSensitivity()) == 0;
+    const QString moved = insideTree ? targetRoot + resolved.mid(oldRoot.size()) : resolved;
     const QString linkText =
         QDir::isRelativePath(rawTarget) ? QDir(targetInfo.absolutePath()).relativeFilePath(moved) : moved;
     if (!CreateSymlink(linkText, target, QFileInfo(moved).isDir())) {

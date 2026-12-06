@@ -248,6 +248,10 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
         const bool prepared = WriteBytes(fileTarget, "PNG") && QDir().mkpath(fromDir + QStringLiteral("/album"));
         const bool madeTop = prepared && FileOps::CreateSymlink(fileTarget, topLink, false);
         const bool madeNested = madeTop && FileOps::CreateSymlink(fileTarget, nestedLink, false);
+        // 相对链接指树内文件：搬完必须改指新树里的同一份内容，而不是断在旧目录。
+        const QString relativeLink = fromDir + QStringLiteral("/album/rel-link.png");
+        const bool madeRelative = madeNested && WriteBytes(fromDir + QStringLiteral("/album/pic.png"), "R") &&
+                                  FileOps::CreateSymlink(QStringLiteral("pic.png"), relativeLink, false);
         const CanvasDirectoryMigrator::Outcome outcome = CanvasDirectoryMigrator::MoveContents(fromDir, toDir);
         const QString movedTop = toDir + QStringLiteral("/top-link.png");
         const QString movedNested = toDir + QStringLiteral("/album/inner-link.png");
@@ -260,6 +264,14 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
                           .arg(outcome.failed)
                           .arg(QFileInfo(movedTop).isSymLink() ? 1 : 0)
                           .arg(QFileInfo(movedNested).isSymLink() ? 1 : 0));
+            const QString movedRelative = toDir + QStringLiteral("/album/rel-link.png");
+            const QString expectedTarget = QFileInfo(toDir + QStringLiteral("/album/pic.png")).absoluteFilePath();
+            ctx.Check(
+                madeRelative && QFileInfo(movedRelative).isSymLink() &&
+                    QFileInfo(movedRelative).symLinkTarget() == expectedTarget &&
+                    ReadBytes(movedRelative) == QByteArray("R"),
+                QStringLiteral("A relative link into the moved tree is re-pointed at the new tree"),
+                QStringLiteral("target=%1 expected=%2").arg(QFileInfo(movedRelative).symLinkTarget(), expectedTarget));
         } else {
             ctx.Check(
                 QFileInfo(topLink).isSymLink() && outcome.failed >= 1,
