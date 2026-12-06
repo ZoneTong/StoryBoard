@@ -1,5 +1,6 @@
 #include "app/Settings.h"
 
+#include "app/FileOps.h"
 #include "app/I18n.h"
 #include "app/PathUtils.h"
 
@@ -9,7 +10,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QMap>
-#include <QSaveFile>
 #include <QStandardPaths>
 #include <QStringConverter>
 #include <QTextStream>
@@ -198,7 +198,7 @@ SettingsMap ReadSettingsFile(const QString& path)
     return values;
 }
 
-// 用 QSaveFile 提交：要么保留旧文件，要么换成完整的新文件，不会留下截断的半个配置。
+// 走统一的原子写：要么保留旧配置，要么换成完整的新文件，不会留下截断的半个配置。
 bool WriteSettingsFile(const QString& path, const SettingsMap& values)
 {
     const QFileInfo info(path);
@@ -206,31 +206,32 @@ bool WriteSettingsFile(const QString& path, const SettingsMap& values)
         return false;
     }
 
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        return false;
-    }
-
-    QTextStream stream(&file);
-    stream.setEncoding(QStringConverter::Utf8);
-    QString section;
-    for (auto it = values.constBegin(); it != values.constEnd(); ++it) {
-        const int slash = it.key().indexOf(QLatin1Char('/'));
-        if (slash <= 0) {
-            continue;
-        }
-        const QString next = it.key().left(slash);
-        if (next != section) {
-            if (!section.isEmpty()) {
-                stream << '\n';
+    const FileOps::WriteOutcome outcome = FileOps::WriteFile(
+        path,
+        [&values](QIODevice& device) {
+            QTextStream stream(&device);
+            stream.setEncoding(QStringConverter::Utf8);
+            QString section;
+            for (auto it = values.constBegin(); it != values.constEnd(); ++it) {
+                const int slash = it.key().indexOf(QLatin1Char('/'));
+                if (slash <= 0) {
+                    continue;
+                }
+                const QString next = it.key().left(slash);
+                if (next != section) {
+                    if (!section.isEmpty()) {
+                        stream << '\n';
+                    }
+                    stream << '[' << next << "]\n";
+                    section = next;
+                }
+                stream << it.key().mid(slash + 1) << '=' << it.value() << '\n';
             }
-            stream << '[' << next << "]\n";
-            section = next;
-        }
-        stream << it.key().mid(slash + 1) << '=' << it.value() << '\n';
-    }
-    stream.flush();
-    return file.commit();
+            stream.flush();
+            return stream.status() == QTextStream::Ok;
+        },
+        QIODevice::WriteOnly | QIODevice::Text);
+    return outcome == FileOps::WriteOutcome::OK;
 }
 
 QColor ColorFromMap(const SettingsMap& values, const QString& key, const QColor& fallback)

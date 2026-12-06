@@ -2,6 +2,7 @@
 
 #include "app/CanvasSession.h"
 #include "app/CanvasTabsController.h"
+#include "app/FileOps.h"
 #include "app/Settings.h"
 #include "app/TestMode.h"
 #include "canvas/CanvasView.h"
@@ -17,7 +18,6 @@
 #include <QJsonDocument>
 #include <QMessageBox>
 #include <QPointer>
-#include <QSaveFile>
 #include <QSet>
 #include <QThread>
 #include <QUndoStack>
@@ -34,12 +34,7 @@ const int MAX_AGE_DAYS = 7;
 
 bool WriteAtomically(const QString& path, const QByteArray& bytes)
 {
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly)) {
-        return false;
-    }
-    file.write(bytes);
-    return file.commit();
+    return FileOps::WriteFile(path, bytes) == FileOps::WriteOutcome::OK;
 }
 
 } // namespace

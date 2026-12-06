@@ -1,33 +1,12 @@
 #include "app/CanvasDirectoryMigrator.h"
 
+#include "app/FileOps.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 
 namespace {
-
-// 单个文件原子搬迁：复制到 .sbpart 再改名，目标落地后才删源。
-// 源删不掉时必须把刚落的副本撤掉，否则新旧两处并存；源还在，撤副本不会丢内容。
-bool MoveFile(const QString& source, const QString& target)
-{
-    const QString partial = target + QStringLiteral(".sbpart");
-    QFile::remove(partial);
-    if (!QFile::copy(source, partial)) {
-        QFile::remove(partial);
-        return false;
-    }
-    // 复制跨盘、同名都不怕：改名是最后一步，失败时目标位置不会有半截文件。
-    QFile::remove(target);
-    if (!QFile::rename(partial, target)) {
-        QFile::remove(partial);
-        return false;
-    }
-    if (QFile::remove(source)) {
-        return true;
-    }
-    QFile::remove(target);
-    return false;
-}
 
 // 逐文件搬一棵子树：每个文件独立成败，绝不"整树回滚"。
 // 回滚整树会删掉已经搬走的文件剩下的唯一副本，等于数据丢失。
@@ -55,7 +34,7 @@ bool MoveTree(const QString& sourceDir, const QString& targetDir, const QString&
         } else if (QFileInfo::exists(childTarget)) {
             errors->append(childTarget);
             ok = false;
-        } else if (MoveFile(info.absoluteFilePath(), childTarget)) {
+        } else if (FileOps::MoveFile(info.absoluteFilePath(), childTarget)) {
             moved->append(childRelative);
         } else {
             errors->append(childTarget);
@@ -100,7 +79,7 @@ CanvasDirectoryMigrator::Outcome CanvasDirectoryMigrator::MoveContents(const QSt
             outcome.errors.append(info.fileName());
             continue;
         }
-        if (MoveFile(info.absoluteFilePath(), target)) {
+        if (FileOps::MoveFile(info.absoluteFilePath(), target)) {
             ++outcome.moved;
             outcome.movedRelativePaths.append(info.fileName());
         } else {

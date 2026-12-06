@@ -2,6 +2,7 @@
 #include "app/CanvasSession.h"
 #include "app/CanvasTabsController.h"
 #include "app/DocumentController.h"
+#include "app/FileOps.h"
 #include "app/PathUtils.h"
 #include "app/Settings.h"
 #include "selftest/core/SelfTestContext.h"
@@ -180,5 +181,25 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
                       .arg(ReadBytes(movedA))
                       .arg(QFileInfo::exists(sourceB) ? 1 : 0)
                       .arg(outcome.errors.join(QLatin1Char(','))));
+    }
+
+    // 8) 统一的原子写：写到一半放弃 / 打不开目标，旧文件都原样保留，不留半截新文件。
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("note.txt"));
+        const bool prepared = WriteBytes(path, "OLD");
+        const FileOps::WriteOutcome abandoned = FileOps::WriteFile(path, [](QIODevice& device) {
+            device.write("NEW");
+            return false;
+        });
+        const FileOps::WriteOutcome missing =
+            FileOps::WriteFile(dir.filePath(QStringLiteral("no-such-dir/note.txt")), QByteArray("NEW"));
+        ctx.Check(prepared && abandoned == FileOps::WriteOutcome::COMMIT_FAILED &&
+                      missing == FileOps::WriteOutcome::OPEN_FAILED && ReadBytes(path) == QByteArray("OLD"),
+                  QStringLiteral("An abandoned or unopenable write keeps the old file intact"),
+                  QStringLiteral("abandoned=%1 missing=%2 bytes=%3")
+                      .arg(int(abandoned))
+                      .arg(int(missing))
+                      .arg(ReadBytes(path)));
     }
 }

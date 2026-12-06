@@ -1,5 +1,6 @@
 #include "app/LifecycleLog.h"
 
+#include "app/FileOps.h"
 #include "app/LogService.h"
 #include "items/CanvasItem.h"
 
@@ -15,7 +16,6 @@
 #include <QMutex>
 #include <QMutexLocker>
 #include <QObject>
-#include <QSaveFile>
 
 namespace {
 
@@ -80,12 +80,7 @@ bool TrimCanvasLog(const QString& path, const QDateTime& now)
     if (!data.isEmpty()) {
         data += QLatin1Char('\n');
     }
-    QSaveFile rewritten(path);
-    if (!rewritten.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        return false;
-    }
-    rewritten.write(data.toUtf8());
-    return rewritten.commit();
+    return FileOps::WriteFile(path, data.toUtf8(), QIODevice::WriteOnly | QIODevice::Text) == FileOps::WriteOutcome::OK;
 }
 
 void PruneOldCanvasLogs(const QDateTime& now)

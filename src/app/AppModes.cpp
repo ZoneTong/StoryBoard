@@ -2,6 +2,7 @@
 
 #include "app/AutoSaveService.h"
 #include "app/CommandLineOptions.h"
+#include "app/FileOps.h"
 #include "app/I18n.h"
 #include "app/Settings.h"
 #include "app/TestMode.h"
@@ -31,7 +32,6 @@
 #include <QMessageBox>
 #include <QPixmap>
 #include <QPoint>
-#include <QSaveFile>
 #include <QScrollArea>
 #include <QStandardPaths>
 #include <QTextStream>
@@ -356,14 +356,8 @@ int RunLineArt(const CommandLineOptions& options)
         outputPath = info.absolutePath() + QLatin1Char('/') + info.completeBaseName() + QStringLiteral(".sbcanvas");
     }
 
-    QSaveFile file(outputPath);
-    if (!file.open(QIODevice::WriteOnly)) {
-        std::fprintf(stderr, "lineart: could not write the file: %s\n", qPrintable(outputPath));
-        return 1;
-    }
-    const QJsonDocument document(scene.ToJson());
-    file.write(document.toJson(QJsonDocument::Indented));
-    if (!file.commit()) {
+    if (FileOps::WriteFile(outputPath, QJsonDocument(scene.ToJson()).toJson(QJsonDocument::Indented)) !=
+        FileOps::WriteOutcome::OK) {
         std::fprintf(stderr, "lineart: could not write the file: %s\n", qPrintable(outputPath));
         return 1;
     }
