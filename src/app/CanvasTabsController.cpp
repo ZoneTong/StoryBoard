@@ -207,7 +207,8 @@ CanvasSession* CanvasTabsController::FindByPath(const QString& path) const
         return nullptr;
     }
     // 同一个文件可能以相对路径、不同大小写或带 /./ 的写法进来，逐字符相等会把它们
-    // 当成两个文件开两个标签；统一走 PathUtils 的 canonical + 平台大小写口径。
+    // 当成两个文件开两个标签；统一走 PathUtils：已存在的文件认盘上真名，
+    // 还没落盘的目标按不区分大小写比。
     for (CanvasSession* session : m_sessions) {
         if (session && PathUtils::SamePath(session->FilePath(), path)) {
             return session;

@@ -47,8 +47,19 @@ inline QString NormalizedPath(const QString& path)
 }
 
 // 是否指向同一个文件 / 同一个待创建目标。
+// 两边都已存在的文件按盘上的真名（canonical）比：Windows 上同一文件的大小写变体解析出
+// 同一个真名，标签不会开出第二页；Linux 上 A.png 与 a.png 是两个文件，不能合并成一个标签。
+// 至少一边还没落盘时（保存目标、新建画布）退回「不区分大小写」的标签口径。
 inline bool SamePath(const QString& left, const QString& right)
 {
+    if (left.trimmed().isEmpty() || right.trimmed().isEmpty()) {
+        return false;
+    }
+    const QString leftExact = QFileInfo(left).canonicalFilePath();
+    const QString rightExact = QFileInfo(right).canonicalFilePath();
+    if (!leftExact.isEmpty() && !rightExact.isEmpty()) {
+        return leftExact == rightExact;
+    }
     const QString a = NormalizedPath(left);
     const QString b = NormalizedPath(right);
     if (a.isEmpty() || b.isEmpty()) {

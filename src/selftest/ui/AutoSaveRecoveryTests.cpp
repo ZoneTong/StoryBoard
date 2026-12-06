@@ -147,6 +147,23 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
                       .arg(PathUtils::IsInside(sibling, filesDir) ? 1 : 0)
                       .arg(PathUtils::IsInside(filesDir, filesDir) ? 1 : 0));
 
+        // 两个都存在的文件：判定结果跟盘上真名一致。Windows 上它们是同一文件，
+        // Linux 上 A.png 与 a.png 是两个文件，标签不能被合并成一个。
+        const QString firstCase = QDir(filesDir).filePath(QStringLiteral("pair.png"));
+        const QString secondCase = QDir(filesDir).filePath(QStringLiteral("PAIR.png"));
+        QFile firstFile(firstCase);
+        const bool wroteFirst = firstFile.open(QIODevice::WriteOnly);
+        firstFile.close();
+        QFile secondFile(secondCase);
+        const bool wroteSecond = secondFile.open(QIODevice::WriteOnly);
+        secondFile.close();
+        const bool sameRealFile = QFileInfo(firstCase).canonicalFilePath() == QFileInfo(secondCase).canonicalFilePath();
+        ctx.Check(wroteFirst && wroteSecond && PathUtils::SamePath(firstCase, secondCase) == sameRealFile,
+                  QStringLiteral("Existing files are matched by their on-disk name, not by case folding"),
+                  QStringLiteral("sameRealFile=%1 same=%2")
+                      .arg(sameRealFile ? 1 : 0)
+                      .arg(PathUtils::SamePath(firstCase, secondCase) ? 1 : 0));
+
         const QString upperCase = QDir(filesDir).filePath(QStringLiteral("PROBE.PNG"));
         ctx.Check(PathUtils::PathCaseSensitivity() == Qt::CaseInsensitive && PathUtils::SamePath(probe, upperCase),
                   QStringLiteral("Path identity ignores case so one canvas never opens twice"),
