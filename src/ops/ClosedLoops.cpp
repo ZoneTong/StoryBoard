@@ -149,13 +149,16 @@ bool ClosedLoops::LargestLoop(const QPolygonF& ring, const Options& options, QPo
     QPointF bestHit;
     qreal bestArea = 0.0;
     QPointF hit;
-    for (int i = count - 2; i >= 2; --i) {
+    bool outOfBudget = false;
+    for (int i = count - 2; i >= 2 && !outOfBudget; --i) {
         for (int j = 0; j <= i - 2; ++j) {
             if (Adjacent(j, i, edges, options.closedRing)) {
                 continue;
             }
+            // 预算耗尽就带着已找到的最大圈收手；直接 return 会把 loop/area 留在空值上。
             if (--budget.left < 0) {
-                return bestHead >= 0;
+                outOfBudget = true;
+                break;
             }
             if (!SegmentCross(ring.at(j), ring.at(j + 1), ring.at(i), ring.at(i + 1), &hit)) {
                 continue;

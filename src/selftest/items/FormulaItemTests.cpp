@@ -1,6 +1,7 @@
 #include "items/lines/CurveItem.h"
 #include "items/lines/StraightLineItem.h"
 #include "items/polygon/PolygonItem.h"
+#include "items/properties/ItemProperties.h"
 #include "items/shapes/ShapeAbstractItem.h"
 #include "ops/FormulaItemBuilder.h"
 #include "ops/FormulaPlot.h"
@@ -86,5 +87,44 @@ void selftest::RunFormulaItemTests(Context& ctx)
         ctx.Check(items.isEmpty(), QStringLiteral("No stroke and no fill yields no item"),
                   QStringLiteral("items=%1").arg(items.size()));
         qDeleteAll(items);
+    }
+
+    // 5) 倍率只缩一次：同一条公式在 scale=2 下的几何应正好是 scale=1 的两倍。
+    {
+        FormulaItems::Placement doubled = Centered();
+        doubled.scale = 2.0;
+        const FunctionPlot::Result lineResult = FunctionPlot::Sample(QStringLiteral("y = x; x ∈ [0, 1]"));
+        const QList<CanvasItem*> one = FormulaItems::Build(lineResult, Centered(), StrokeOnly());
+        const QList<CanvasItem*> two = FormulaItems::Build(lineResult, doubled, StrokeOnly());
+        bool lineOk = false;
+        if (one.size() == 1 && two.size() == 1) {
+            const QVector<QPointF> a = static_cast<StraightLineItem*>(one.constFirst())->StrokePoints();
+            const QVector<QPointF> b = static_cast<StraightLineItem*>(two.constFirst())->StrokePoints();
+            // 端点带图元自身的边框余量，比两点跨度而不是绝对坐标。
+            const QPointF spanA = a.constLast() - a.constFirst();
+            const QPointF spanB = b.constLast() - b.constFirst();
+            lineOk = a.size() == 2 && b.size() == 2 && qAbs(spanB.x() - 2.0 * spanA.x()) < 1e-6 &&
+                     qAbs(spanB.y() - 2.0 * spanA.y()) < 1e-6;
+        }
+        qDeleteAll(one);
+        qDeleteAll(two);
+
+        const FunctionPlot::Result circleResult = FunctionPlot::Sample(QStringLiteral("r = 1; θ ∈ [0, 2*pi]"));
+        const QList<CanvasItem*> small = FormulaItems::Build(circleResult, Centered(), StrokeOnly());
+        const QList<CanvasItem*> large = FormulaItems::Build(circleResult, doubled, StrokeOnly());
+        bool faceOk = false;
+        if (small.size() == 1 && large.size() == 1) {
+            const QPointF smallAt = small.constFirst()->PropertyValue(ItemProperty::POSITION).toPointF();
+            const QSizeF smallSize = small.constFirst()->PropertyValue(ItemProperty::SIZE).toSizeF();
+            const QPointF largeAt = large.constFirst()->PropertyValue(ItemProperty::POSITION).toPointF();
+            const QSizeF largeSize = large.constFirst()->PropertyValue(ItemProperty::SIZE).toSizeF();
+            faceOk = qAbs(largeAt.x() - 2.0 * smallAt.x()) < 1e-6 && qAbs(largeAt.y() - 2.0 * smallAt.y()) < 1e-6 &&
+                     qAbs(largeSize.width() - 2.0 * smallSize.width()) < 1e-6 &&
+                     qAbs(largeSize.height() - 2.0 * smallSize.height()) < 1e-6;
+        }
+        ctx.Check(lineOk && faceOk, QStringLiteral("The placement scale is applied exactly once"),
+                  QStringLiteral("line=%1 face=%2").arg(lineOk).arg(faceOk));
+        qDeleteAll(small);
+        qDeleteAll(large);
     }
 }

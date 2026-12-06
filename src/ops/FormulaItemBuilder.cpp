@@ -139,8 +139,9 @@ QList<CanvasItem*> FormulaItems::Build(const FunctionPlot::Result& result, const
                 auto* shape = static_cast<ShapeAbstractItem*>(ShapeFactory::Create(shapeType));
                 shape->SetStyle(stroke.isValid() ? stroke : QColor(Qt::transparent),
                                 fill.isValid() ? fill : QColor(Qt::transparent), style.strokeWidth);
-                shape->SetPropertyValue(ItemProperty::POSITION, origin + face.box.topLeft() * scale);
-                shape->SetPropertyValue(ItemProperty::SIZE, face.box.size() * scale);
+                // 分类器看的就是已映射到场景的 points，这里再套一次 origin/scale 会把倍率乘两遍。
+                shape->SetPropertyValue(ItemProperty::POSITION, face.box.topLeft());
+                shape->SetPropertyValue(ItemProperty::SIZE, face.box.size());
                 if (!qFuzzyIsNull(face.rotation)) {
                     shape->SetPropertyValue(ItemProperty::ROTATION, face.rotation);
                 }
@@ -159,8 +160,7 @@ QList<CanvasItem*> FormulaItems::Build(const FunctionPlot::Result& result, const
             const FunctionPlot::ShapeGuess line = FunctionPlot::ClassifyLine(points);
             if (line.kind == FunctionPlot::ShapeKind::LINE && stroke.isValid()) {
                 auto* straight = new StraightLineItem();
-                straight->SetEndpoints(origin + line.start * scale, origin + line.end * scale, stroke,
-                                       style.strokeWidth);
+                straight->SetEndpoints(line.start, line.end, stroke, style.strokeWidth);
                 items.append(straight);
                 continue;
             }
@@ -183,8 +183,8 @@ QList<CanvasItem*> FormulaItems::Build(const FunctionPlot::Result& result, const
             }
             if (line.kind == FunctionPlot::ShapeKind::ARC && stroke.isValid()) {
                 auto* arc = new ArcItem();
-                arc->SetArcGeometry(origin + line.box.topLeft() * scale, line.box.size() * scale, line.startAngle,
-                                    line.sweep, stroke, style.strokeWidth);
+                arc->SetArcGeometry(line.box.topLeft(), line.box.size(), line.startAngle, line.sweep, stroke,
+                                    style.strokeWidth);
                 items.append(arc);
                 continue;
             }

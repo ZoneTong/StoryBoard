@@ -77,4 +77,19 @@ void selftest::RunFormulaRegionTests(Context& ctx)
                       .arg(split.loops.size())
                       .arg(split.pairChecks));
     }
+    // 5) LargestLoop 预算耗尽时要把已找到的圈交出来，不能返回 true 却留空环。
+    {
+        QPolygonF ring;
+        // 第 0 段与第 4 段在 (5,5) 交叉：i 从后往前扫，第一次配对就能命中。
+        ring << QPointF(0.0, 0.0) << QPointF(10.0, 10.0) << QPointF(20.0, 0.0) << QPointF(20.0, 20.0)
+             << QPointF(0.0, 10.0) << QPointF(10.0, 0.0);
+        ClosedLoops::Options options;
+        options.maxPairChecks = 3;
+        QPolygonF loop;
+        qreal area = 0.0;
+        const bool found = ClosedLoops::LargestLoop(ring, options, &loop, &area);
+        ctx.Check(found && loop.size() >= 3 && area > 0.0,
+                  QStringLiteral("An exhausted budget still returns the loop it already found"),
+                  QStringLiteral("found=%1 points=%2 area=%3").arg(found).arg(loop.size()).arg(area));
+    }
 }
