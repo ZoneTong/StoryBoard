@@ -49,6 +49,8 @@ QPointF EvaluatePoint(const Branch& branch, double t, qreal unit, double clip, b
     }
     }
     if (!*ok || !std::isfinite(a) || !std::isfinite(b) || std::fabs(a) > clip || std::fabs(b) > clip) {
+        // 越界点必须报失败：只返回 (0,0) 而不清 ok，调用方会把它当成合法采样点收下。
+        *ok = false;
         return QPointF();
     }
     // 逻辑坐标的 y 就是屏幕向下的 y：公式算出多少落多少，不取负、不二次翻转。
@@ -65,18 +67,59 @@ void SampleBranch(const Branch& branch, int index, const SampleOptions& options,
 
     Piece current;
     current.segment = index;
+    // 渐近线两侧会采到一大一小、也可能同号的两个超大值：相邻两点跨过 8 格就复核中点，
+    // 中点的值比两端更远离 0 说明中间真的有个极点（连续陡坡的中点只会落在两端之间）。
+    // 漏判会让一根竖线把包围盒撑爆，整条曲线被等比缩到看不见。
+    const qreal poleLimit = 8.0 * options.pixelsPerUnit;
+    QPointF previous;
+    double previousT = 0.0;
+    bool hasPrevious = false;
+    bool skipSpike = false;
+    const auto endPiece = [&]() {
+        // 断在极点上的那一端留着个几格高的尖点，一并剪掉，免得包围盒还是被撑大。
+        while (current.points.size() > 1 && qAbs(current.points.constLast().y()) > poleLimit) {
+            current.points.removeLast();
+        }
+        if (current.points.size() >= 2) {
+            pieces->append(current);
+        }
+        current.points.clear();
+        hasPrevious = false;
+        skipSpike = true;
+    };
     for (int i = 0; i <= count; ++i) {
         const double t = branch.lower + length * double(i) / double(count);
         bool ok = false;
         const QPointF point = EvaluatePoint(branch, t, options.pixelsPerUnit, clip, &ok);
         if (!ok) {
-            if (current.points.size() >= 2) {
-                pieces->append(current);
-            }
-            current.points.clear();
+            endPiece();
             continue;
         }
+        if (hasPrevious && qAbs(point.y() - previous.y()) > poleLimit) {
+            bool middleOk = false;
+            const QPointF middle = EvaluatePoint(branch, 0.5 * (previousT + t), options.pixelsPerUnit, clip, &middleOk);
+            // 连续陡坡的中点只会落在两端之间；渐近线不是把中点甩到区间之外一大截，
+            // 就是干脆越过裁剪上限（middleOk 直接失败），两种都当极点断链。
+            const qreal lo = qMin(previous.y(), point.y());
+            const qreal hi = qMax(previous.y(), point.y());
+            const qreal middleY = middle.y();
+            const qreal outside = middleY < lo ? lo - middleY : (middleY > hi ? middleY - hi : 0.0);
+            if (!middleOk || outside > poleLimit) {
+                if (current.points.size() > 1) {
+                    current.points.removeLast();
+                }
+                endPiece();
+                continue;
+            }
+        }
+        if (skipSpike && qAbs(point.y()) > poleLimit) {
+            continue;
+        }
+        skipSpike = false;
         current.points.append(point);
+        previous = point;
+        previousT = t;
+        hasPrevious = true;
     }
     if (current.points.size() >= 2) {
         pieces->append(current);
@@ -118,6 +161,11 @@ void PrependHead(QVector<QPointF>* target, const QVector<QPointF>& head)
 
 QVector<Chain> ChainPieces(const QVector<Piece>& pieces, const SampleOptions& options)
 {
+    // 两端都在 8 格以外的"邻近"多半是隔着一个极点对望，连起来就是一根跨区竖线。
+    const qreal poleLimit = 8.0 * options.pixelsPerUnit;
+    const auto joins = [poleLimit, &options](const QPointF& lhs, const QPointF& rhs) {
+        return Near(lhs, rhs, options.joinTolerance) && !(qAbs(lhs.y()) > poleLimit && qAbs(rhs.y()) > poleLimit);
+    };
     QVector<bool> used(pieces.size(), false);
     QVector<Chain> chains;
     for (int i = 0; i < pieces.size(); ++i) {
@@ -137,13 +185,13 @@ QVector<Chain> ChainPieces(const QVector<Piece>& pieces, const SampleOptions& op
                     continue;
                 }
                 const QVector<QPointF>& candidate = pieces.at(j).points;
-                if (Near(chain.points.constLast(), candidate.constFirst(), options.joinTolerance)) {
+                if (joins(chain.points.constLast(), candidate.constFirst())) {
                     AppendTail(&chain.points, candidate);
-                } else if (Near(chain.points.constLast(), candidate.constLast(), options.joinTolerance)) {
+                } else if (joins(chain.points.constLast(), candidate.constLast())) {
                     AppendTail(&chain.points, Reversed(candidate));
-                } else if (Near(chain.points.constFirst(), candidate.constLast(), options.joinTolerance)) {
+                } else if (joins(chain.points.constFirst(), candidate.constLast())) {
                     PrependHead(&chain.points, candidate);
-                } else if (Near(chain.points.constFirst(), candidate.constFirst(), options.joinTolerance)) {
+                } else if (joins(chain.points.constFirst(), candidate.constFirst())) {
                     PrependHead(&chain.points, Reversed(candidate));
                 } else {
                     continue;

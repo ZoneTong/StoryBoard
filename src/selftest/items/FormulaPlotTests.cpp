@@ -42,6 +42,17 @@ void selftest::RunFormulaPlotTests(Context& ctx)
                   QStringLiteral("Formula binds unary minus looser than power"), Reason(unary));
     }
 
+    // 极点：tan 在 ±pi/2 两侧各采到超大反号值，要断链丢弃，不能把包围盒撑到天上。
+    {
+        const auto pole = FunctionPlot::Sample(QStringLiteral("y = tan(x); x ∈ [-3, 3]"));
+        const qreal limit = 8.0 * 64.0 * 2.0 + 1.0;
+        ctx.Check(pole.ok && pole.chains.size() >= 2 && !pole.scaled && pole.bounds.height() <= limit,
+                  QStringLiteral("A pole breaks the chain instead of stretching the bounds"), Reason(pole));
+        const auto reciprocal = FunctionPlot::Sample(QStringLiteral("y = 1/x; x ∈ [-1, 1]"));
+        ctx.Check(reciprocal.ok && reciprocal.chains.size() >= 2 && !reciprocal.scaled,
+                  QStringLiteral("A reciprocal also breaks at its pole"), Reason(reciprocal));
+    }
+
     // 参数式椭圆：半轴 3 与 2 个单位，闭合成环。
     {
         const auto result = FunctionPlot::Sample(QStringLiteral("x = 3*cos(t); y = 2*sin(t); t ∈ [0, 2*pi]"));
@@ -76,6 +87,10 @@ void selftest::RunFormulaPlotTests(Context& ctx)
         const auto result = FunctionPlot::Sample(QStringLiteral("y = 1/x; x ∈ [-1, 1]"));
         ctx.Check(result.ok && result.chains.size() >= 2, QStringLiteral("Singularity splits the chain"),
                   Reason(result));
+        // 同符号的垂直渐近线不翻号，1/x² 也必须在极点断开，否则一根竖线把包围盒撑爆。
+        const auto sameSide = FunctionPlot::Sample(QStringLiteral("y = 1/x^2; x ∈ [-1, 1]"));
+        ctx.Check(sameSide.ok && sameSide.chains.size() >= 2 && !sameSide.scaled,
+                  QStringLiteral("A same-sign asymptote splits without shrinking the curve"), Reason(sameSide));
     }
 
     // 振幅超限等比缩小，标记留给备注写「已缩放 1:N」。
