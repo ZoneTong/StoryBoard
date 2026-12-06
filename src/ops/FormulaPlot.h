@@ -24,7 +24,10 @@ enum class ErrorCode {
     MISSING_RANGE = 2, // 缺区间或参数子句
     INVALID_RANGE = 3, // 区间非法（上限 ≤ 下限、非有限、跨度超限）
     SYNTAX = 4,        // 写法不认识（逗号分隔、圆括号区间、缺分隔符）
-    TOO_MANY_BRANCHES = 5
+    TOO_MANY_BRANCHES = 5,
+    // 表达式本身合法，只是这段区间里没有一个点落得进画布：值超出裁剪范围，
+    // 或者整段没有实数解。与「表达式非法」分开，提示才不会把人引去改语法。
+    NOTHING_TO_DRAW = 6
 };
 
 struct Issue {

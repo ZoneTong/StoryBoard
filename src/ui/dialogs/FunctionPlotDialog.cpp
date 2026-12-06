@@ -30,6 +30,9 @@ QString ErrorText(FunctionPlot::ErrorCode code)
         return FunctionPlotDialog::tr("Unrecognised syntax. Segments use ; inside and | between.");
     case FunctionPlot::ErrorCode::TOO_MANY_BRANCHES:
         return FunctionPlotDialog::tr("Too many segments; keep at most 16.");
+    case FunctionPlot::ErrorCode::NOTHING_TO_DRAW:
+        return FunctionPlotDialog::tr("Nothing falls inside the canvas: the values are out of range, or the "
+                                      "expression has no real solution over this range.");
     case FunctionPlot::ErrorCode::NONE:
         break;
     }

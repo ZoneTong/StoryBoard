@@ -359,7 +359,8 @@ Result Sample(const QString& text, const SampleOptions& options)
         SampleBranch(branches.at(i), i, options, &pieces);
     }
     if (pieces.isEmpty()) {
-        result.issue.code = ErrorCode::EXPRESSION;
+        // 解析已经过了，这里是「合法但画不出来」：值越界或被奇点全剪掉。
+        result.issue.code = ErrorCode::NOTHING_TO_DRAW;
         return result;
     }
     result.anyValid = true;

@@ -6077,6 +6077,10 @@ Use the checkbox to show or hide it.</source>
         <source>Where unsaved work is backed up after a crash. Only this folder is written and scanned.</source>
         <translation>崩溃后未保存的改动备份在这里；程序只写这一个目录，也只扫这一个目录。</translation>
     </message>
+    <message>
+        <source>Nothing falls inside the canvas: the values are out of range, or the expression has no real solution over this range.</source>
+        <translation>这段区间里没有能落进画布的点：数值超出范围，或表达式在此没有实数解。</translation>
+    </message>
 </context>
 <context>
     <name>StrokeItem</name><message>
@@ -6241,6 +6245,10 @@ Use the checkbox to show or hide it.</source>
     <message>
         <source>Too many segments; keep at most 16.</source>
         <translation>分段过多，最多 16 段。</translation>
+    </message>
+    <message>
+        <source>Nothing falls inside the canvas: the values are out of range, or the expression has no real solution over this range.</source>
+        <translation>这段区间里没有能落进画布的点：数值超出范围，或表达式在此没有实数解。</translation>
     </message>
     <message>
         <source>Scale</source>

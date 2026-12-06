@@ -135,6 +135,10 @@ void selftest::RunFormulaPlotTests(Context& ctx)
         const auto comma = FunctionPlot::Sample(QStringLiteral("y = sin(x), x ∈ [0, 1]"));
         ctx.Check(comma.issue.code == FunctionPlot::ErrorCode::SYNTAX,
                   QStringLiteral("Comma separated clauses report E4"), Reason(comma));
+        // 合法但画不出来（值远超画布）要与语法错误分开：提示不该把人引去改表达式。
+        const auto farAway = FunctionPlot::Sample(QStringLiteral("y = 1e300*x; x ∈ [0, 1]"));
+        ctx.Check(farAway.issue.code == FunctionPlot::ErrorCode::NOTHING_TO_DRAW,
+                  QStringLiteral("A legal plot that falls outside the canvas reports its own code"), Reason(farAway));
     }
 
     ctx.Check(FunctionPlot::FunctionNames().size() >= 15, QStringLiteral("Formula exposes the supported function list"),
