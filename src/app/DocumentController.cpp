@@ -532,7 +532,9 @@ int DocumentController::RelocateCanvasPaths(const QString& fromDir, const QStrin
                 continue;
             }
             const QString absolute = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
-            if (!absolute.startsWith(from + QLatin1Char('/'))) {
+            // 前缀判定必须和 wasMoved 用同一套大小写口径：Windows 下盘符大小写不一致时，
+            // 大小写敏感的比较会让已搬走的标签留在旧路径上，下次保存又在旧位置重建一份。
+            if (!absolute.startsWith(from + QLatin1Char('/'), PATH_CASE)) {
                 continue;
             }
             if (!wasMoved(absolute)) {
@@ -552,7 +554,7 @@ int DocumentController::RelocateCanvasPaths(const QString& fromDir, const QStrin
     const QString lastPath = settings.lastCanvasPath;
     if (!lastPath.isEmpty()) {
         const QString absolute = QDir::cleanPath(QFileInfo(lastPath).absoluteFilePath());
-        if (absolute.startsWith(from + QLatin1Char('/')) && wasMoved(absolute)) {
+        if (absolute.startsWith(from + QLatin1Char('/'), PATH_CASE) && wasMoved(absolute)) {
             settings.lastCanvasPath = QDir::cleanPath(to + absolute.mid(from.size()));
             moved.append(qMakePair(absolute, settings.lastCanvasPath));
         }
