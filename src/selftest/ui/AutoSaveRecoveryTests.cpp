@@ -340,4 +340,14 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
     ctx.Check(savedConfigured && PathUtils::SamePath(AppSettings::RecoveryDir(), customDir),
               QStringLiteral("A configured recovery folder replaces the default one"),
               QStringLiteral("dir=%1 expected=%2").arg(AppSettings::RecoveryDir(), customDir));
+
+    // 恢复目录在运行期被删掉（用户清理 / 外部工具）：下一轮备份前必须补建。
+    // 路径可以缓存，目录不能——缓存后只返回路径不摸盘，备份会全部静默写失败。
+    {
+        const bool removed = QDir(customDir).removeRecursively();
+        AppSettings::EnsureRecoveryDir();
+        ctx.Check(removed && QDir(customDir).exists(),
+                  QStringLiteral("A recovery folder deleted at runtime is recreated before the next backup"),
+                  QStringLiteral("removed=%1 exists=%2").arg(removed ? 1 : 0).arg(QDir(customDir).exists() ? 1 : 0));
+    }
 }

@@ -621,8 +621,12 @@ QString AppSettings::RecoveryDir()
 
 void AppSettings::EnsureRecoveryDir()
 {
-    // 目录在 RecoveryDir() 里已经建过，这里只负责触发一次解析。
-    RecoveryDir();
+    // 路径可以缓存，目录不能：运行期被用户或清理工具删掉时，下一轮备份必须补建，
+    // 否则整轮备份全部写不进去，而且没人会提示（写盘失败只记日志）。
+    const QString dir = RecoveryDir();
+    if (!dir.isEmpty()) {
+        QDir().mkpath(dir);
+    }
 }
 
 QString AppSettings::ShapesDir()
