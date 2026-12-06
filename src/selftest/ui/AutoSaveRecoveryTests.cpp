@@ -296,6 +296,35 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
                       .arg(liveDir));
     }
 
+    // 元数据位置被同名目录占住：场景写得进去、元数据写不进。整对必须算失败，
+    // 否则场景被当孤儿清掉、这一版又被记成「已备份」，崩溃就真丢了。
+    {
+        auto* fourth = ShapeFactory::Create(ShapeType::RECTANGLE);
+        fourth->SetContentSize(QSizeF(50.0, 30.0));
+        fourth->setPos(QPointF(320.0, 200.0));
+        const QByteArray beforeFourth = ReadBackupBytes(liveDir, recoveryId);
+        scene->AddItemsWithUndo({fourth}, QStringLiteral("Add fourth rect"));
+        const QString metaBlocker = BackupMetaPath(liveDir, recoveryId);
+        QFile::remove(metaBlocker); // 先腾出位置，再用同名目录占住
+        const bool blockedByDir = QDir().mkpath(metaBlocker);
+        autoSave->TriggerNowForTest();
+        SpinEventLoop(600);
+        const QByteArray afterBlocked = ReadBackupBytes(liveDir, recoveryId);
+        QDir(metaBlocker).removeRecursively();
+        autoSave->TriggerNowForTest();
+        SpinEventLoop(800);
+        const QByteArray afterFourth = ReadBackupBytes(liveDir, recoveryId);
+        // 挡着的时候这一版不该落盘：要么旧内容原样，要么整对清掉；解挡后必须补上新的这版。
+        const bool noNewContent = afterBlocked.isEmpty() || afterBlocked == beforeFourth;
+        ctx.Check(blockedByDir && !beforeFourth.isEmpty() && noNewContent && afterFourth != beforeFourth &&
+                      QFileInfo::exists(BackupMetaPath(liveDir, recoveryId)),
+                  QStringLiteral("A snapshot whose metadata cannot be written counts as failed and is retried"),
+                  QStringLiteral("blocked=%1 noNewContent=%2 retried=%3")
+                      .arg(blockedByDir ? 1 : 0)
+                      .arg(noNewContent ? 1 : 0)
+                      .arg(afterFourth != beforeFourth ? 1 : 0));
+    }
+
     autoSave->Forget(session);
     AutoSaveService::SetWriteGateForTest(nullptr);
     SpinEventLoop(200);

@@ -264,15 +264,18 @@ void AutoSaveService::WriteSnapshot(const QString& id, const State& state)
             // 元数据没落成，场景文件就是孤儿：恢复列表只认 json，留着永远进不了列表也清不掉。
             QFile::remove(scenePath);
         }
-        if (!sceneOk || !metaOk) {
+        // 场景与元数据都落成才算备份成功：只有场景时它会被当孤儿清掉，
+        // 这时按成功记账，这一版改动就再也不会重写。
+        const bool wrote = sceneOk && metaOk;
+        if (!wrote) {
             qWarning("auto-save failed for %s", qUtf8Printable(id));
         }
         if (guard) {
             QMetaObject::invokeMethod(
                 guard,
-                [guard, id, generation, revision, sceneOk]() {
+                [guard, id, generation, revision, wrote]() {
                     if (guard) {
-                        guard->OnWritten(id, generation, revision, sceneOk);
+                        guard->OnWritten(id, generation, revision, wrote);
                     }
                 },
                 Qt::QueuedConnection);
