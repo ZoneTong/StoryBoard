@@ -6,8 +6,9 @@
 
 namespace {
 
-// 复制到 .sbpart 再改名：跨盘与同名都不怕，且中途失败不会留下半截目标文件。
-bool CopyFileTo(const QString& source, const QString& target)
+// 单个文件原子搬迁：复制到 .sbpart 再改名，目标落地后才删源。
+// 源删不掉时必须把刚落的副本撤掉，否则新旧两处并存；源还在，撤副本不会丢内容。
+bool MoveFile(const QString& source, const QString& target)
 {
     const QString partial = target + QStringLiteral(".sbpart");
     QFile::remove(partial);
@@ -15,22 +16,29 @@ bool CopyFileTo(const QString& source, const QString& target)
         QFile::remove(partial);
         return false;
     }
+    // 复制跨盘、同名都不怕：改名是最后一步，失败时目标位置不会有半截文件。
     QFile::remove(target);
     if (!QFile::rename(partial, target)) {
         QFile::remove(partial);
         return false;
     }
-    return QFile::remove(source);
+    if (QFile::remove(source)) {
+        return true;
+    }
+    QFile::remove(target);
+    return false;
 }
 
-bool CopyTree(const QString& source, const QString& target, const QString& relativePrefix, QStringList* moved,
+// 逐文件搬一棵子树：每个文件独立成败，绝不"整树回滚"。
+// 回滚整树会删掉已经搬走的文件剩下的唯一副本，等于数据丢失。
+bool MoveTree(const QString& sourceDir, const QString& targetDir, const QString& relativePrefix, QStringList* moved,
               QStringList* errors)
 {
-    if (!QDir().mkpath(target)) {
-        errors->append(target);
+    if (!QDir().mkpath(targetDir)) {
+        errors->append(targetDir);
         return false;
     }
-    const QDir from(source);
+    const QDir from(sourceDir);
     bool ok = true;
     for (const QFileInfo& info :
          from.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System)) {
@@ -38,18 +46,25 @@ bool CopyTree(const QString& source, const QString& target, const QString& relat
         if (info.isSymLink()) {
             continue;
         }
-        const QString childTarget = target + QLatin1Char('/') + info.fileName();
+        const QString childTarget = targetDir + QLatin1Char('/') + info.fileName();
         const QString childRelative = relativePrefix + QLatin1Char('/') + info.fileName();
         if (info.isDir()) {
-            if (!CopyTree(info.absoluteFilePath(), childTarget, childRelative, moved, errors)) {
+            if (!MoveTree(info.absoluteFilePath(), childTarget, childRelative, moved, errors)) {
                 ok = false;
             }
-        } else if (QFileInfo::exists(childTarget) || !CopyFileTo(info.absoluteFilePath(), childTarget)) {
+        } else if (QFileInfo::exists(childTarget)) {
             errors->append(childTarget);
             ok = false;
-        } else {
+        } else if (MoveFile(info.absoluteFilePath(), childTarget)) {
             moved->append(childRelative);
+        } else {
+            errors->append(childTarget);
+            ok = false;
         }
+    }
+    if (ok) {
+        // 内容都搬走了才收空目录；删不掉只是留个空壳，不算失败。
+        QDir(sourceDir).removeRecursively();
     }
     return ok;
 }
@@ -69,25 +84,15 @@ CanvasDirectoryMigrator::Outcome CanvasDirectoryMigrator::MoveContents(const QSt
             continue;
         }
         const QString target = targetRoot + QLatin1Char('/') + info.fileName();
-        if (!QDir(info.absolutePath()).exists()) {
-            continue;
-        }
         if (info.isDir()) {
-            const int pathsBefore = outcome.movedRelativePaths.size();
+            // 目录按顶层条目计一次成败；里面已经搬走的文件仍记进 movedRelativePaths，标签路径照样跟着走。
             QStringList errors;
-            const bool copied =
-                CopyTree(info.absoluteFilePath(), target, info.fileName(), &outcome.movedRelativePaths, &errors);
-            if (copied && QDir(info.absoluteFilePath()).removeRecursively()) {
+            if (MoveTree(info.absoluteFilePath(), target, info.fileName(), &outcome.movedRelativePaths, &errors)) {
                 ++outcome.moved;
-                continue;
+            } else {
+                ++outcome.failed;
+                outcome.errors.append(info.fileName());
             }
-            // 目录搬一半最怕新旧两处并存：复制成功但源没删掉时撤掉副本、回滚路径表，整目录算失败。
-            if (copied) {
-                QDir(target).removeRecursively();
-            }
-            outcome.movedRelativePaths.resize(pathsBefore);
-            ++outcome.failed;
-            outcome.errors.append(info.fileName());
             continue;
         }
         if (QFileInfo::exists(target)) {
@@ -95,7 +100,7 @@ CanvasDirectoryMigrator::Outcome CanvasDirectoryMigrator::MoveContents(const QSt
             outcome.errors.append(info.fileName());
             continue;
         }
-        if (CopyFileTo(info.absoluteFilePath(), target)) {
+        if (MoveFile(info.absoluteFilePath(), target)) {
             ++outcome.moved;
             outcome.movedRelativePaths.append(info.fileName());
         } else {

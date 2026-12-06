@@ -158,4 +158,27 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
                   QStringLiteral("A failed move keeps the open canvas on the old path"),
                   session ? session->FilePath() : QString());
     }
+
+    // 7) 子目录里单个文件冲突：已搬走的文件不许被"整树回滚"删掉，源里剩下的也不许丢。
+    //    判据是内容不会同时从新旧两处消失。
+    {
+        QTemporaryDir fromDir;
+        QTemporaryDir toDir;
+        const QString sourceA = fromDir.filePath(QStringLiteral("album/a.png"));
+        const QString sourceB = fromDir.filePath(QStringLiteral("album/b.png"));
+        const QString targetB = toDir.filePath(QStringLiteral("album/b.png"));
+        const bool prepared = WriteBytes(sourceA, "A") && WriteBytes(sourceB, "B") && WriteBytes(targetB, "OLD");
+        const CanvasDirectoryMigrator::Outcome outcome =
+            CanvasDirectoryMigrator::MoveContents(fromDir.path(), toDir.path());
+        const QString movedA = toDir.filePath(QStringLiteral("album/a.png"));
+        ctx.Check(prepared && ReadBytes(movedA) == QByteArray("A") && !QFileInfo::exists(sourceA) &&
+                      ReadBytes(sourceB) == QByteArray("B") && ReadBytes(targetB) == QByteArray("OLD") &&
+                      outcome.failed == 1,
+                  QStringLiteral("A failing subdirectory move never drops files that already moved"),
+                  QStringLiteral("failed=%1 movedA=%2 keptB=%3 errors=%4")
+                      .arg(outcome.failed)
+                      .arg(ReadBytes(movedA))
+                      .arg(QFileInfo::exists(sourceB) ? 1 : 0)
+                      .arg(outcome.errors.join(QLatin1Char(','))));
+    }
 }
