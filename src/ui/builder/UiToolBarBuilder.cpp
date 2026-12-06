@@ -163,6 +163,16 @@ void UiToolBarBuilder::CreateShapeToolbar(QToolBar* mainBar)
                      [this, customShapeButton]() { m_window->OpenCustomShapePanel(customShapeButton); });
     mainBar->addWidget(customShapeButton);
 
+    // 函数入口紧跟自定义图形、在填充样式之前：与插入菜单同一顺序。
+    if (m_window->m_insertFunctionAct) {
+        auto* functionButton = new QToolButton(mainBar);
+        functionButton->setObjectName(QStringLiteral("ToolBarFunctionButton"));
+        functionButton->setDefaultAction(m_window->m_insertFunctionAct);
+        functionButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        functionButton->setIconSize(QSize(MainWindow::TOOL_BAR_ICON_SIZE, MainWindow::TOOL_BAR_ICON_SIZE));
+        mainBar->addWidget(functionButton);
+    }
+
     m_window->m_fillButton = new QToolButton(mainBar);
     m_window->m_fillButton->setObjectName(QStringLiteral("FillButton"));
     m_window->m_fillButton->setIconSize(QSize(MainWindow::TOOL_BAR_ICON_SIZE, MainWindow::TOOL_BAR_ICON_SIZE));

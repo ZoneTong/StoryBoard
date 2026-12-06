@@ -381,18 +381,14 @@ void UiMenuBuilder::BuildMenus()
     QMenu* insertMenu = m_window->menuBar()->addMenu(MainWindow::tr("&Insert"));
     insertMenu->setObjectName(QStringLiteral("InsertMenu"));
 
-    QAction* functionPlot = insertMenu->addAction(MainWindow::tr("Function…"));
-    functionPlot->setObjectName(QStringLiteral("InsertFunctionPlotAction"));
-    functionPlot->setToolTip(MainWindow::tr("Insert items from a math formula; 1 unit = 1 grid cell"));
-    functionPlot->setProperty("menuTextKey", QStringLiteral("Function…"));
-    functionPlot->setProperty("menuTipKey", QStringLiteral("Insert items from a math formula; 1 unit = 1 grid cell"));
-    QObject::connect(functionPlot, &QAction::triggered, m_window, [this]() { m_window->InsertFunctionPlot(); });
-    insertMenu->addSeparator();
-
     insertMenu->addMenu(m_window->m_shapeMenu);
     // 文字不占模式位：插入菜单里给一条“插入文字…”，按 T 也是同一个动作。
     if (m_window->m_insertTextAct) {
         insertMenu->addAction(m_window->m_insertTextAct);
+    }
+    // 函数排在插入类动作末尾、填充样式之前：主工具栏与全屏浮动条按同一顺序摆。
+    if (m_window->m_insertFunctionAct) {
+        insertMenu->addAction(m_window->m_insertFunctionAct);
     }
     insertMenu->addSeparator();
 

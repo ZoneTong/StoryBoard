@@ -251,6 +251,15 @@ void UiActionFactory::Build()
     QObject::connect(m_window->m_insertTextAct, &QAction::triggered, m_window,
                      [this]() { m_window->InsertTextAtCursor(); });
 
+    // 函数图元：Ctrl+F 走 Formula 的首字母，插入菜单、主工具栏、全屏浮动条共用这一个动作，
+    // 键位在「帮助 → 键盘快捷键」里可改。
+    m_window->m_insertFunctionAct =
+        MakeAction(m_window, IconId::FUNCTION, MainWindow::tr("Function…"), QKeySequence(QStringLiteral("Ctrl+F")),
+                   MainWindow::tr("Insert items from a math formula; 1 unit = 1 grid cell"));
+    m_window->m_insertFunctionAct->setObjectName(QStringLiteral("InsertFunctionPlotAction"));
+    QObject::connect(m_window->m_insertFunctionAct, &QAction::triggered, m_window,
+                     [this]() { m_window->InsertFunctionPlot(); });
+
     // 画布标签：Ctrl+Tab / Ctrl+Shift+Tab 前后切换，Ctrl+PageDown / Up 同义，Ctrl+F4 关闭当前画布。
     // Ctrl+1 已被“实际尺寸”占用，直跳改用 Ctrl+Shift+1..9。
     m_window->m_nextCanvasAct = new QAction(MainWindow::tr("Next canvas"), m_window);

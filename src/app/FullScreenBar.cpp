@@ -74,9 +74,16 @@ FullScreenBar::FullScreenBar(MainWindow* window) : QWidget(window), m_window(win
     layout->addWidget(m_customShapeButton);
     m_digitButtons.append(m_customShapeButton);
 
-    // 行序与主工具栏一致：填充样式 → 填充颜色 → 描线样式 → 描线颜色 → 描线宽度，
+    // 行序与主工具栏一致：函数 → 填充样式 → 填充颜色 → 描线样式 → 描线颜色 → 描线宽度，
     // 描线颜色紧贴宽度输入框，全屏下改描线不用跨过别的按钮。
     layout->addSpacing(6);
+    m_functionButton = AddStyleButton(QStringLiteral("FullScreenFunctionButton"));
+    if (m_window->m_insertFunctionAct) {
+        m_functionButton->setIcon(m_window->m_insertFunctionAct->icon());
+        m_functionButton->setToolTip(m_window->m_insertFunctionAct->toolTip());
+        QObject::connect(m_functionButton, &QToolButton::clicked, m_window->m_insertFunctionAct, &QAction::trigger);
+    }
+    layout->addWidget(m_functionButton);
     m_fillStyleButton = AddStyleButton(QStringLiteral("FullScreenFillStyleButton"));
     layout->addWidget(m_fillStyleButton);
     m_fillColorButton = AddStyleButton(QStringLiteral("FullScreenFillColorButton"));
@@ -159,6 +166,10 @@ QToolButton* FullScreenBar::AddStyleButton(const QString& objectName)
 
 void FullScreenBar::SyncFromWindow()
 {
+    if (m_functionButton && m_window->m_insertFunctionAct) {
+        // 键位可能刚在快捷键面板里改过，悬停提示跟着动作走。
+        m_functionButton->setToolTip(m_window->m_insertFunctionAct->toolTip());
+    }
     if (m_window->m_fillButton && m_fillStyleButton) {
         m_fillStyleButton->setIcon(m_window->m_fillButton->icon());
         m_fillStyleButton->setToolTip(m_window->m_fillButton->toolTip());

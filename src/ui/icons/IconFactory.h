@@ -94,7 +94,9 @@ enum class IconId {
     MIRROR_H,
     MIRROR_V,
     // 走线方式：横纵轴折线，两端各一枚连接点。
-    ROUTE
+    ROUTE,
+    // 函数图元：坐标轴加一条公式曲线，和正弦曲线（波纹）图标区分。
+    FUNCTION
 };
 
 namespace IconFactory {

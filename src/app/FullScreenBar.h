@@ -51,6 +51,8 @@ class FullScreenBar : public QWidget {
     // 键位 0–9 对应的按钮，索引即键位字符（9 是自定义图形）。
     QVector<QToolButton*> m_digitButtons;
     QToolButton* m_customShapeButton = nullptr;
+    // 函数图元入口：与主工具栏、插入菜单共用 m_insertFunctionAct。
+    QToolButton* m_functionButton = nullptr;
     QToolButton* m_fillStyleButton = nullptr;
     QToolButton* m_fillColorButton = nullptr;
     QToolButton* m_strokeStyleButton = nullptr;

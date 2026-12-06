@@ -484,6 +484,18 @@ void DrawSectorAngle(QPainter& painter, IconId)
     DrawSectorAngleArrow(painter, SECTOR_ANGLE_EDGE);
 }
 
+void DrawFunction(QPainter& painter, IconId)
+{
+    // 坐标轴加一条公式曲线：与「正弦波」图元的波纹图标区分开，表达“按公式出图”。
+    painter.drawLine(QPointF(4.0, 3.5), QPointF(4.0, 20.0));
+    painter.drawLine(QPointF(4.0, 20.0), QPointF(21.0, 20.0));
+    QPainterPath curve;
+    curve.moveTo(5.5, 17.5);
+    curve.cubicTo(9.0, 18.5, 7.5, 8.5, 12.0, 8.5);
+    curve.cubicTo(16.0, 8.5, 15.5, 14.0, 20.0, 9.5);
+    painter.drawPath(curve);
+}
+
 constexpr struct IconEntry {
     IconId id;
     void (*draw)(QPainter&, IconId);
@@ -508,6 +520,7 @@ constexpr struct IconEntry {
     {IconId::AXIS_MINOR, DrawAxisMinor},
     {IconId::SECTOR, DrawSector},
     {IconId::SECTOR_ANGLE, DrawSectorAngle},
+    {IconId::FUNCTION, DrawFunction},
 };
 
 } // namespace

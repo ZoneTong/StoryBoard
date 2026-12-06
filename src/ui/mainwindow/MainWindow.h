@@ -289,6 +289,8 @@ class MainWindow : public QMainWindow {
     QAction* m_editModeAct = nullptr;
     // 插入菜单里的“插入文字…”：不占模式位，触发即在光标处开内联输入。
     QAction* m_insertTextAct = nullptr;
+    // 函数图元入口：插入菜单、主工具栏与全屏浮动条共用这一份动作（含快捷键）。
+    QAction* m_insertFunctionAct = nullptr;
     QAction* m_fitAct = nullptr;
     QAction* m_zoomInAct = nullptr;
     QAction* m_zoomOutAct = nullptr;

@@ -94,6 +94,14 @@ void selftest::RunFullScreenTests(Context& ctx)
         ctx.Check(customShapeButton && customShapeButton->menu() == nullptr,
                   QStringLiteral("The custom shape button opens the panel directly, no submenu"),
                   QStringLiteral("button=%1").arg(customShapeButton ? 1 : 0));
+        // 函数入口与主工具栏同序：排在填充样式按钮之前。
+        QToolButton* functionButton = bar->findChild<QToolButton*>(QStringLiteral("FullScreenFunctionButton"));
+        QToolButton* fillStyleButton = bar->findChild<QToolButton*>(QStringLiteral("FullScreenFillStyleButton"));
+        ctx.Check(functionButton && fillStyleButton && functionButton->x() < fillStyleButton->x(),
+                  QStringLiteral("The floating toolbar puts the function button before fill style"),
+                  QStringLiteral("function=%1 fill=%2")
+                      .arg(functionButton ? functionButton->x() : -1)
+                      .arg(fillStyleButton ? fillStyleButton->x() : -1));
     }
 
     // 需求 15-4：数字键 0–9 只在全屏期落到悬浮工具栏的按钮上。

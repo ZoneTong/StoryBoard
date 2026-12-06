@@ -321,6 +321,37 @@ void selftest::RunMainWindowShapeMenuTests(Context& ctx)
                   QStringLiteral("The insert menu holds the common shapes and fill style submenus"),
                   QStringLiteral("shape=%1 fillStyle=%2").arg(shapeMenuIndex).arg(fillStyleMenuIndex));
 
+        // 函数入口：插入菜单里排在填充样式之前，主工具栏上排在填充按钮之前，并带 Ctrl+F。
+        QAction* functionAct = shapeWindow.findChild<QAction*>(QStringLiteral("InsertFunctionPlotAction"));
+        const int functionIndex = insertActions.indexOf(functionAct);
+        ctx.Check(functionAct && functionIndex >= 0 && functionIndex < fillStyleMenuIndex &&
+                      functionAct->shortcut() == QKeySequence(QStringLiteral("Ctrl+F")),
+                  QStringLiteral("The function entry sits before fill style and carries Ctrl+F"),
+                  QStringLiteral("index=%1 fill=%2 key=%3")
+                      .arg(functionIndex)
+                      .arg(fillStyleMenuIndex)
+                      .arg(functionAct ? functionAct->shortcut().toString() : QString()));
+        QToolBar* mainBar = shapeWindow.findChild<QToolBar*>(QStringLiteral("MainToolBar"));
+        QToolButton* functionButton = shapeWindow.findChild<QToolButton*>(QStringLiteral("ToolBarFunctionButton"));
+        int functionButtonIndex = -1;
+        int fillButtonIndex = -1;
+        if (mainBar) {
+            const QList<QAction*> barActions = mainBar->actions();
+            for (int i = 0; i < barActions.size(); ++i) {
+                auto* widgetAction = qobject_cast<QWidgetAction*>(barActions.at(i));
+                QWidget* widget = widgetAction ? widgetAction->defaultWidget() : nullptr;
+                if (widget == functionButton) {
+                    functionButtonIndex = i;
+                }
+                if (widget == fillButton) {
+                    fillButtonIndex = i;
+                }
+            }
+        }
+        ctx.Check(functionButton && functionButtonIndex >= 0 && fillButtonIndex > functionButtonIndex,
+                  QStringLiteral("The toolbar puts the function button before the fill button"),
+                  QStringLiteral("function=%1 fill=%2").arg(functionButtonIndex).arg(fillButtonIndex));
+
         QAction* outlineAction = shapeWindow.findChild<QAction*>(QStringLiteral("BorderColorAction"));
         ctx.Check(outlineAction && outlineAction->text() == MWText("Border color…"),
                   QStringLiteral("The main window offers the border color action"));
