@@ -1,9 +1,11 @@
 #include "ui/mainwindow/MainWindowAppController.h"
 
+#include "app/CanvasDirectoryMigrator.h"
 #include "app/DockPanelController.h"
 #include "app/DocumentController.h"
 #include "app/I18n.h"
 #include "app/LogService.h"
+#include "app/PathUtils.h"
 #include "app/Settings.h"
 #include "canvas/CanvasView.h"
 #include "items/shapes/ShapeAbstractItem.h"
@@ -15,6 +17,7 @@
 #include <QAction>
 #include <QCoreApplication>
 #include <QDialog>
+#include <QDir>
 #include <QMenu>
 #include <QMessageBox>
 #include <QSignalBlocker>
@@ -76,6 +79,8 @@ void MainWindowAppController::ShowSettings()
     UiLanguage requestedLanguage = UiLanguageSetting();
     QString migrateFrom;
     QString migrateTo;
+    // 旧的恢复目录要在落盘前取：设置一保存，RecoveryDir() 就只剩新目录了。
+    const QString recoveryFrom = AppSettings::RecoveryDir();
     {
         SettingsDialog dialog(m_window->m_settings, m_window);
         if (dialog.exec() != QDialog::Accepted) {
@@ -89,6 +94,9 @@ void MainWindowAppController::ShowSettings()
             migrateTo = dialog.CanvasesDirectory();
         }
     }
+    // 空串就是默认目录：比较与搬家都按解析后的实际目录算。
+    const QString recoveryTo =
+        updated.recoveryDirectory.isEmpty() ? AppSettings::DefaultRecoveryDir() : updated.recoveryDirectory;
 
     // 对话框对象已经析构，再切换语言/重建动态文案，避免在已关闭的模态窗上重译。
     if (requestedLanguage != UiLanguageSetting()) {
@@ -128,8 +136,44 @@ void MainWindowAppController::ShowSettings()
         // 新目录先落盘再生效：中途取消确认时设置里已经是新目录，只是文件没搬。
         m_window->Document()->MigrateCanvasesDirectory(migrateFrom, migrateTo);
     }
+    // 换恢复目录后旧备份不会被再次扫描：当场问一次搬不搬，别让它们悄无声息地留在原处。
+    MigrateRecoveryDirectory(recoveryFrom, recoveryTo);
     m_window->UpdateStatusBar();
     m_window->statusBar()->showMessage(MainWindow::tr("Settings saved"), 3000);
+}
+
+void MainWindowAppController::MigrateRecoveryDirectory(const QString& fromDir, const QString& toDir)
+{
+    if (fromDir.isEmpty() || toDir.isEmpty() || PathUtils::SamePath(fromDir, toDir)) {
+        return;
+    }
+    const QDir from(fromDir);
+    // 只数成对的备份；旧目录里的其它东西不归这里管。
+    const int backups = from.exists() ? from.entryList({QStringLiteral("*.sbcanvas")}, QDir::Files).size() : 0;
+    if (backups == 0) {
+        return;
+    }
+    const QString nativeFrom = QDir::toNativeSeparators(fromDir);
+    const auto choice = QMessageBox::question(
+        m_window, MainWindow::tr("Recovery folder changed"),
+        MainWindow::tr("The old recovery folder still holds %1 backup(s). Move them into the new folder?\n\n%2")
+            .arg(backups)
+            .arg(nativeFrom),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
+    if (choice != QMessageBox::Yes) {
+        // 旧目录不再扫描：把位置说清楚，别让用户以为备份已经跟着走了。
+        QMessageBox::information(
+            m_window, MainWindow::tr("Recovery folder changed"),
+            MainWindow::tr("The backups stay where they are and will not be scanned again:\n%1").arg(nativeFrom));
+        return;
+    }
+    const CanvasDirectoryMigrator::Outcome outcome = CanvasDirectoryMigrator::MoveContents(fromDir, toDir);
+    if (outcome.failed > 0) {
+        QMessageBox::warning(m_window, MainWindow::tr("Recovery folder changed"),
+                             MainWindow::tr("%1 item(s) could not be moved and stay in the old folder:\n%2")
+                                 .arg(outcome.failed)
+                                 .arg(outcome.errors.join(QLatin1Char('\n'))));
+    }
 }
 
 void MainWindowAppController::ShowAbout()
