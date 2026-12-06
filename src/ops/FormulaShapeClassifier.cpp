@@ -26,42 +26,6 @@ QRectF BoxOf(const QVector<QPointF>& points)
     return box;
 }
 
-QVector<QPointF> Simplified(const QVector<QPointF>& points, qreal tolerance)
-{
-    if (points.size() < 3) {
-        return points;
-    }
-    QVector<QPointF> out;
-    QVector<QPair<int, int>> pending;
-    QVector<bool> keep(points.size(), false);
-    keep[0] = true;
-    keep[points.size() - 1] = true;
-    pending.append({0, points.size() - 1});
-    while (!pending.isEmpty()) {
-        const QPair<int, int> span = pending.takeLast();
-        qreal farthest = 0.0;
-        int index = -1;
-        for (int i = span.first + 1; i < span.second; ++i) {
-            const qreal distance = DistanceToSegment(points.at(i), points.at(span.first), points.at(span.second));
-            if (distance > farthest) {
-                farthest = distance;
-                index = i;
-            }
-        }
-        if (index >= 0 && farthest > tolerance) {
-            keep[index] = true;
-            pending.append({span.first, index});
-            pending.append({index, span.second});
-        }
-    }
-    for (int i = 0; i < points.size(); ++i) {
-        if (keep.at(i)) {
-            out.append(points.at(i));
-        }
-    }
-    return out;
-}
-
 // 闭合链的首尾几乎重合，算顶点前先去掉重复的末点。
 // 顶点靠转角找，而不是靠 RDP：闭环首尾同点会让 RDP 的弦退化，
 // 把起点附近的采样点误判成顶点。转角法对直线段上的等距采样天然免疫。

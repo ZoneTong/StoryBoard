@@ -73,15 +73,21 @@ CanvasDirectoryMigrator::Outcome CanvasDirectoryMigrator::MoveContents(const QSt
             continue;
         }
         if (info.isDir()) {
+            const int pathsBefore = outcome.movedRelativePaths.size();
             QStringList errors;
-            const bool ok =
+            const bool copied =
                 CopyTree(info.absoluteFilePath(), target, info.fileName(), &outcome.movedRelativePaths, &errors);
-            if (ok && QDir(info.absoluteFilePath()).removeRecursively()) {
+            if (copied && QDir(info.absoluteFilePath()).removeRecursively()) {
                 ++outcome.moved;
-            } else {
-                ++outcome.failed;
-                outcome.errors.append(info.fileName());
+                continue;
             }
+            // 目录搬一半最怕新旧两处并存：复制成功但源没删掉时撤掉副本、回滚路径表，整目录算失败。
+            if (copied) {
+                QDir(target).removeRecursively();
+            }
+            outcome.movedRelativePaths.resize(pathsBefore);
+            ++outcome.failed;
+            outcome.errors.append(info.fileName());
             continue;
         }
         if (QFileInfo::exists(target)) {

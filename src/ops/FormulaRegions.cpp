@@ -7,8 +7,8 @@
 
 namespace {
 
-// 面积过小的区域当作采样噪声：不足一平方公式单位（一格见方的 1/4096）就丢掉。
-constexpr qreal MIN_AREA = 1.0 / 4096.0;
+// 面积单位是平方像素：不足 1 px² 的碎块当作采样噪声丢掉。
+constexpr qreal MIN_AREA = 1.0;
 // 函数链点数有上限，逐对求交给一个够用的预算即可：用完就按"没有更多自交"收手。
 constexpr int MAX_PAIR_CHECKS = 4000000;
 

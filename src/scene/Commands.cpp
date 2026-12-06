@@ -85,6 +85,8 @@ QString PropertyLabel(PropertyKey key)
         return QStringLiteral("end arrow");
     case ItemProperty::NAME:
         return QStringLiteral("name");
+    case ItemProperty::REMARK:
+        return QStringLiteral("remark");
     case ItemProperty::LAYER:
         return QStringLiteral("layer");
     case ItemProperty::HEIGHT:

@@ -296,7 +296,7 @@ bool ParseDocument(const QString& text, const SampleOptions& options, QVector<Br
                    Issue* issue)
 {
     const QString normalized = NormalizeText(text);
-    Span whole{0, normalized.size()};
+    Span whole{0, int(normalized.size())};
     TrimSpan(normalized, &whole);
     if (whole.from >= whole.to) {
         FailIssue(issue, ErrorCode::SYNTAX, -1);
