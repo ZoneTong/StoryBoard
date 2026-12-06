@@ -1,7 +1,7 @@
 // 三条“只有把并发与多目录摆在一起才看得出来”的回归：
 // 1) 自动备份在途写盘被取消后必须自删，而且这页不能从此不再备份（审查 3）；
 // 2) 恢复目录要把配置文件同级与用户配置目录都扫一遍，按会话 id 去重（审查 8）；
-// 3) 路径同一性统一走 PathUtils，先去 ./.. 再比，平台决定大小写（审查 9）。
+// 3) 路径同一性统一走 PathUtils，先去 ./.. 再比，一律不区分大小写（标签口径，审查 9）。
 #include "app/AutoSaveService.h"
 #include "app/CanvasSession.h"
 #include "app/CanvasTabsController.h"
@@ -138,12 +138,9 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
                       .arg(PathUtils::SamePath(probe, other) ? 1 : 0));
 
         const QString upperCase = QDir(filesDir).filePath(QStringLiteral("PROBE.PNG"));
-        const bool insensitive = PathUtils::PathCaseSensitivity() == Qt::CaseInsensitive;
-        ctx.Check(PathUtils::SamePath(probe, upperCase) == insensitive,
-                  QStringLiteral("Path case sensitivity follows the platform"),
-                  QStringLiteral("insensitive=%1 same=%2")
-                      .arg(insensitive ? 1 : 0)
-                      .arg(PathUtils::SamePath(probe, upperCase) ? 1 : 0));
+        ctx.Check(PathUtils::PathCaseSensitivity() == Qt::CaseInsensitive && PathUtils::SamePath(probe, upperCase),
+                  QStringLiteral("Path identity ignores case so one canvas never opens twice"),
+                  QStringLiteral("same=%1").arg(PathUtils::SamePath(probe, upperCase) ? 1 : 0));
     }
 
     // 审查 8：候选目录的顺序与可写性，以及两个目录一起扫、按 id 去重。

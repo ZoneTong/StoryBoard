@@ -4,6 +4,7 @@
 #include "app/CanvasDirectoryMigrator.h"
 #include "app/CanvasSession.h"
 #include "app/CanvasTabsController.h"
+#include "app/FileOps.h"
 #include "app/LifecycleLog.h"
 #include "app/PathUtils.h"
 #include "app/Settings.h"
@@ -34,7 +35,6 @@
 #include <QMessageBox>
 #include <QObject>
 #include <QPushButton>
-#include <QSaveFile>
 #include <QStatusBar>
 #include <QTimer>
 #include <QUndoStack>
@@ -502,14 +502,11 @@ int DocumentController::RelocateCanvasPaths(const QString& fromDir, const QStrin
         return 0;
     }
     const QDir fromDirInfo(from);
-#ifdef Q_OS_WIN
-    constexpr Qt::CaseSensitivity PATH_CASE = Qt::CaseInsensitive;
-#else
-    constexpr Qt::CaseSensitivity PATH_CASE = Qt::CaseSensitive;
-#endif
+    // 大小写口径与 PathUtils::SamePath 一致：标签只认同一个画布，不信盘符/目录的大小写。
+    const Qt::CaseSensitivity PATH_CASE = PathUtils::PathCaseSensitivity();
     // 只有搬成功的条目才能改路径：失败项的文件仍在旧目录，路径跟着留下，
     // 否则按新路径保存会写到新目录的同名文件上（可能覆盖不相干的既有文件）。
-    auto wasMoved = [&fromDirInfo, &movedRelativePaths](const QString& absolute) {
+    auto wasMoved = [&fromDirInfo, &movedRelativePaths, PATH_CASE](const QString& absolute) {
         const QString relative = fromDirInfo.relativeFilePath(absolute);
         if (relative == QStringLiteral("..") || relative.startsWith(QStringLiteral("../"))) {
             return false;
@@ -711,16 +708,12 @@ bool DocumentController::SaveToFile(const QString& path)
     const QJsonDocument document(m_window->m_scene->ToJson());
     const QByteArray data = document.toJson(QJsonDocument::Indented);
 
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly)) {
-        ReportWarning(m_window, MainWindow::tr("Save canvas"),
-                      MainWindow::tr("Could not write the file:\n%1").arg(QDir::toNativeSeparators(path)));
-        return false;
-    }
-    file.write(data);
-    if (!file.commit()) {
-        ReportWarning(m_window, MainWindow::tr("Save canvas"),
-                      MainWindow::tr("Failed to save the canvas:\n%1").arg(QDir::toNativeSeparators(path)));
+    const FileOps::WriteOutcome outcome = FileOps::WriteFile(path, data);
+    if (outcome != FileOps::WriteOutcome::OK) {
+        const QString detail = outcome == FileOps::WriteOutcome::OPEN_FAILED
+                                   ? MainWindow::tr("Could not write the file:\n%1")
+                                   : MainWindow::tr("Failed to save the canvas:\n%1");
+        ReportWarning(m_window, MainWindow::tr("Save canvas"), detail.arg(QDir::toNativeSeparators(path)));
         return false;
     }
 
@@ -821,16 +814,12 @@ void DocumentController::ExportCustomShape()
     root.insert(QStringLiteral("activeLayer"), 1);
     root.insert(QStringLiteral("items"), shifted);
 
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly)) {
+    const FileOps::WriteOutcome outcome = FileOps::WriteFile(path, QJsonDocument(root).toJson(QJsonDocument::Indented));
+    if (outcome != FileOps::WriteOutcome::OK) {
         ReportWarning(m_window, MainWindow::tr("Export custom shape"),
-                      MainWindow::tr("Could not write the file:\n%1").arg(QDir::toNativeSeparators(path)));
-        return;
-    }
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
-    if (!file.commit()) {
-        ReportWarning(m_window, MainWindow::tr("Export custom shape"),
-                      MainWindow::tr("Failed to save the file:\n%1").arg(QDir::toNativeSeparators(path)));
+                      (outcome == FileOps::WriteOutcome::OPEN_FAILED ? MainWindow::tr("Could not write the file:\n%1")
+                                                                     : MainWindow::tr("Failed to save the file:\n%1"))
+                          .arg(QDir::toNativeSeparators(path)));
         return;
     }
 
@@ -859,16 +848,13 @@ void DocumentController::ExportExcalidraw()
 
     QStringList notes;
     const QJsonObject scene = Excalidraw::StoryBoardToScene(m_window->m_scene->ToJson(), &notes);
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly)) {
+    const FileOps::WriteOutcome outcome =
+        FileOps::WriteFile(path, QJsonDocument(scene).toJson(QJsonDocument::Indented));
+    if (outcome != FileOps::WriteOutcome::OK) {
         ReportWarning(m_window, MainWindow::tr("Export Excalidraw"),
-                      MainWindow::tr("Could not write the file:\n%1").arg(QDir::toNativeSeparators(path)));
-        return;
-    }
-    file.write(QJsonDocument(scene).toJson(QJsonDocument::Indented));
-    if (!file.commit()) {
-        ReportWarning(m_window, MainWindow::tr("Export Excalidraw"),
-                      MainWindow::tr("Failed to save the file:\n%1").arg(QDir::toNativeSeparators(path)));
+                      (outcome == FileOps::WriteOutcome::OPEN_FAILED ? MainWindow::tr("Could not write the file:\n%1")
+                                                                     : MainWindow::tr("Failed to save the file:\n%1"))
+                          .arg(QDir::toNativeSeparators(path)));
         return;
     }
 

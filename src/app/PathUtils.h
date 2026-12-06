@@ -8,7 +8,8 @@
 
 // 路径同一性的统一口径：打开画布去重、最近文件、画布目录迁移都走这里。
 // 先尽力取 canonical（顺带解析符号链接与 ./..）；文件还不存在时退回“绝对路径 + cleanPath”。
-// Windows 与 macOS 的文件系统默认大小写不敏感，比较时忽略大小写；Linux 区分。
+// 比较一律不区分大小写：标签只认「同一个画布」，D:/Work/A.sbcanvas 与 d:/work/a.sbcanvas
+// 必须是同一页，不能因为盘符或目录大小写不同就开出第二个标签。
 namespace PathUtils {
 
 // 用户数据根目录：配置、日志、恢复目录都挂在它下面。
@@ -28,11 +29,7 @@ inline QString UserDataDirectory()
 
 inline Qt::CaseSensitivity PathCaseSensitivity()
 {
-#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     return Qt::CaseInsensitive;
-#else
-    return Qt::CaseSensitive;
-#endif
 }
 
 // 归一化后的绝对路径；空输入返回空串。
