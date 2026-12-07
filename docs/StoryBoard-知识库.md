@@ -1,7 +1,7 @@
 # StoryBoard 知识库
 
 > 本文档随仓库入库维护（`.gitignore` 不再忽略），是长期协作知识库；采用固定文件名，便于 git 历史连续。
-> 基线：代码提交 `1715c1a`（其后没有源码变更）；版本 0.5.0。
+> 基线：代码提交 `0292e46`（其后没有源码变更）；版本 0.5.0。
 > 修改时间：2026-12-07 23:29
 
 ## 1. 项目概览
@@ -19,13 +19,13 @@
 | src/app | 启动、设置、日志、自动备份、标签页 / 文档 / 全屏 / 停靠 / 快捷键控制器 | 38 | 7 516 |
 | src/scene | CanvasScene：图元集合、图层、分组、层内叠放、序列化、撤销命令 | 30 | 8 569 |
 | src/canvas | CanvasView 与画布交互控制器族 | 30 | 4 599 |
-| src/items | CanvasItem 基类，下分 shapes / lines / text / polygon / properties / geometry | 120 | 12 494 |
+| src/items | CanvasItem 基类，下分 shapes / lines / text / polygon / properties / geometry | 118 | 12 494 |
 | src/ui | MainWindow、面板、对话框、图标、builder、widgets | 106 | 16 701 |
 | src/io | Excalidraw 往返、图片导入导出、内嵌图片压缩、自定义图形模板 | 24 | 3 397 |
 | src/ops | 布尔运算、区域合并、对齐、按线分割、函数公式解析 / 采样 / 识别 | 29 | 4 877 |
 | src/lineart | 图片线稿化流水线与参数对话框 | 16 | 1 471 |
 | src/selftest | 自检上下文与按功能分组用例 | 75 | 21 664 |
-| **合计** | | **468** | **81 288** |
+| **合计** | | **466** | **81 288** |
 
 其他：`resources/` 图标与 qrc、`translations/` 手工维护 `storyboard_zh.ts` + 预编 `qtbase_zh_CN.qm`、`scripts/` 检查与打包脚本、`examples/` 示例画布与 25 个儿童简笔画模板、`tools/` 线稿相似度比对与外壳探测、`docs/` 截图与本知识库（方案文档不入库）。
 
@@ -62,7 +62,7 @@ main.cpp / AppStartup
 ### 4.2 图元体系（src/items）
 
 - **CanvasItem（QGraphicsObject）**是所有图元基类，带稳定 uid；几何辅助在 `CanvasItemGeometry.*` / `ItemPlacement` / `ItemStack`；遍历走 `CanvasItemVisitor` 双分派。
-- **图形（shapes/）**：`ShapeAbstractItem` 抽象基类 + 按图形各成类（Rectangle、Ellipse、Triangle、Hexagon、Star、Star4、Hexagram、Heart、FlagWave、Scroll、Cube、Cylinder、Diamond、Parallelogram 家族、DoubleArrow、Callout、Sector 等），工厂在 `ShapeFactory`。`ShapeType` 枚举（`ShapeAbstractItem.h`）共 **18 个值**，分布是：**15 个**进「常见图形」菜单顺位（`menuOrder` ≥ 0）；`RECTANGLE`、`CUBE` 的 `menuOrder = -1`（直角矩形与立方体已退出菜单，类型与组合插入逻辑保留，矩形还是未知 shapeType 的兜底类型）；`POLYGON` 没有工厂条目，仅为 `shapeType()` 占位（布尔 / 闭合产物无内置轮廓）。空心箭头 `ARROW` 已整型撤除（与直线箭头预置项职责重叠），**不做老文件兼容**：旧画布里 `shapeType: "arrow"` 会按未知类型退化成矩形。落盘一律用字符串（如 `hexagon`、`scroll`，旧 `flag_curl` 兼容读入），枚举值只影响内存序——**插在语义位置而非追加末尾是硬规矩**；菜单顺序只有 `menuOrder` 一个来源（`ShapeMeta::AllTypes`），工具栏与菜单共用。
+- **图形（shapes/）**：`ShapeAbstractItem` 抽象基类 + 按图形各成类（Rectangle、Ellipse、Triangle、Hexagon、Star、Star4、Hexagram、Heart、FlagWave、Scroll、Cylinder、Diamond、Parallelogram 家族、DoubleArrow、Callout、Sector 等），工厂在 `ShapeFactory`。`ShapeType` 枚举（`ShapeAbstractItem.h`）共 **17 个值**，分布是：**15 个**进「常见图形」菜单顺位（`menuOrder` ≥ 0），工厂 **16 条**条目；`RECTANGLE` 的 `menuOrder = -1`（直角矩形已退出菜单，类型保留，它是未知 shapeType 的兜底类型，也仍在函数识别等内部路径使用）；`POLYGON` 没有工厂条目，仅为 `shapeType()` 占位（布尔 / 闭合产物无内置轮廓）。空心箭头 `ARROW` 与立方体 `CUBE` 都已整型撤除，**不做老文件兼容**：旧画布里 `shapeType: "arrow"` / `"cube"` 会按未知类型退化成矩形。落盘一律用字符串（如 `hexagon`、`scroll`，旧 `flag_curl` 兼容读入），枚举值只影响内存序——**插在语义位置而非追加末尾是硬规矩**；菜单顺序只有 `menuOrder` 一个来源（`ShapeMeta::AllTypes`），工具栏与菜单共用。
 - **线条（lines/）**：LineAbstractItem 基类 + StraightLine、Curve、Arc、Angle、Sine（正弦波）；花括号已改为曲线图元，不占 ShapeType。端点吸附 / 绑定逻辑下沉在 LineAbstractItem。
 - **多边形（polygon/）**：PolygonItem 专指布尔运算 / 闭合笔画的合并产物；`PolygonAccess` 提供访问入口；顶点可用旋钮逐个拖（VertexAngleKnob 挑较尖拐点、留足间距，与缩放方块重叠时优先认顶点）。
 - **文字（text/）**：TextItem 支持容器绑定折行、下划线 / 删除线、对齐、竖排；没有正文的文字图元不允许存在；`T` 在光标处内联输入（无文字模式）。
@@ -101,7 +101,7 @@ main.cpp / AppStartup
 ## 6. 自检体系（src/selftest）
 
 - 入口登记在 `selftest/core/SelftestEntries.h`（73 个 Run* 入口），按功能分目录：core、items、layers、lineart、groups、merge、properties、scene、ui；调用顺序与历史自检断言顺序一致，段内依赖前序段场景状态。
-- 运行：`QT_QPA_PLATFORM=offscreen ./build/bin/$APP --self-test build/selftest.txt`，`SUMMARY` 行给通过 / 失败数；全部通过时 `0 failed`。共 1646 条：无 ACL 干扰的环境应 0 失败；本机仓库目录因平台 ACL 必带 15 条删除 / 移动 / 恢复类失败（2026-12-07 实测 `1631 passed, 15 failed`，首条「工作目录允许删文件」必现，其余随之为连锁）。报告是边跑边写，读到 `SUMMARY` 才算跑完。
+- 运行：`QT_QPA_PLATFORM=offscreen ./build/bin/$APP --self-test build/selftest.txt`，`SUMMARY` 行给通过 / 失败数；全部通过时 `0 failed`。共 1641 条：无 ACL 干扰的环境应 0 失败；本机仓库目录因平台 ACL 必带 15 条删除 / 移动 / 恢复类失败（2026-12-07 实测 `1626 passed, 15 failed`，首条「工作目录允许删文件」必现，其余随之为连锁）。报告是边跑边写，读到 `SUMMARY` 才算跑完；自检进程会占住 `bin/StoryBoard.exe`，跑完再编译才不会 Permission denied。
 - 用例取舍：界面只验按钮 / 图标 / 菜单显隐与图元互动显示；其余验编辑操作本身；翻译只审齐全性；纯布局尺寸、控件规格与顺序类断言不进自检；用例与期望值全英文化，期望值走运行时翻译。
 - 注意：自检用户目录指到工作目录，不写真实配置与恢复目录；勿用 `STORYBOARD_CONFIG` 隔离（破坏配置类用例）；Windows offscreen 偶发 0xC0000005，重跑即好。
 
@@ -134,10 +134,11 @@ main.cpp / AppStartup
   - 验证结果：`--clean-first` 全量重建 0 warning / 0 error；offscreen 自检 1631 passed / 0 failed；clang-format 18.1.8 dry-run 与 naming-check 均通过。
 - **`c12ce3c` 撤除空心箭头类型 `ARROW`（本轮）**：enum 值、`ArrowItem` 类、`ShapeFactory` 条目、`ShapePathBuilder::ArrowPath`、`ShapePainter` / `ShapeHitGeometry` 的 ARROW 特判、图形名称一并删除（工厂条目 18 → 17、枚举 19 → 18）；演示场景两支箭头改为「直线 + 开口箭头」（`StraightLineItem` + `ArrowStyle::OPEN_ARROW`），`examples/demo-canvas.sbcanvas` 按当前场景重新生成。**不做老文件兼容**：旧 `shapeType: "arrow"` 读入按未知类型退化为矩形（`ShapeMeta::TypeFromString` 兜底）。
   - 验证结果：全量重建 0 warning / 0 error；offscreen 自检 1635 passed / 12 failed，失败项与改动前的旧二进制逐条一致（全部是删除 / 移动 / 恢复目录类用例），根因是本机仓库目录带 `Everyone:(DENY)(DC)` 的 ACL，应用进程删子项不生效，与代码无关；clang-format dry-run、naming-check、`check-translation-coverage.py`（missing 0 / absent 0 / 上下文错配 0）均通过。
-- **本轮菜单与快捷键收敛（`1715c1a`）**：直角矩形、45° 直角三角形预置项、立方体从「常见图形」撤出——矩形与立方体只把 `menuOrder` 置 -1（类型与组合插入逻辑保留，矩形仍是未知类型兜底），圆角矩形预置项独立排在菜单首位、工具栏同位置补一枚按钮；插入文字 `T` → `Ctrl+T`；插入菜单「函数…」改名「插入函数」。自检同步：菜单预置项顺序、工具栏按钮数（19 内建 + 3 预置）、语言切换首项、形状画布条目数（15 + 1 个矩形）。
+- **本轮整型删除立方体（`0292e46`）**：`ShapeType::CUBE`、`CubeItem`、`ShapePathBuilder::CubePath`、工厂条目与插入控制器里的三面组合分支一并撤除，圆柱体（`InsertCompositeShape` 的另一条分支）保留；译文删 `Cube` / `Cube top` / `Cube left` / `Cube right`；自检删掉立方体三条分组与两条缝合几何用例，圆柱体用例改为独占窗口（条目 2–5 号由 3 起算改为 0 起算）。旧画布 `shapeType: "cube"` 不兼容，按未知类型兜底成矩形。
+- **本轮菜单与快捷键收敛（`1715c1a`）**：直角矩形、45° 直角三角形预置项、立方体从「常见图形」撤出——矩形与立方体只把 `menuOrder` 置 -1（立方体随后在 `0292e46` 整型撤除；矩形仍是未知类型兜底），圆角矩形预置项独立排在菜单首位、工具栏同位置补一枚按钮；插入文字 `T` → `Ctrl+T`；插入菜单「函数…」改名「插入函数」。自检同步：菜单预置项顺序、工具栏按钮数（19 内建 + 3 预置）、语言切换首项、形状画布条目数（15 + 1 个矩形）。
 - **本机环境坑（自检相关）**：① 仓库树（含 `build/`、`examples/`）带平台 ACL：应用进程**无法在 `examples/` 里写文件**，`--demo-canvas` 要先写到 `build/` 再拷回；② PowerShell 用 `&` 或 `Start-Process -Wait` 都必须确认进程真正结束，两个自检并发共用一个工作目录会把删除 / 移动 / 恢复类用例踩成假失败；③ 传给 `--self-test` 的报告路径若在仓库外（如 `D:\temp`），进程会异常走到导出模式，报告落不下来——报告路径放仓库 `build\` 内。
 - **遗留注意**：ItemByUid 线性查找在千级图元下会掉帧（历史分析遗留，批量路径已用名称与高度索引）；GUI 运行期行为未在无头环境复验；本机增量构建被打断后可能残留 0 字节 `.obj` 导致链接报 “member ... is not an object”，删掉该 `.obj` 重编即可。
-- **本文档的核对方式**：结构与数字均以本机 `src/` 实测为准（控制器 13 个、friend 17 处、`ShapeType` 18 个值 / 菜单 15 项、`CanvasScene` 12 个分片 TU、`QUndoCommand` 21 类、自检入口 73 个、自检 1646 条：1631 通过 + 15 条环境性失败），README 的功能与命令行表述已同源核对（6px 闭合、300 步撤销、128 格 / 2048 点 / 16 段、预览 10%–400% 且 100% 为 2 格宽、`Ctrl+F` 插入函数、`Ctrl+T` 插入文字）；改代码后需重新核对。
+- **本文档的核对方式**：结构与数字均以本机 `src/` 实测为准（控制器 13 个、friend 17 处、`ShapeType` 17 个值 / 工厂 16 条 / 菜单 15 项、`CanvasScene` 12 个分片 TU、`QUndoCommand` 21 类、自检入口 73 个、自检 1641 条：1626 通过 + 15 条环境性失败），README 的功能与命令行表述已同源核对（6px 闭合、300 步撤销、128 格 / 2048 点 / 16 段、预览 10%–400% 且 100% 为 2 格宽、`Ctrl+F` 插入函数、`Ctrl+T` 插入文字）；改代码后需重新核对。
 
 ## 9. 工具链与开发约定
 
