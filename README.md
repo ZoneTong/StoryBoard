@@ -225,7 +225,7 @@ StoryBoard/
 ├─ scripts/         命名检查、译文对账、便携打包、worktree 辅助
 ├─ examples/        示例画布与自定义图形模板
 ├─ tools/           线稿相似度比对与外壳探测
-└─ docs/            README 截图
+└─ docs/           README 截图与知识库
 ```
 
 ## 已知限制
