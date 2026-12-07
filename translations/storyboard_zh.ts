@@ -2984,17 +2984,17 @@ In edit mode, items on visible, unlocked layers can be edited</source>
         <translation>恢复目录已更改</translation>
     </message><message>
         <location filename="../src/ui/mainwindow/MainWindowAppController.cpp" line="159"/>
-        <source>The old recovery folder still holds %1 backup(s). Move them into the new folder?
+        <source>The old recovery folder still holds %1 item(s). Move everything from it into the new folder?
 
 %2</source>
-        <translation>旧恢复目录里还有 %1 份备份，要搬到新目录吗？
+        <translation>旧恢复目录里还有 %1 项内容，要把它们全部搬到新目录吗？
 
 %2</translation>
     </message><message>
         <location filename="../src/ui/mainwindow/MainWindowAppController.cpp" line="167"/>
-        <source>The backups stay where they are and will not be scanned again:
+        <source>Nothing was moved. The old folder stays as it is and will not be scanned again:
 %1</source>
-        <translation>备份留在原处，之后不会再被扫描：
+        <translation>没有搬任何内容，旧目录保持原样，之后不会再被扫描：
 %1</translation>
     </message><message>
         <location filename="../src/ui/mainwindow/MainWindowAppController.cpp" line="173"/>

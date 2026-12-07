@@ -148,23 +148,27 @@ void MainWindowAppController::MigrateRecoveryDirectory(const QString& fromDir, c
         return;
     }
     const QDir from(fromDir);
-    // 只数成对的备份；旧目录里的其它东西不归这里管。
-    const int backups = from.exists() ? from.entryList({QStringLiteral("*.sbcanvas")}, QDir::Files).size() : 0;
-    if (backups == 0) {
+    // 搬的是旧目录里的全部条目（含子目录与其它文件），提示里按实际条目数如实说，不拿备份数冒充。
+    const int entries =
+        from.exists() ? from.entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System).size()
+                      : 0;
+    if (entries == 0) {
         return;
     }
     const QString nativeFrom = QDir::toNativeSeparators(fromDir);
     const auto choice = QMessageBox::question(
         m_window, MainWindow::tr("Recovery folder changed"),
-        MainWindow::tr("The old recovery folder still holds %1 backup(s). Move them into the new folder?\n\n%2")
-            .arg(backups)
+        MainWindow::tr("The old recovery folder still holds %1 item(s). Move everything from it into the new "
+                       "folder?\n\n%2")
+            .arg(entries)
             .arg(nativeFrom),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
     if (choice != QMessageBox::Yes) {
-        // 旧目录不再扫描：把位置说清楚，别让用户以为备份已经跟着走了。
+        // 旧目录不再扫描：把位置说清楚，别让用户以为内容已经跟着走了。
         QMessageBox::information(
             m_window, MainWindow::tr("Recovery folder changed"),
-            MainWindow::tr("The backups stay where they are and will not be scanned again:\n%1").arg(nativeFrom));
+            MainWindow::tr("Nothing was moved. The old folder stays as it is and will not be scanned again:\n%1")
+                .arg(nativeFrom));
         return;
     }
     const CanvasDirectoryMigrator::Outcome outcome = CanvasDirectoryMigrator::MoveContents(fromDir, toDir);
