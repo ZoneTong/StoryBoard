@@ -14,7 +14,6 @@
 #include "items/lines/SineItem.h"
 #include "items/lines/StraightLineItem.h"
 #include "items/polygon/PolygonItem.h"
-#include "items/shapes/ParallelogramAbstractItem.h"
 #include "items/shapes/ShapeAbstractItem.h"
 #include "items/shapes/ShapeFactory.h"
 #include "items/text/TextItem.h"
@@ -170,8 +169,8 @@ void MainWindowInsertController::InsertShape(ShapeType type, qreal triangleAngle
         m_window->SetToolMode(ToolMode::EDIT);
     }
 
-    // 需求 4/5：立方体与圆柱体插入即分组，走组合面图元的专用通道。
-    if (type == ShapeType::CUBE || type == ShapeType::CYLINDER) {
+    // 需求 30：圆柱体插入即分组，走组合面图元的专用通道。
+    if (type == ShapeType::CYLINDER) {
         InsertCompositeShape(type);
         return;
     }
@@ -304,29 +303,6 @@ void MainWindowInsertController::InsertCompositeShape(ShapeType type)
     const QColor fill = m_window->m_fillColor.isValid() ? m_window->m_fillColor : stroke;
     const FillStyle fillStyle = filled ? m_window->m_fillStyle : FillStyle::NONE;
 
-    // 需求 9：立方体的三个面都是平行四边形图元本体（默认 60° 内角），
-    // 靠各自的旋转角摆放成等轴测，不再用自定义轮廓冒充斜置的菱形。
-    auto makeFace = [&stroke, &fill, fillStyle, width, this](const QString& name, const QPointF& center,
-                                                             const QSizeF& faceSize, qreal rotation,
-                                                             qreal interiorAngle = 60.0) {
-        auto* face = ShapeFactory::Create(ShapeType::PARALLELOGRAM);
-        // 名字走图元名：customName 只留给真正的自定义轮廓，类型仍显示「平行四边形」。
-        face->SetName(name);
-        face->SetStyle(stroke, fill, width);
-        face->SetFillStyle(fillStyle);
-        // 需求 1：组内各面同样沿用工具栏描线样式。
-        face->SetStrokeStyle(m_window->m_strokeStyle);
-        // 先定内角再定内容框：SetParallelogramAngle 会按“底边长度不变”重算框宽，
-        // 反过来会把三面共享的边长改掉、缝隙随之裂开。
-        if (auto* parallelogram = dynamic_cast<ParallelogramAbstractItem*>(face)) {
-            parallelogram->SetParallelogramAngle(interiorAngle);
-        }
-        face->SetContentSize(faceSize);
-        face->setPos(center - QPointF(faceSize.width() / 2.0, faceSize.height() / 2.0));
-        face->SetRotationAngle(rotation);
-        return face;
-    };
-
     const QRectF canvas = m_window->m_scene->CanvasRect();
     QSizeF size = DefaultShapeSize(type);
     const qreal fitScale = qMin<qreal>(1.0, qMin(canvas.width() * 0.72 / qMax<qreal>(1.0, size.width()),
@@ -337,65 +313,46 @@ void MainWindowInsertController::InsertCompositeShape(ShapeType type)
     const QPointF topLeft = center - QPointF(size.width() / 2.0, size.height() / 2.0);
 
     QList<CanvasItem*> faces;
-    if (type == ShapeType::CUBE) {
-        // 需求 9：等轴测立方体 = 三个平行四边形图元的组，每个面都是平行四边形本体本身：
-        // 顶面 60° / 旋转 30°，左面 60° / 旋转 90°，右面 120° / 旋转 90°（右面是 60° 面的镜像，
-        // 用 120° 内角 + 90° 旋转表示，与左面同角度、顶点完全共享）。
-        // 单一边长 s 生成共享顶点：内容框 W = 1.732s、H = 2s（默认 128 框 → s = 64），
-        // 三个面是与中心 O 相连的三个菱形，尺寸 (1.5s, 0.866s)、内角 60°，拉伸后仍无缝。
-        const qreal s = size.height() / 2.0;
-        const qreal boxW = 1.7320508 * s;
-        const qreal boxH = 2.0 * s;
-        const QSizeF faceSize(boxW * 0.8660254, boxH * 0.4330127);
-        const QPointF origin = center - QPointF(boxW / 2.0, boxH / 2.0);
-        const qreal cx = origin.x() + boxW / 2.0;
-        const qreal cy = origin.y() + boxH / 2.0;
-        faces.append(makeFace(MainWindow::tr("Cube top"), QPointF(cx, cy - 0.5 * s), faceSize, 30.0));
-        faces.append(makeFace(MainWindow::tr("Cube left"), QPointF(cx - 0.4330127 * s, cy + 0.25 * s), faceSize, 90.0));
-        faces.append(
-            makeFace(MainWindow::tr("Cube right"), QPointF(cx + 0.4330127 * s, cy + 0.25 * s), faceSize, 90.0, 120.0));
-    } else {
-        // 需求 30：圆柱体 = 一个有面积的多边形柱身 + 顶椭圆；先加柱身再加椭圆，
-        // 层内高度递增，椭圆因此叠在多边形之上。
-        const qreal w = size.width();
-        const qreal h = size.height();
-        const qreal ry = qMin(h * 0.16, w * 0.30);
+    // 需求 30：圆柱体 = 一个有面积的多边形柱身 + 顶椭圆；先加柱身再加椭圆，
+    // 层内高度递增，椭圆因此叠在多边形之上。
+    const qreal w = size.width();
+    const qreal h = size.height();
+    const qreal ry = qMin(h * 0.16, w * 0.30);
 
-        const qreal bodyH = h - ry;
-        const QRectF bodyRect(topLeft + QPointF(0.0, ry), QSizeF(w, bodyH));
-        QPainterPath body;
-        const qreal cy = (h - 2.0 * ry) / bodyH;
-        const qreal ryUnit = ry / bodyH;
-        // 柱身顶边取顶椭圆的下半弧，不再画横穿椭圆中心的弦。
-        const QRectF topUnit(0.0, -ryUnit, 1.0, ryUnit * 2.0);
-        body.arcMoveTo(topUnit, 180.0);
-        body.arcTo(topUnit, 180.0, -180.0);
-        body.lineTo(1.0, cy);
-        body.arcTo(QRectF(0.0, cy - ryUnit, 1.0, ryUnit * 2.0), 0.0, -180.0);
-        body.closeSubpath();
-        QTransform toScene;
-        toScene.translate(bodyRect.left(), bodyRect.top());
-        toScene.scale(bodyRect.width(), bodyRect.height());
+    const qreal bodyH = h - ry;
+    const QRectF bodyRect(topLeft + QPointF(0.0, ry), QSizeF(w, bodyH));
+    QPainterPath body;
+    const qreal cy = (h - 2.0 * ry) / bodyH;
+    const qreal ryUnit = ry / bodyH;
+    // 柱身顶边取顶椭圆的下半弧，不再画横穿椭圆中心的弦。
+    const QRectF topUnit(0.0, -ryUnit, 1.0, ryUnit * 2.0);
+    body.arcMoveTo(topUnit, 180.0);
+    body.arcTo(topUnit, 180.0, -180.0);
+    body.lineTo(1.0, cy);
+    body.arcTo(QRectF(0.0, cy - ryUnit, 1.0, ryUnit * 2.0), 0.0, -180.0);
+    body.closeSubpath();
+    QTransform toScene;
+    toScene.translate(bodyRect.left(), bodyRect.top());
+    toScene.scale(bodyRect.width(), bodyRect.height());
 
-        PolygonItem::Layer bodyLayer;
-        bodyLayer.path = toScene.map(body);
-        bodyLayer.fill = filled ? fill : QColor(Qt::transparent);
-        bodyLayer.stroke = stroke;
-        bodyLayer.strokeWidth = width;
-        bodyLayer.filled = true;
-        bodyLayer.role = PolygonItem::LayerRole::FILLED_AREA;
-        auto* bodyItem = new PolygonItem(QList<PolygonItem::Layer>{bodyLayer}, fillStyle, m_window->m_strokeStyle);
-        bodyItem->SetName(MainWindow::tr("Cylinder body"));
-        faces.append(bodyItem);
+    PolygonItem::Layer bodyLayer;
+    bodyLayer.path = toScene.map(body);
+    bodyLayer.fill = filled ? fill : QColor(Qt::transparent);
+    bodyLayer.stroke = stroke;
+    bodyLayer.strokeWidth = width;
+    bodyLayer.filled = true;
+    bodyLayer.role = PolygonItem::LayerRole::FILLED_AREA;
+    auto* bodyItem = new PolygonItem(QList<PolygonItem::Layer>{bodyLayer}, fillStyle, m_window->m_strokeStyle);
+    bodyItem->SetName(MainWindow::tr("Cylinder body"));
+    faces.append(bodyItem);
 
-        auto* top = ShapeFactory::Create(ShapeType::ELLIPSE);
-        top->SetStyle(stroke, fill, width);
-        top->SetFillStyle(fillStyle);
-        top->SetStrokeStyle(m_window->m_strokeStyle);
-        top->setPos(topLeft);
-        top->SetContentSize(QSizeF(w, ry * 2.0));
-        faces.append(top);
-    }
+    auto* top = ShapeFactory::Create(ShapeType::ELLIPSE);
+    top->SetStyle(stroke, fill, width);
+    top->SetFillStyle(fillStyle);
+    top->SetStrokeStyle(m_window->m_strokeStyle);
+    top->setPos(topLeft);
+    top->SetContentSize(QSizeF(w, ry * 2.0));
+    faces.append(top);
 
     for (CanvasItem* face : std::as_const(faces)) {
         face->SetRemark(MainWindow::tr("Inserted: %1").arg(ShapeTypes::Name(type)));

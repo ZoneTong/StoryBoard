@@ -1,7 +1,6 @@
 #pragma once
 // 便于测试与工具代码一次性拿到全部图形类。
 #include "items/shapes/CalloutItem.h"
-#include "items/shapes/CubeItem.h"
 #include "items/shapes/CylinderItem.h"
 #include "items/shapes/DiamondItem.h"
 #include "items/shapes/DoubleArrowItem.h"

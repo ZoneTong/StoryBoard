@@ -41,7 +41,7 @@ QJsonObject ShapeAbstractItem::ToJson() const
     WriteFillJson(json);
     json.insert(QStringLiteral("cornerRadius"), m_cornerRadius);
     // 需求 30：自定义轮廓不再一律写成 "custom"（旧版读回会退化成矩形），真实
-    // 类型照常写进 shapeType；名字与轮廓单独存，只有名字的图元（立方体顶面）
+    // 类型照常写进 shapeType；名字与轮廓单独存，只有名字的图元（圆柱体顶面）
     // 也能在重开后保留名称。
     if (!m_customName.isEmpty()) {
         json.insert(QStringLiteral("customName"), m_customName);
@@ -71,7 +71,7 @@ void ShapeAbstractItem::FromJson(const QJsonObject& json)
         if (legacyRounded) {
             forceRoundedCorner = true;
         }
-        // 需求 30：新文件把自定义轮廓挂在真实类型上（立方体的菱形面），
+        // 需求 30：新文件把自定义轮廓挂在真实类型上（圆柱体柱身），
         // 旧文件仍是 "custom" + 矩形底层。
         const QString customName = json.value(QStringLiteral("customName")).toString();
         if (!customName.isEmpty()) {

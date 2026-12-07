@@ -112,7 +112,7 @@ void selftest::RunShapeItemTests(Context& ctx)
 
     const QList<ShapeType> menuShapeTypes = AllShapeTypes();
     // 菱形已是独立类型（DiamondItem，派生自平行四边形）；正六边形由 HexagonItem 提供。
-    // 空心箭头已撤除、直角矩形与立方体退出菜单，常见图形保持 15 种。
+    // 空心箭头已撤除、直角矩形退出菜单，常见图形保持 15 种。
     ctx.Check(menuShapeTypes.size() == 15,
               QStringLiteral("15 filled shape types (line/arc/sine folded into the curve family)"),
               QStringLiteral("count=%1").arg(menuShapeTypes.size()));

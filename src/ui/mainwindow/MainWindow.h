@@ -167,7 +167,7 @@ class MainWindow : public QMainWindow {
     // 画笔颜色 / 宽度的全局状态入口：面板、工具栏、全屏栏与自检都经此设置。
     void SetBrushColor(const QColor& color, bool remember);
     void SetBrushWidthUi(int width);
-    // 插入常见图形；自检需要直接驱动插入流程（含立方体 / 圆柱体的组合面插入）。
+    // 插入常见图形；自检需要直接驱动插入流程（含圆柱体的组合面插入）。
     void InsertShape(ShapeType type, qreal triangleAngle1 = -1.0, qreal triangleAngle2 = -1.0, qreal cornerRatio = 0.0);
     // 线条插入入口：直线 / 弧线 / 正弦都不是形状类型，按形态分派。
     void InsertCurve(LineGlyph glyph, ArrowStyle startArrow = ArrowStyle::NONE, ArrowStyle endArrow = ArrowStyle::NONE);

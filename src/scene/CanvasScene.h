@@ -152,7 +152,7 @@ class CanvasScene : public QGraphicsScene {
     QHash<int, int> GroupParents() const { return m_groups.Parents(); }
     void ApplyGroupParents(const QHash<int, int>& parents);
     void ApplyGroupIds(const QList<CanvasItem*>& items, const QList<int>& groupIds);
-    // 插入即成组（立方体 / 圆柱体的面图元）：给 items 分配新组号并落组，
+    // 插入即成组（圆柱体的面图元）：给 items 分配新组号并落组，
     // 不占撤销记录——插入本身的 addItemsWithUndo 已经是一条撤销。
     // reason 非空时写出失败原因；失败时返回 0 且不改动 items。
     // nameBase 非空时以其为组名 base 补后缀；为空时按“组 N”自动编号。

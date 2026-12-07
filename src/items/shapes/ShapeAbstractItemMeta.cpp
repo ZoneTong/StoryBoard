@@ -56,8 +56,6 @@ QString Name(ShapeType type)
         return ShapeAbstractItem::tr("Wavy flag");
     case ShapeType::SCROLL:
         return ShapeAbstractItem::tr("Scroll");
-    case ShapeType::CUBE:
-        return ShapeAbstractItem::tr("Cube");
     case ShapeType::CYLINDER:
         return ShapeAbstractItem::tr("Cylinder");
     case ShapeType::PARALLELOGRAM:

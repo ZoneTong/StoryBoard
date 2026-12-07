@@ -33,7 +33,7 @@ enum class ShapeType {
     FLAG_WAVE,
     // 卷形旗帜已替换为卷轴（需求 3），序列化字符串沿用新名 scroll，旧文件 flag_curl 兼容读入。
     SCROLL,
-    CUBE,
+    // 立方体（等轴测三面组）已整型撤除；旧画布里的 cube 不再兼容，按未知类型兜底成矩形。
     CYLINDER,
     // 需求 9：平行四边形（左下内角可编辑，默认 60°）。
     PARALLELOGRAM,

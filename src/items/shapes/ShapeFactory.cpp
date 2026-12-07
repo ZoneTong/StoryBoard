@@ -1,7 +1,6 @@
 #include "items/shapes/ShapeFactory.h"
 
 #include "items/shapes/CalloutItem.h"
-#include "items/shapes/CubeItem.h"
 #include "items/shapes/CylinderItem.h"
 #include "items/shapes/DiamondItem.h"
 #include "items/shapes/DoubleArrowItem.h"
@@ -47,8 +46,6 @@ const QList<Entry>& Entries()
         {{ShapeType::HEXAGON, "hexagon", "regular_hexagon", true, true, 8},
          []() -> ShapeAbstractItem* { return new HexagonItem(); }},
         {{ShapeType::SECTOR, "sector", "pie", true, true, 9}, []() -> ShapeAbstractItem* { return new SectorItem(); }},
-        // 立方体已从「常见图形」撤掉，类型与组合插入逻辑保留（自检仍直接驱动）。
-        {{ShapeType::CUBE, "cube", nullptr, true, false, -1}, []() -> ShapeAbstractItem* { return new CubeItem(); }},
         {{ShapeType::CYLINDER, "cylinder", nullptr, true, false, 19},
          []() -> ShapeAbstractItem* { return new CylinderItem(); }},
         {{ShapeType::STAR4, "star4", "four_point_star fourpointstar", true, true, 12},

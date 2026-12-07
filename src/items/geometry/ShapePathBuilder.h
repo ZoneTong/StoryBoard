@@ -44,7 +44,6 @@ class ShapePathBuilder {
     static QPainterPath CalloutPath(const QRectF& rect);
     static QPainterPath FlagWavePath(const QRectF& rect);
     static QPainterPath ScrollPath(const QRectF& rect);
-    static QPainterPath CubePath(const QRectF& rect);
     static QPainterPath CylinderPath(const QRectF& rect);
 
     // 需求 13：花括号曲线化后不再是 ShapeType，插入采样与图标绘制共用这份几何。

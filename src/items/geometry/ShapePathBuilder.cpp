@@ -242,39 +242,6 @@ QPainterPath ShapePathBuilder::ScrollPath(const QRectF& rect)
 
     return leftRoll.united(paper).united(rightRoll);
 }
-QPainterPath ShapePathBuilder::CubePath(const QRectF& rect)
-{
-    const QRectF r = NormalizedRect(rect);
-    if (r.width() <= 0.0 || r.height() <= 0.0) {
-        return QPainterPath();
-    }
-
-    // 等轴测立方体：六边形轮廓 + 中心到三条棱的“Y”形内部棱线。
-    const QPointF top(r.center().x(), r.top());
-    const QPointF upperRight(r.right(), r.top() + r.height() * 0.25);
-    const QPointF lowerRight(r.right(), r.bottom() - r.height() * 0.25);
-    const QPointF bottom(r.center().x(), r.bottom());
-    const QPointF lowerLeft(r.left(), r.bottom() - r.height() * 0.25);
-    const QPointF upperLeft(r.left(), r.top() + r.height() * 0.25);
-    const QPointF center = r.center();
-
-    QPainterPath path;
-    path.moveTo(top);
-    path.lineTo(upperRight);
-    path.lineTo(lowerRight);
-    path.lineTo(bottom);
-    path.lineTo(lowerLeft);
-    path.lineTo(upperLeft);
-    path.closeSubpath();
-
-    path.moveTo(center);
-    path.lineTo(upperRight);
-    path.moveTo(center);
-    path.lineTo(bottom);
-    path.moveTo(center);
-    path.lineTo(upperLeft);
-    return path;
-}
 QPainterPath ShapePathBuilder::CylinderPath(const QRectF& rect)
 {
     const QRectF r = NormalizedRect(rect);
@@ -443,8 +410,6 @@ QPainterPath ShapePathBuilder::PathFor(ShapeType type, const QRectF& rect, qreal
         return FlagWavePath(rect);
     case ShapeType::SCROLL:
         return ScrollPath(rect);
-    case ShapeType::CUBE:
-        return CubePath(rect);
     case ShapeType::CYLINDER:
         return CylinderPath(rect);
     case ShapeType::PARALLELOGRAM:

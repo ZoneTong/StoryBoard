@@ -111,122 +111,37 @@ void selftest::RunShapesClusterTests(Context& ctx)
     CheckFlagWaveNoPole(ctx);
     CheckScrollShape(ctx);
 
-    // 需求 4/5 + 需求 30：立方体 = 3 个菱形图元组成的组；圆柱体 = 顶椭圆 +
-    // 有面积的多边形柱身，椭圆叠在多边形之上。
+    // 需求 30：圆柱体 = 顶椭圆 + 有面积的多边形柱身，椭圆叠在多边形之上。
     {
         MainWindow window;
-        window.InsertShape(ShapeType::CUBE);
+        window.InsertShape(ShapeType::CYLINDER);
         CanvasScene* scene = window.findChild<CanvasScene*>();
-        QList<CanvasItem*> items = scene->CanvasItems();
-        bool threeFaces = items.size() == 3;
+        const QList<CanvasItem*> items = scene->CanvasItems();
+        const bool twoFaces = items.size() == 2;
         int groupId = 0;
-        bool sameGroup = threeFaces;
-        int diamondFaces = 0;
-        int rotatedFaces = 0;
+        bool grouped = twoFaces;
+        int ellipseCount = 0;
         for (CanvasItem* item : items) {
             if (groupId == 0) {
                 groupId = item->GroupId();
             } else if (item->GroupId() != groupId) {
-                sameGroup = false;
+                grouped = false;
             }
-            auto* face = qgraphicsitem_cast<ShapeAbstractItem*>(item);
-            if (face && face->shapeType() == ShapeType::PARALLELOGRAM) {
-                ++diamondFaces;
-                if (!qFuzzyIsNull(face->RotationAngle())) {
-                    ++rotatedFaces;
-                }
-            }
-        }
-        ctx.Check(sameGroup && groupId > 0, QStringLiteral("A cube inserts as a group of 3 faces"),
-                  QStringLiteral("items=%1 group=%2").arg(items.size()).arg(groupId));
-        ctx.Check(diamondFaces == 3, QStringLiteral("All three faces are parallelograms"),
-                  QStringLiteral("parallelograms=%1").arg(diamondFaces));
-        ctx.Check(rotatedFaces == 3, QStringLiteral("Every face carries a rotation"),
-                  QStringLiteral("rotated=%1").arg(rotatedFaces));
-
-        // §6 验收：单一边长缝合 —— 三面两两至少共享两个顶点（误差 ≤0.05px），
-        // 且组的外接框保持六边形比例（宽 : 高 = 1.732 : 2），顶点不溢出内容框。
-        {
-            // 取图形本体轮廓（不是内容框）：斜切平行四边形的轮廓顶点才是共享顶点。
-            // 只比几何轮廓、不比描边外包：描边按半线宽向外扩，相邻两面的外包顶点天然错开半线宽；
-            // 拿 PaintedShape 比缝合就变成比描边采样，弧线采样点跨平台不稳定，Windows 上会误报。
-            QList<QPolygonF> faces;
-            for (CanvasItem* item : items) {
-                QPolygonF quad;
-                const QPainterPath painted = item->mapToScene(item->OutlineShape());
-                for (const QPolygonF& polygon : painted.toSubpathPolygons()) {
-                    for (const QPointF& point : polygon) {
-                        if (!quad.contains(point)) {
-                            quad.append(point);
-                        }
-                    }
-                }
-                faces.append(quad);
-            }
-            int sharedPairs = 0;
-            for (int i = 0; i < faces.size(); ++i) {
-                for (int j = i + 1; j < faces.size(); ++j) {
-                    int shared = 0;
-                    for (const QPointF& first : faces.at(i)) {
-                        for (const QPointF& second : faces.at(j)) {
-                            if (QLineF(first, second).length() <= 0.05) {
-                                ++shared;
-                            }
-                        }
-                    }
-                    if (shared >= 2) {
-                        ++sharedPairs;
-                    }
-                }
-            }
-            QRectF unionRect;
-            for (const QPolygonF& quad : faces) {
-                unionRect = unionRect.isNull() ? quad.boundingRect() : unionRect.united(quad.boundingRect());
-            }
-            const qreal ratio = unionRect.height() > 0.0 ? unionRect.width() / unionRect.height() : 0.0;
-            ctx.Check(faces.size() == 3 && sharedPairs == 3,
-                      QStringLiteral("Any two faces share at least two vertices within 0.05px"),
-                      QStringLiteral("pairs=%1 verts=%2").arg(sharedPairs).arg([&faces]() {
-                          QString text;
-                          for (const QPolygonF& quad : faces) {
-                              for (const QPointF& point : quad) {
-                                  text += QStringLiteral("(%1,%2)").arg(point.x(), 0, 'f', 1).arg(point.y(), 0, 'f', 1);
-                              }
-                              text += QLatin1Char('|');
-                          }
-                          return text;
-                      }()));
-            ctx.Check(qAbs(ratio - 0.866) <= 0.02, QStringLiteral("The cube bound keeps the 1.732:2 hexagon ratio"),
-                      QStringLiteral("ratio=%1").arg(ratio));
-        }
-
-        window.InsertShape(ShapeType::CYLINDER);
-        items = scene->CanvasItems();
-        bool twoMore = items.size() == 5;
-        int cylGroup = 0;
-        bool cylinderGrouped = twoMore;
-        int ellipseCount = 0;
-        for (int i = 3; i < items.size(); ++i) {
-            if (cylGroup == 0) {
-                cylGroup = items.at(i)->GroupId();
-            } else if (items.at(i)->GroupId() != cylGroup) {
-                cylinderGrouped = false;
-            }
-            auto* shape = qgraphicsitem_cast<ShapeAbstractItem*>(items.at(i));
+            auto* shape = qgraphicsitem_cast<ShapeAbstractItem*>(item);
             if (shape && shape->shapeType() == ShapeType::ELLIPSE) {
                 ++ellipseCount;
             }
         }
-        ctx.Check(cylinderGrouped && cylGroup > 0 && ellipseCount == 1,
+        ctx.Check(grouped && groupId > 0 && ellipseCount == 1,
                   QStringLiteral("A cylinder inserts as a top ellipse plus body"),
-                  QStringLiteral("items=%1 group=%2 ellipse=%3").arg(items.size()).arg(cylGroup).arg(ellipseCount));
+                  QStringLiteral("items=%1 group=%2 ellipse=%3").arg(items.size()).arg(groupId).arg(ellipseCount));
         // 需求 30：柱身是带面积层的多边形图元（与合并 / 分割产物同型），不是矩形。
-        auto* body = twoMore ? dynamic_cast<PolygonItem*>(items.at(3)) : nullptr;
+        auto* body = twoFaces ? dynamic_cast<PolygonItem*>(items.at(0)) : nullptr;
         ctx.Check(body != nullptr && body->LayerCount() == 1, QStringLiteral("The body is a polygon with area"),
                   QStringLiteral("layers=%1").arg(body ? body->LayerCount() : -1));
         // 需求 18/30：顶椭圆叠在柱身上层（分组内后加入的图元高度更高）。
         auto* lastFace = qgraphicsitem_cast<ShapeAbstractItem*>(items.last());
-        ctx.Check(lastFace && lastFace->shapeType() == ShapeType::ELLIPSE && lastFace->GroupId() == cylGroup,
+        ctx.Check(lastFace && lastFace->shapeType() == ShapeType::ELLIPSE && lastFace->GroupId() == groupId,
                   QStringLiteral("The top ellipse sits above the body"));
         ctx.Check(body && lastFace && lastFace->ZOrder() > body->ZOrder(),
                   QStringLiteral("Its in-layer height is above the polygon"),

@@ -2803,18 +2803,6 @@ In edit mode, items on visible, unlocked layers can be edited</source>
         <source>Inserted a circle; in edit mode drag a handle to stretch it into an ellipse</source>
         <translation>已插入正圆；编辑模式下拖动控制点可把它拉伸成椭圆</translation>
     </message><message>
-        <location filename="../src/ui/mainwindow/MainWindowInsertController.cpp" line="206"/>
-        <source>Cube top</source>
-        <translation>立方体顶面</translation>
-    </message><message>
-        <location filename="../src/ui/mainwindow/MainWindowInsertController.cpp" line="207"/>
-        <source>Cube left</source>
-        <translation>立方体左面</translation>
-    </message><message>
-        <location filename="../src/ui/mainwindow/MainWindowInsertController.cpp" line="209"/>
-        <source>Cube right</source>
-        <translation>立方体右面</translation>
-    </message><message>
         <location filename="../src/ui/mainwindow/MainWindowInsertController.cpp" line="232"/>
         <source>Cylinder body</source>
         <translation>圆柱柱身</translation>
@@ -4278,10 +4266,6 @@ Recover them now?</source>
         <source>Scroll</source>
         <translation>卷轴</translation>
     </message><message>
-        <location filename="../src/ShapeItem.cpp" line="96"/>
-        <source>Cube</source>
-        <translation>立方体</translation>
-    </message><message>
         <location filename="../src/ShapeItem.cpp" line="98"/>
         <source>Cylinder</source>
         <translation>圆柱体</translation>
@@ -5584,9 +5568,6 @@ Second line caption</source>
     </message><message>
         <source>Scroll</source>
         <translation>卷轴</translation>
-    </message><message>
-        <source>Cube</source>
-        <translation>立方体</translation>
     </message><message>
         <source>Cylinder</source>
         <translation>圆柱体</translation>
