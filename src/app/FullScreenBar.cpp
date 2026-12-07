@@ -79,7 +79,9 @@ FullScreenBar::FullScreenBar(MainWindow* window) : QWidget(window), m_window(win
     layout->addSpacing(6);
     m_functionButton = AddStyleButton(QStringLiteral("FullScreenFunctionButton"));
     if (m_window->m_insertFunctionAct) {
-        m_functionButton->setIcon(m_window->m_insertFunctionAct->icon());
+        // 函数图标与左侧图形按钮同尺寸：样式按钮默认 20px，这里按全屏栏图形图标放大到 26px。
+        m_functionButton->setIconSize(QSize(BAR_ICON_SIZE, BAR_ICON_SIZE));
+        m_functionButton->setIcon(IconFactory::Make(IconId::FUNCTION, QColor(58, 64, 80), BAR_ICON_SIZE));
         m_functionButton->setToolTip(m_window->m_insertFunctionAct->toolTip());
         QObject::connect(m_functionButton, &QToolButton::clicked, m_window->m_insertFunctionAct, &QAction::trigger);
     }

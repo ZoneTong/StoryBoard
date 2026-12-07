@@ -117,18 +117,20 @@ void selftest::RunMainWindowShapeMenuTests(Context& ctx)
                 }
             }
         }
-        // 直角矩形与直角三角形预置项已从菜单撤掉：圆角矩形固定在第一位，直线箭头紧随「直线」。
+        // 直角矩形与直角三角形预置项已从菜单撤掉：圆角矩形紧跟三角形，直线箭头紧随「直线」。
         QAction* lineAction = shapeWindow.findChild<QAction*>(QStringLiteral("ShapeAction_line"));
         QAction* roundedPreset = shapeWindow.findChild<QAction*>(QStringLiteral("ShapePreset_roundedRect"));
         QAction* lineArrowPreset = shapeWindow.findChild<QAction*>(QStringLiteral("ShapePreset_lineArrow"));
-        bool presetOrderOk = shapeMenu && roundedPreset && lineAction && lineArrowPreset;
+        QAction* triangleAction = shapeWindow.findChild<QAction*>(QStringLiteral("ShapeAction_triangle"));
+        bool presetOrderOk = shapeMenu && roundedPreset && lineAction && lineArrowPreset && triangleAction;
         if (presetOrderOk) {
             const QList<QAction*> menuActions = shapeMenu->actions();
-            presetOrderOk = !menuActions.isEmpty() && menuActions.constFirst() == roundedPreset &&
+            const int triangleIndex = menuActions.indexOf(triangleAction);
+            presetOrderOk = triangleIndex >= 0 && menuActions.indexOf(roundedPreset) == triangleIndex + 1 &&
                             menuActions.indexOf(lineArrowPreset) == menuActions.indexOf(lineAction) + 1;
         }
         ctx.Check(presetOrderOk,
-                  QStringLiteral("The rounded rectangle leads the menu and the straight arrow follows the line"));
+                  QStringLiteral("The rounded rectangle follows the triangle and the straight arrow follows the line"));
 
         QMenu* customShapeMenu = shapeWindow.findChild<QMenu*>(QStringLiteral("CustomShapeMenu"));
         QAction* customTrigger = shapeWindow.findChild<QAction*>(QStringLiteral("CustomShapePanelTrigger"));

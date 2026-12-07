@@ -21,15 +21,20 @@
 #include "ui/icons/IconFactory.h"
 #include "ui/mainwindow/MainWindow.h"
 
+#include <QAbstractSpinBox>
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QCursor>
 #include <QDir>
 #include <QFileInfo>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QPolygonF>
 #include <QStatusBar>
+#include <QTextEdit>
 #include <QTimer>
 #include <QTransform>
 #include <QUndoStack>
@@ -123,6 +128,17 @@ QPointF MainWindowInsertController::TextTopLeft(const QSizeF& size) const
 
 void MainWindowInsertController::InsertTextAtCursor()
 {
+    // Ctrl+T 是应用级快捷键，任何窗口激活时都会打进来：对话框开着、或焦点在输入框 /
+    // 画布内联编辑器里时让位——那时的 Ctrl+T 属于输入，不该再开一个输入框。
+    if (QApplication::activeModalWidget()) {
+        return;
+    }
+    QWidget* focus = QApplication::focusWidget();
+    if (qobject_cast<QAbstractSpinBox*>(focus) || qobject_cast<QLineEdit*>(focus) || qobject_cast<QTextEdit*>(focus) ||
+        qobject_cast<QPlainTextEdit*>(focus) || qobject_cast<QComboBox*>(focus)) {
+        return;
+    }
+
     if (!m_window->m_scene->IsActiveLayerWritable()) {
         m_window->statusBar()->showMessage(
             MainWindow::tr("The current layer is locked or hidden; text cannot be placed. Unlock or switch layers in "

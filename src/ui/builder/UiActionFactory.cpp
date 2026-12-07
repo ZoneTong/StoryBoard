@@ -249,6 +249,10 @@ void UiActionFactory::Build()
                    MainWindow::tr("Insert text: type directly on the canvas at the pointer "
                                   "(Ctrl+T)"));
     m_window->m_insertTextAct->setObjectName(QStringLiteral("InsertTextAction"));
+    // 作用域放到整个应用：全屏时面板是独立悬浮窗、普通模式也可能把面板拖成浮窗，
+    // 这些窗口被激活时窗口级快捷键派的到不了主窗口；应用级才能保证 Ctrl+T 全局可插。
+    // 输入框 / 模态框的情形容器里再让位（见 InsertTextAtCursor）。
+    m_window->m_insertTextAct->setShortcutContext(Qt::ApplicationShortcut);
     QObject::connect(m_window->m_insertTextAct, &QAction::triggered, m_window,
                      [this]() { m_window->InsertTextAtCursor(); });
 

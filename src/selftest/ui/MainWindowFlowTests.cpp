@@ -156,9 +156,19 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
             QMenu* shapeMenu = window.findChild<QMenu*>(QStringLiteral("ShapeMenu"));
             const QString firstShapeText =
                 shapeMenu && !shapeMenu->actions().isEmpty() ? shapeMenu->actions().at(0)->text() : QString();
-            // 直角矩形入口撤掉后，菜单第一项是圆角矩形预置项。
-            ctx.Check(firstModeText == QStringLiteral("View mode") &&
-                          firstShapeText == QStringLiteral("Rounded rectangle"),
+            // 直角矩形入口撤掉后，菜单第一项是椭圆，圆角矩形预置项排在三角形之后。
+            const QList<QAction*> shapeActions = shapeMenu ? shapeMenu->actions() : QList<QAction*>();
+            int roundedIndex = -1;
+            int triangleIndex = -1;
+            for (int i = 0; i < shapeActions.size(); ++i) {
+                if (shapeActions.at(i)->objectName() == QStringLiteral("ShapePreset_roundedRect")) {
+                    roundedIndex = i;
+                } else if (shapeActions.at(i)->objectName() == QStringLiteral("ShapeAction_triangle")) {
+                    triangleIndex = i;
+                }
+            }
+            ctx.Check(firstModeText == QStringLiteral("View mode") && firstShapeText == QStringLiteral("Ellipse") &&
+                          triangleIndex >= 0 && roundedIndex == triangleIndex + 1,
                       QStringLiteral("The main UI turns English right after the switch"),
                       QStringLiteral("%1 / %2").arg(firstModeText, firstShapeText));
             SetUiLanguageSetting(originalSetting);
@@ -489,6 +499,9 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
         }
         ctx.Check(insertTextAction && insertTextAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+T")),
                   QStringLiteral("The insert text action binds Ctrl+T and stays out of the mode group"));
+        // 全局可用：面板拖成浮窗、全屏 HUD 激活时也要能插文字，所以是应用级作用域。
+        ctx.Check(insertTextAction && insertTextAction->shortcutContext() == Qt::ApplicationShortcut,
+                  QStringLiteral("Insert text stays reachable from any window of the app"));
         QUndoStack* undoStack = window.Scene()->UndoStack();
         const int undoBefore = undoStack ? undoStack->count() : 0;
         if (insertTextAction) {

@@ -35,18 +35,7 @@ void UiMenuBuilder::BuildShapeMenu()
     m_window->m_shapeMenu->setToolTipsVisible(true);
 
     // 直角矩形入口已从「常见图形」撤掉，只留圆角矩形预置项（底层同为 rectangle，
-    // 短边 16% 自动圆角），因此它固定是菜单第一项。
-    QAction* roundedPreset =
-        m_window->m_shapeMenu->addAction(ShapeIcons::MakePreset(QStringLiteral("roundedRect"), QColor(58, 64, 80), 18),
-                                         MainWindow::tr("Rounded rectangle"));
-    roundedPreset->setObjectName(QStringLiteral("ShapePreset_roundedRect"));
-    roundedPreset->setData(static_cast<int>(ShapeType::RECTANGLE));
-    roundedPreset->setToolTip(MainWindow::tr("Insert a rectangle whose corners follow 16% of the short side"));
-    roundedPreset->setProperty("menuTextKey", QStringLiteral("Rounded rectangle"));
-    roundedPreset->setProperty("menuTipKey",
-                               QStringLiteral("Insert a rectangle whose corners follow 16% of the short side"));
-    QObject::connect(roundedPreset, &QAction::triggered, m_window,
-                     [this]() { m_window->InsertShape(ShapeType::RECTANGLE, -1.0, -1.0, 0.16); });
+    // 短边 16% 自动圆角）。它跟在「三角形」之后，菜单与工具栏同一顺序。
 
     for (ShapeType type : AllShapeTypes()) {
         QAction* action =
@@ -135,6 +124,21 @@ void UiMenuBuilder::BuildShapeMenu()
         }
 
         // 直角三角形预置项（45° / 60°）已从菜单撤掉，直角三角形需要时由「三角形」拖旋钮改角度。
+
+        // 圆角矩形预置项紧跟三角形：入口顺序与工具栏「图形」区一致。
+        if (type == ShapeType::TRIANGLE) {
+            QAction* roundedPreset = m_window->m_shapeMenu->addAction(
+                ShapeIcons::MakePreset(QStringLiteral("roundedRect"), QColor(58, 64, 80), 18),
+                MainWindow::tr("Rounded rectangle"));
+            roundedPreset->setObjectName(QStringLiteral("ShapePreset_roundedRect"));
+            roundedPreset->setData(static_cast<int>(ShapeType::RECTANGLE));
+            roundedPreset->setToolTip(MainWindow::tr("Insert a rectangle whose corners follow 16% of the short side"));
+            roundedPreset->setProperty("menuTextKey", QStringLiteral("Rounded rectangle"));
+            roundedPreset->setProperty("menuTipKey",
+                                       QStringLiteral("Insert a rectangle whose corners follow 16% of the short side"));
+            QObject::connect(roundedPreset, &QAction::triggered, m_window,
+                             [this]() { m_window->InsertShape(ShapeType::RECTANGLE, -1.0, -1.0, 0.16); });
+        }
 
         // 菱形已是独立类型（DiamondItem），直接由上面的常见图形循环生成菜单项，
         // 不再作为平行四边形预置插入。

@@ -102,6 +102,23 @@ void selftest::RunFullScreenTests(Context& ctx)
                   QStringLiteral("function=%1 fill=%2")
                       .arg(functionButton ? functionButton->x() : -1)
                       .arg(fillStyleButton ? fillStyleButton->x() : -1));
+        // 函数图标与左侧图形按钮同一尺寸，全屏栏里不再是一枚缩小的图标。
+        QToolButton* firstShapeButton = nullptr;
+        for (QToolButton* button : bar->findChildren<QToolButton*>()) {
+            if (button->objectName().startsWith(QStringLiteral("FullScreenShapeButton"))) {
+                firstShapeButton = button;
+                break;
+            }
+        }
+        ctx.Check(functionButton && firstShapeButton && functionButton->iconSize() == firstShapeButton->iconSize(),
+                  QStringLiteral("The function icon matches the shape buttons next to it"),
+                  QStringLiteral("function=%1 shape=%2")
+                      .arg(functionButton ? functionButton->iconSize().width() : -1)
+                      .arg(firstShapeButton ? firstShapeButton->iconSize().width() : -1));
+        // 全屏期 Ctrl+T 也要能插文字：动作在进入全屏时挂到窗口上，HUD 上则走应用级作用域。
+        QAction* insertTextAction = window.findChild<QAction*>(QStringLiteral("InsertTextAction"));
+        ctx.Check(insertTextAction && window.actions().contains(insertTextAction),
+                  QStringLiteral("Insert text keeps its shortcut while full screen"));
     }
 
     // 需求 15-4：数字键 0–9 只在全屏期落到悬浮工具栏的按钮上。
