@@ -120,7 +120,7 @@ StoryBoard.exe --export-canvas demo.excalidraw --export-formats png,pdf,svg
 
 ## 构建与运行
 
-要求 Qt 6.5+、C++17、CMake 3.21+；Windows / Linux 验证链为 GCC 15.1（Qt 官方 mingw1510_64），macOS 用 Qt 官方 AppleClang。项目名取仓库根目录名，版本只在 `CMakeLists.txt` 的 `project(... VERSION ...)` 维护，当前 **0.5.3**。
+要求 Qt 6.5+、C++17、CMake 3.21+；Windows / Linux 验证链为 GCC 15.1（Qt 官方 mingw1510_64），macOS 用 Qt 官方 AppleClang。项目名取仓库根目录名，版本只在 `CMakeLists.txt` 的 `project(... VERSION ...)` 维护，当前 **0.5.4**。
 
 源码按文件夹收集：清单在 `STORYBOARD_SOURCE_FOLDERS`，增删文件由 `CONFIGURE_DEPENDS` 自动同步；新增子目录加一行。
 
@@ -241,7 +241,7 @@ StoryBoard/
 - 线稿化会自动扣掉贴边平整的底色，底色被阴影打散时仍可能留描边。
 - macOS / Linux 的构建与打包分支已提供，未在对应主机实机验证。
 
-完整清单见知识库第 10 节。
+完整清单与规则见知识库第 5 节（按功能合并，含各项限制）。
 
 ## 许可证
 
@@ -252,4 +252,4 @@ StoryBoard/
 
 Copyright (C) 2026 ZoneTong
 
-最后更新：2026-12-08 01:27
+最后更新：2026-12-08 01:55
