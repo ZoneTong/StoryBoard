@@ -115,7 +115,7 @@ void UiActionFactory::Build()
         {QKeySequence(QStringLiteral("Ctrl+Y")), QKeySequence(QStringLiteral("Ctrl+Shift+Z"))});
     m_window->m_redoAct->setEnabled(false);
 
-    m_window->m_deleteAct = MakeAction(m_window, IconId::DELETE, MainWindow::tr("Delete selected items"),
+    m_window->m_deleteAct = MakeAction(m_window, IconId::TRASH, MainWindow::tr("Delete selected items"),
                                        QKeySequence::Delete, MainWindow::tr("Delete the selected items (Delete)"));
     m_window->m_deleteAct->setObjectName(QStringLiteral("DeleteItemsAction"));
     m_window->m_duplicateAct = new QAction(MainWindow::tr("Duplicate selected items"), m_window);
@@ -138,7 +138,7 @@ void UiActionFactory::Build()
                                      MainWindow::tr("Copy the selected items to the clipboard (Ctrl+C)"));
     m_window->m_copyAct->setObjectName(QStringLiteral("CopyItemsAction"));
     m_window->m_copyAct->setEnabled(false);
-    m_window->m_cutAct = MakeAction(m_window, IconId::DELETE, MainWindow::tr("Cut selected items"),
+    m_window->m_cutAct = MakeAction(m_window, IconId::TRASH, MainWindow::tr("Cut selected items"),
                                     QKeySequence(QStringLiteral("Ctrl+X")),
                                     MainWindow::tr("Cut the selected items to the clipboard (Ctrl+X)"));
     m_window->m_cutAct->setObjectName(QStringLiteral("CutItemsAction"));
@@ -344,7 +344,7 @@ void UiActionFactory::Build()
                    MainWindow::tr("Choose an image as the canvas background"));
     m_window->m_bgColorAct = MakeAction(m_window, IconId::PALETTE, MainWindow::tr("Set background color…"),
                                         QKeySequence(), MainWindow::tr("Use a solid color as the canvas background"));
-    m_window->m_clearBgAct = MakeAction(m_window, IconId::DELETE, MainWindow::tr("Clear canvas background"),
+    m_window->m_clearBgAct = MakeAction(m_window, IconId::TRASH, MainWindow::tr("Clear canvas background"),
                                         QKeySequence(), MainWindow::tr("Restore a transparent background"));
 
     m_window->m_bgStretchAct = new QAction(MainWindow::tr("Stretch to fill"), m_window);

@@ -267,7 +267,7 @@ FillImageRow::FillImageRow(QWidget* parent) : QWidget(parent)
 
     m_clearButton = new QToolButton(this);
     m_clearButton->setObjectName(QStringLiteral("ItemClearFillImageButton"));
-    m_clearButton->setIcon(IconFactory::Make(IconId::DELETE, QColor(58, 64, 80), 14));
+    m_clearButton->setIcon(IconFactory::Make(IconId::TRASH, QColor(58, 64, 80), 14));
     m_clearButton->setIconSize(QSize(14, 14));
     m_clearButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     m_clearButton->setText(RowText("Clear"));

@@ -180,7 +180,7 @@ constexpr struct IconEntry {
     {IconId::NEW, DrawNew},       {IconId::OPEN, DrawOpen},     {IconId::SAVE, DrawSave},
     {IconId::EXPORT, DrawExport}, {IconId::UNDO, DrawUndo},     {IconId::REDO, DrawRedo},
     {IconId::BRUSH, DrawBrush},   {IconId::EDIT, DrawEdit},     {IconId::TEXT, DrawText},
-    {IconId::DELETE, DrawDelete}, {IconId::FOLDER, DrawFolder}, {IconId::SETTINGS, DrawSettings},
+    {IconId::TRASH, DrawDelete},  {IconId::FOLDER, DrawFolder}, {IconId::SETTINGS, DrawSettings},
 };
 
 } // namespace

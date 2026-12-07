@@ -27,7 +27,8 @@ enum class IconId {
     LINE_ART,
     BACKGROUND,
     SETTINGS,
-    DELETE,
+    // 删除/剪切/清空共用的垃圾桶：避开 Windows 头文件的 DELETE 宏。
+    TRASH,
     GRID,
     PALETTE,
     FOLDER,
