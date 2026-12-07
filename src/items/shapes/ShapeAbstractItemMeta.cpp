@@ -37,8 +37,6 @@ QString Name(ShapeType type)
         return ShapeAbstractItem::tr("Regular hexagon");
     case ShapeType::STAR:
         return ShapeAbstractItem::tr("Star");
-    case ShapeType::ARROW:
-        return ShapeAbstractItem::tr("Arrow");
     case ShapeType::DOUBLE_ARROW:
         return ShapeAbstractItem::tr("Double arrow");
 

@@ -381,28 +381,6 @@ QPainterPath ShapePathBuilder::SectorPath(const QRectF& rect, qreal startAngle, 
     return ellipseShape.Sector(startAngle, sweepAngle);
 }
 
-QPainterPath ShapePathBuilder::ArrowPath(const QRectF& rect)
-{
-    const QRectF r = NormalizedRect(rect);
-    if (r.width() <= 0.0 || r.height() <= 0.0) {
-        return QPainterPath();
-    }
-    const qreal headLength = qMin(r.width() * 0.45, qMax(r.height() * 0.75, r.width() * 0.22));
-    const qreal shaftHalf = qMin(r.height() * 0.17, headLength * 0.45);
-    const qreal cy = r.center().y();
-    const qreal headBase = r.right() - headLength;
-    QPainterPath path;
-    path.moveTo(r.left(), cy - shaftHalf);
-    path.lineTo(headBase, cy - shaftHalf);
-    path.lineTo(headBase, r.top());
-    path.lineTo(r.right(), cy);
-    path.lineTo(headBase, r.bottom());
-    path.lineTo(headBase, cy + shaftHalf);
-    path.lineTo(r.left(), cy + shaftHalf);
-    path.closeSubpath();
-    return path;
-}
-
 QPainterPath ShapePathBuilder::DoubleArrowPath(const QRectF& rect)
 {
     const QRectF r = NormalizedRect(rect);
@@ -449,8 +427,6 @@ QPainterPath ShapePathBuilder::PathFor(ShapeType type, const QRectF& rect, qreal
         return HexagonPath(rect);
     case ShapeType::STAR:
         return StarPath(rect);
-    case ShapeType::ARROW:
-        return ArrowPath(rect);
     case ShapeType::DOUBLE_ARROW:
         return DoubleArrowPath(rect);
     case ShapeType::CALLOUT:

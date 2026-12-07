@@ -72,13 +72,14 @@ void selftest::RunFillStyleBasicTests(Context& ctx)
 
         // 需求 23：箭头内部空心，可参与填充；只有纯色填充才整体遮挡下层。
         // 直线已成为曲线族（零面积描线），不再出现在形状类型的填充判定里。
-        ctx.Check(ShapeTypeIsFilled(ShapeType::ARROW) && ShapeTypeIsFilled(ShapeType::DOUBLE_ARROW),
+        // 空心箭头类型已撤除，空心检验由双向箭头承担。
+        ctx.Check(ShapeTypeIsFilled(ShapeType::DOUBLE_ARROW),
                   QStringLiteral("Arrows support fill while lines stay zero-area strokes"));
 
         CanvasScene arrowScene;
         arrowScene.ApplyCanvasSize(QSizeF(400, 200));
         arrowScene.SetShowGrid(false);
-        auto* hollowArrow = ShapeFactory::Create(ShapeType::ARROW);
+        auto* hollowArrow = ShapeFactory::Create(ShapeType::DOUBLE_ARROW);
         hollowArrow->setPos(QPointF(40, 50));
         hollowArrow->SetContentSize(QSizeF(240, 100));
         hollowArrow->SetStyle(QColor(QStringLiteral("#DC2626")), QColor(Qt::transparent), 6.0);

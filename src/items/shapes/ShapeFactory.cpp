@@ -1,6 +1,5 @@
 #include "items/shapes/ShapeFactory.h"
 
-#include "items/shapes/ArrowItem.h"
 #include "items/shapes/CalloutItem.h"
 #include "items/shapes/CubeItem.h"
 #include "items/shapes/CylinderItem.h"
@@ -31,9 +30,8 @@ const QList<Entry>& Entries()
          []() -> ShapeAbstractItem* { return new RectangleItem(); }},
         {{ShapeType::ELLIPSE, "ellipse", "circle oval", true, true, 1},
          []() -> ShapeAbstractItem* { return new EllipseItem(); }},
-        // 需求：空心箭头不再进「常见图形」，箭头改由直线箭头预置项承担；
-        // 类型本身保留，旧画布里的 arrow 仍能读回、也能互相转换。
-        {{ShapeType::ARROW, "arrow", nullptr, true, false, -1}, []() -> ShapeAbstractItem* { return new ArrowItem(); }},
+        // 空心箭头类型已撤除，箭头只由直线箭头预置项承担；旧画布里的 arrow
+        // 在反序列化时迁移成带自定义轮廓的矩形。
         {{ShapeType::DOUBLE_ARROW, "double_arrow", "doublearrow bidirectional", true, true, 3},
          []() -> ShapeAbstractItem* { return new DoubleArrowItem(); }},
         {{ShapeType::TRIANGLE, "triangle", nullptr, true, false, 4},

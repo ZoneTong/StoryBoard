@@ -192,7 +192,7 @@ QIcon ShapePainter::MakeIcon(ShapeType type, const QColor& color, int logicalSiz
     qreal iconSweepAngle = 120.0;
     if (type == ShapeType::ELLIPSE) {
         rect = QRectF(4.0, 4.0, 16.0, 16.0);
-    } else if (type == ShapeType::ARROW || type == ShapeType::DOUBLE_ARROW) {
+    } else if (type == ShapeType::DOUBLE_ARROW) {
         rect = QRectF(2.0, 7.0, 20.0, 10.0);
     } else if (type == ShapeType::PARALLELOGRAM) {
         // 与插入后的默认形态同比例（底边 128、高 128、默认内角 60°，宽 = 高 × (1 + cotθ)），

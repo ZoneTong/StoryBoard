@@ -2,6 +2,7 @@
 #include "items/geometry/ShapePathBuilder.h"
 #include "items/lines/BraceItem.h"
 #include "items/lines/CurveItem.h"
+#include "items/lines/StraightLineItem.h"
 #include "items/shapes/ShapeAbstractItem.h"
 #include "items/shapes/ShapeFactory.h"
 #include "items/text/TextItem.h"
@@ -156,18 +157,17 @@ void Populate(CanvasScene& scene)
     }
 
     // Hand-drawn annotations: stick figure, arrows and a few accents.
-    auto* firstArrow = ShapeFactory::Create(ShapeType::ARROW);
+    // 空心箭头类型已撤除，示意图里的两支箭头改由「直线 + 开口箭头」承担。
+    auto* firstArrow = new StraightLineItem();
     firstArrow->SetLayerId(inkLayer);
-    firstArrow->SetStyle(accent, QColor(Qt::transparent), 5.0);
-    firstArrow->setPos(QPointF(520, 522));
-    firstArrow->SetContentSize(QSizeF(66, 36));
+    firstArrow->SetEndpoints(QPointF(520, 540), QPointF(586, 532), accent, 5.0);
+    firstArrow->SetArrowStyles(ArrowStyle::NONE, ArrowStyle::OPEN_ARROW);
     scene.AttachItem(firstArrow);
 
-    auto* secondArrow = ShapeFactory::Create(ShapeType::ARROW);
+    auto* secondArrow = new StraightLineItem();
     secondArrow->SetLayerId(inkLayer);
-    secondArrow->SetStyle(accent, QColor(Qt::transparent), 5.0);
-    secondArrow->setPos(QPointF(1020, 522));
-    secondArrow->SetContentSize(QSizeF(66, 36));
+    secondArrow->SetEndpoints(QPointF(1020, 540), QPointF(1086, 532), accent, 5.0);
+    secondArrow->SetArrowStyles(ArrowStyle::NONE, ArrowStyle::OPEN_ARROW);
     scene.AttachItem(secondArrow);
 
     auto* headRing = ShapeFactory::Create(ShapeType::ELLIPSE);

@@ -36,7 +36,6 @@ class ShapePathBuilder {
     static QPainterPath RoundedRectPath(const QRectF& rect, qreal cornerRadius);
     static QPainterPath EllipsePath(const QRectF& rect);
     static QPainterPath SectorPath(const QRectF& rect, qreal startAngle, qreal sweepAngle);
-    static QPainterPath ArrowPath(const QRectF& rect);
     static QPainterPath DoubleArrowPath(const QRectF& rect);
     static QPainterPath StarPath(const QRectF& rect);
     static QPainterPath FourPointStarPath(const QRectF& rect);

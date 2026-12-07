@@ -112,7 +112,7 @@ void selftest::RunShapeItemTests(Context& ctx)
 
     const QList<ShapeType> shapeTypes = AllShapeTypes();
     // 菱形已是独立类型（DiamondItem，派生自平行四边形）；正六边形由 HexagonItem 提供。
-    // 空心箭头（arrow）已从常见图形撤掉，类型本身仍可读写，故这里是 17 种。
+    // 空心箭头（arrow）类型已撤除，常见图形保持 17 种。
     ctx.Check(shapeTypes.size() == 17,
               QStringLiteral("17 filled shape types (line/arc/sine folded into the curve family)"),
               QStringLiteral("count=%1").arg(shapeTypes.size()));
@@ -1392,7 +1392,7 @@ void selftest::RunShapeItemTests(Context& ctx)
         auto* item = ShapeFactory::Create(type);
 
         QSizeF size(150, 90);
-        if (type == ShapeType::ARROW || type == ShapeType::DOUBLE_ARROW) {
+        if (type == ShapeType::DOUBLE_ARROW) {
             size = QSizeF(180, 80);
         } else if (type == ShapeType::STAR || type == ShapeType::TRIANGLE) {
             size = QSizeF(120, 110);

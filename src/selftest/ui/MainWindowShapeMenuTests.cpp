@@ -402,13 +402,13 @@ void selftest::RunMainWindowShapeMenuTests(Context& ctx)
                                : QString());
         }
 
-        // 「箭头」已从菜单撤掉，这里改为直接调插入接口，保留「新插入箭头按工具栏默认样式」这条覆盖。
-        shapeWindow.InsertShape(ShapeType::ARROW);
+        // 空心箭头类型已撤除，「新插入箭头按工具栏默认样式」这条覆盖改由双向箭头承担。
+        shapeWindow.InsertShape(ShapeType::DOUBLE_ARROW);
         QApplication::processEvents();
         ShapeAbstractItem* insertedArrow = nullptr;
         for (CanvasItem* item : shapeWindow.Scene()->CanvasItems()) {
             if (auto* shape = dynamic_cast<ShapeAbstractItem*>(item)) {
-                if (shape->shapeType() == ShapeType::ARROW) {
+                if (shape->shapeType() == ShapeType::DOUBLE_ARROW) {
                     insertedArrow = shape;
                 }
             }

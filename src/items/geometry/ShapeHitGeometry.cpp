@@ -10,7 +10,7 @@ QPainterPath ShapeHitGeometry::HitShape(const QPainterPath& path, ShapeType type
     }
 
     QPainterPath result;
-    if (type == ShapeType::ARROW || type == ShapeType::DOUBLE_ARROW) {
+    if (type == ShapeType::DOUBLE_ARROW) {
         // Hollow arrows still use the whole silhouette as the hit area, so the
         // empty interior remains easy to select and drag.
         result = path;

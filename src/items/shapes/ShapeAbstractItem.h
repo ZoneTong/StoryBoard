@@ -21,7 +21,7 @@ enum class ShapeType {
     // 插入顺序只影响内存里的枚举值，落盘一律走字符串 hexagon。
     HEXAGON,
     STAR,
-    ARROW,
+    // 空心箭头（只有轮廓的箭头）已撤除；旧画布里的 arrow 读进来转成带自定义轮廓的矩形。
     DOUBLE_ARROW,
     CALLOUT,
     SECTOR,
