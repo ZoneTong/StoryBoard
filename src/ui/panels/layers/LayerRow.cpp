@@ -13,7 +13,7 @@
 #include <QStyle>
 #include <QToolButton>
 
-LayerRow::LayerRow(const CanvasLayer& layer, int index, int itemCount, QWidget* parent) : QWidget(parent)
+LayerRow::LayerRow(const CanvasLayer& layer, int layerId, int itemCount, QWidget* parent) : QWidget(parent)
 {
     setObjectName(QStringLiteral("LayerRow"));
 
@@ -31,10 +31,10 @@ LayerRow::LayerRow(const CanvasLayer& layer, int index, int itemCount, QWidget* 
     m_nameLabel->setObjectName(QStringLiteral("LayerRowLabel"));
     // 默认层名（Layer N / 旧文件的「图层 N」）按当前语言显示，用户改过的名字原样显示。
     const QString layerText =
-        (index != CanvasScene::BackgroundLayerId && scene_constants::IsDefaultLayerName(layer.name, layer.id))
-            ? LayerPanel::tr("Layer %1").arg(index)
+        (layerId != CanvasScene::BackgroundLayerId && scene_constants::IsDefaultLayerName(layer.name, layerId))
+            ? LayerPanel::tr("Layer %1").arg(layerId)
             : layer.name;
-    QString text = (index == CanvasScene::BackgroundLayerId)
+    QString text = (layerId == CanvasScene::BackgroundLayerId)
                        ? LayerPanel::tr("Background    (layer 0)")
                        : LayerPanel::tr("%1    %2 items").arg(layerText).arg(itemCount);
     if (!layer.visible) {
@@ -45,7 +45,7 @@ LayerRow::LayerRow(const CanvasLayer& layer, int index, int itemCount, QWidget* 
     }
     m_nameLabel->setText(text);
     // 背景层 / 锁定 / 隐藏三种弱化文字色走 QSS 的 state 属性，不再逐行写内联样式。
-    if (index == CanvasScene::BackgroundLayerId) {
+    if (layerId == CanvasScene::BackgroundLayerId) {
         m_nameLabel->setProperty("state", QStringLiteral("background"));
     } else if (layer.locked) {
         m_nameLabel->setProperty("state", QStringLiteral("locked"));
@@ -53,7 +53,7 @@ LayerRow::LayerRow(const CanvasLayer& layer, int index, int itemCount, QWidget* 
         m_nameLabel->setProperty("state", QStringLiteral("hidden"));
     }
 
-    if (index != CanvasScene::BackgroundLayerId) {
+    if (layerId != CanvasScene::BackgroundLayerId) {
         m_layerId = layer.id;
         m_nameLabel->setProperty("layerId", layer.id);
         m_nameLabel->setCursor(Qt::IBeamCursor);
@@ -64,7 +64,7 @@ LayerRow::LayerRow(const CanvasLayer& layer, int index, int itemCount, QWidget* 
     layout->addWidget(m_visibleBox);
     layout->addWidget(m_nameLabel, 1);
 
-    if (index != CanvasScene::BackgroundLayerId) {
+    if (layerId != CanvasScene::BackgroundLayerId) {
         m_lockButton = new QToolButton(this);
         m_lockButton->setObjectName(QStringLiteral("LayerLockButton"));
         m_lockButton->setCheckable(true);

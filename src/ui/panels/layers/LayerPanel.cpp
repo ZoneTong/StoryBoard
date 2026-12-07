@@ -431,10 +431,10 @@ void LayerPanel::Refresh()
         row->setSizeHint(QSize(0, 30));
         row->setToolTip(
             tr("Layer %1 · %2 items\n%3%4\nIn edit mode, items on visible, unlocked layers can be edited")
-                .arg(i)
+                .arg(layer.id)
                 .arg(count)
                 .arg(layer.visible ? tr("Visible") : tr("Hidden"), layer.locked ? tr(" · Locked") : QString()));
-        m_list->setItemWidget(row, CreateRow(layer, i, count));
+        m_list->setItemWidget(row, CreateRow(layer, layer.id, count));
 
         // 行序由 LayerTreeModel 给出：默认整层图元按 height 平铺；按组显示时组行在前、组内递归。
         for (const LayerTreeRow& entry : rows) {

@@ -27,7 +27,6 @@ QString LayerDescriptionText(const CanvasScene* scene, int layerId)
     if (layerId == CanvasScene::BackgroundLayerId) {
         return TrRow("Background layer");
     }
-    const int index = scene ? scene->LayerIndex(layerId) : layerId;
     QString layerName;
     if (scene) {
         for (const CanvasLayer& layer : scene->Layers()) {
@@ -39,9 +38,9 @@ QString LayerDescriptionText(const CanvasScene* scene, int layerId)
     }
     // 默认名（Layer N 与旧文件的「图层 N」）直接显示翻译后的序号，用户改过名的才带上原名。
     if (layerName.isEmpty() || scene_constants::IsDefaultLayerName(layerName, layerId)) {
-        return TrRow("Layer %1").arg(index);
+        return TrRow("Layer %1").arg(layerId);
     }
-    return TrRow("Layer %1 · %2").arg(index).arg(layerName);
+    return TrRow("Layer %1 · %2").arg(layerId).arg(layerName);
 }
 
 const ItemPropertyDescriptor& DescriptorOf(ItemProperty property)

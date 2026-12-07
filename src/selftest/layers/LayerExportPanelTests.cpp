@@ -136,6 +136,44 @@ void selftest::RunLayerExportPanelTests(Context& ctx)
                   QStringLiteral("A renamed row shows the user name"), QStringLiteral("row=%1").arg(renamedText));
     }
     {
+        // 行上的默认层名要按图层 id 显示，不是按列表里的行号：删掉中间一层后，
+        // 剩下的层 id 不再和行序对齐，按行号会显示成别人的名字。
+        CanvasScene idScene;
+        idScene.AddLayerWithUndo();
+        idScene.AddLayerWithUndo();
+        const QList<CanvasLayer> layers = idScene.Layers();
+        const int middleId = layers.at(layers.size() - 2).id;
+        const int keptId = layers.constLast().id;
+        idScene.RemoveLayerWithUndo(middleId);
+        LayerPanel idPanel(&idScene);
+        auto* idList = idPanel.findChild<QListWidget*>();
+        QString keptText;
+        bool middleShown = false;
+        const QString keptExpected = QCoreApplication::translate("LayerPanel", "Layer %1").arg(keptId);
+        const QString middleExpected = QCoreApplication::translate("LayerPanel", "Layer %1").arg(middleId);
+        if (idList) {
+            for (int row = 0; row < idList->count(); ++row) {
+                auto* widget = idList->itemWidget(idList->item(row));
+                for (auto* label : widget ? widget->findChildren<QLabel*>() : QList<QLabel*>{}) {
+                    if (label->objectName() != QStringLiteral("LayerRowLabel")) {
+                        continue;
+                    }
+                    if (label->text().contains(keptExpected)) {
+                        keptText = label->text();
+                    }
+                    middleShown = middleShown || label->text().contains(middleExpected);
+                }
+            }
+        }
+        ctx.Check(!keptText.isEmpty() && !middleShown,
+                  QStringLiteral("A layer row shows its own layer id, not the row position"),
+                  QStringLiteral("kept=%1 expected=%2 middleShown=%3 id=%4")
+                      .arg(keptText, keptExpected)
+                      .arg(middleShown ? 1 : 0)
+                      .arg(keptId));
+    }
+
+    {
         // 需求 15：图层面板选中行有高亮，且重叠图元优先命中已选图层。
         CanvasScene styleScene;
         LayerPanel stylePanel(&styleScene);

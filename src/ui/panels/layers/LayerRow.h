@@ -13,7 +13,7 @@ class QToolButton;
 class LayerRow : public QWidget {
     Q_OBJECT
   public:
-    LayerRow(const CanvasLayer& layer, int index, int itemCount, QWidget* parent = nullptr);
+    LayerRow(const CanvasLayer& layer, int layerId, int itemCount, QWidget* parent = nullptr);
 
     // 选中态走 QSS 动态属性，颜色只在样式表里维护。
     void ApplySelectedStyle(bool selected);
