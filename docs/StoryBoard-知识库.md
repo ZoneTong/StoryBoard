@@ -2,7 +2,7 @@
 
 > 本文档随仓库入库维护（`.gitignore` 不再忽略），是长期协作知识库；采用固定文件名，便于 git 历史连续。
 > 基线：代码提交 `871524a`（其后没有源码变更）；版本 0.5.0。
-> 修改时间：2026-12-07 23:29
+> 修改时间：2026-12-07 23:57
 
 ## 1. 项目概览
 
@@ -10,7 +10,7 @@
 - **技术栈**：Qt 6.5+（验证链 GCC 15.1 + Qt 6.12 mingw1510_64，macOS 用 AppleClang），CMake 3.21+，C++17，AUTOMOC/AUTORCC/AUTOUIC。
 - **版本管理**：版本号只在 `CMakeLists.txt` 的 `project(... VERSION ...)` 维护（当前 0.5.0），Windows 版本资源由 `resources/app.rc.in` 从 `PROJECT_VERSION` 生成；每次版本 +1 须同步 README。
 - **许可证**：GPL-3.0-only；Qt 以动态链接使用（LGPLv3），见 `LICENSE-LGPL-3.0` 与 `THIRD-PARTY-NOTICES.md`。
-- **仓库状态（2026-12-07 23:29）**：源码到 `c12ce3c`；本地 main 领先 origin/main，尚未推送；`win_sign` 分支一律忽略（不取回不删除）。
+- **仓库状态（2026-12-07 23:57）**：源码与知识库到 `d8062d4`；本地 main 领先 origin/main 13 个提交，尚未推送；`win_sign` 分支一律忽略（不取回不删除）。
 
 ## 2. 目录结构与规模
 
