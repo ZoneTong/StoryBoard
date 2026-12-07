@@ -47,8 +47,9 @@ inline QString NormalizedPath(const QString& path)
 }
 
 // 是否指向同一个文件 / 同一个待创建目标。
-// 两边都已存在的文件按盘上的真名（canonical）比：Windows 上同一文件的大小写变体解析出
-// 同一个真名，标签不会开出第二页；Linux 上 A.png 与 a.png 是两个文件，不能合并成一个标签。
+// 两边都已存在的文件按 canonical 比：canonical 解析 ./.. 与符号链接，但保留调用方传入的写法，
+// 所以比的时候得按盘的口径——Windows 不区分大小写（probe.png 与 PROBE.PNG 是同一份，
+// 标签不能开出第二页），Linux 区分大小写（A.png 与 a.png 是两份，不能合并成一个标签）。
 // 至少一边还没落盘时（保存目标、新建画布）退回「不区分大小写」的标签口径。
 inline bool SamePath(const QString& left, const QString& right)
 {
@@ -58,7 +59,12 @@ inline bool SamePath(const QString& left, const QString& right)
     const QString leftExact = QFileInfo(left).canonicalFilePath();
     const QString rightExact = QFileInfo(right).canonicalFilePath();
     if (!leftExact.isEmpty() && !rightExact.isEmpty()) {
-        return leftExact == rightExact;
+#if defined(Q_OS_WIN)
+        constexpr Qt::CaseSensitivity CANONICAL_CASE = Qt::CaseInsensitive;
+#else
+        constexpr Qt::CaseSensitivity CANONICAL_CASE = Qt::CaseSensitive;
+#endif
+        return leftExact.compare(rightExact, CANONICAL_CASE) == 0;
     }
     const QString a = NormalizedPath(left);
     const QString b = NormalizedPath(right);

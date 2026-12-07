@@ -156,8 +156,16 @@ void selftest::RunAutoSaveRecoveryTests(Context& ctx)
         firstFile.close();
         QFile secondFile(secondCase);
         const bool wroteSecond = secondFile.open(QIODevice::WriteOnly);
+        if (wroteSecond) {
+            secondFile.write("second");
+        }
         secondFile.close();
-        const bool sameRealFile = QFileInfo(firstCase).canonicalFilePath() == QFileInfo(secondCase).canonicalFilePath();
+        // 盘上是不是同一份文件，用内容说话：往 PAIR.png 写一段，再读 pair.png，读得到就是同一份。
+        // 不拿 canonical 当基准——它保留调用方传入的写法，Windows 上会把大小写变体算成两份。
+        QFile reader(firstCase);
+        const bool readBack = reader.open(QIODevice::ReadOnly);
+        const bool sameRealFile = readBack && reader.readAll() == QByteArrayLiteral("second");
+        reader.close();
         ctx.Check(wroteFirst && wroteSecond && PathUtils::SamePath(firstCase, secondCase) == sameRealFile,
                   QStringLiteral("Existing files are matched by their on-disk name, not by case folding"),
                   QStringLiteral("sameRealFile=%1 same=%2")
