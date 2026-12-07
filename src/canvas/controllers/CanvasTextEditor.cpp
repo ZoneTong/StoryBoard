@@ -285,12 +285,55 @@ void CanvasTextEditor::CloseEditor()
     edit->deleteLater();
 }
 
+namespace {
+
+// 输入框真正要用到的键：纯输入、移动与删除，加上剪贴板 / 撤销这一组。
+// 别的一概不认领——否则 Ctrl+F、Ctrl+S 这类窗口级动作在打字时全被吞掉。
+bool IsTextEditingKey(const QKeyEvent* keyEvent)
+{
+    const Qt::KeyboardModifiers modifiers = keyEvent->modifiers() & ~Qt::KeyboardModifier(Qt::KeypadModifier);
+    if (keyEvent->key() >= Qt::Key_F1 && keyEvent->key() <= Qt::Key_F35) {
+        return false; // 功能键留给窗口级动作，打字时也不该被输入框截走
+    }
+    if (modifiers == Qt::NoModifier || modifiers == Qt::ShiftModifier) {
+        return true;
+    }
+    if (modifiers != Qt::ControlModifier && modifiers != (Qt::ControlModifier | Qt::ShiftModifier)) {
+        return false;
+    }
+    switch (keyEvent->key()) {
+    case Qt::Key_A:
+    case Qt::Key_C:
+    case Qt::Key_V:
+    case Qt::Key_X:
+    case Qt::Key_Z:
+    case Qt::Key_Y:
+    case Qt::Key_Backspace:
+    case Qt::Key_Delete:
+    case Qt::Key_Left:
+    case Qt::Key_Right:
+    case Qt::Key_Up:
+    case Qt::Key_Down:
+    case Qt::Key_Home:
+    case Qt::Key_End:
+        return true;
+    default:
+        return false;
+    }
+}
+
+} // namespace
+
 bool CanvasTextEditor::eventFilter(QObject* watched, QEvent* event)
 {
     if (watched == m_edit && event->type() == QEvent::ShortcutOverride) {
-        // 就地编辑期间画布的窗口级快捷键要让位给输入框：否则打字时按 Ctrl+A 会变成
-        // “全选画布图元”、Delete 会删掉图元、Ctrl+Z 撤销的是上一条画布命令。
-        // 接受这次 ShortcutOverride 就等于告诉快捷键系统“这个键我来处理”。
+        // 就地编辑期间，打字要用的键要让给输入框：否则 Ctrl+A 会变成“全选画布图元”、
+        // Delete 会删掉图元、Ctrl+Z 撤销的是上一条画布命令。接受 ShortcutOverride 就是
+        // 告诉快捷键系统“这个键我来处理”；其余组合键不认领，窗口级动作照常触发。
+        auto* keyEvent = static_cast<QKeyEvent*>(event);
+        if (!IsTextEditingKey(keyEvent)) {
+            return false;
+        }
         event->accept();
         return true;
     }

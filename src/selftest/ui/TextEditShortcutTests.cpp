@@ -78,6 +78,17 @@ void selftest::RunTextEditShortcutTests(Context& ctx)
     QApplication::sendEvent(edit, &undoOverride);
     ctx.Check(undoOverride.isAccepted(), QStringLiteral("Ctrl+Z is claimed by the in-place editor"));
 
+    // 输入框不再无差别认领所有键：窗口级动作（插入函数 Ctrl+F、保存 Ctrl+S）要照常触发。
+    QKeyEvent functionOverride(QEvent::ShortcutOverride, Qt::Key_F, Qt::ControlModifier);
+    QApplication::sendEvent(edit, &functionOverride);
+    QKeyEvent saveOverride(QEvent::ShortcutOverride, Qt::Key_S, Qt::ControlModifier);
+    QApplication::sendEvent(edit, &saveOverride);
+    ctx.Check(!functionOverride.isAccepted() && !saveOverride.isAccepted(),
+              QStringLiteral("Window shortcuts stay alive while typing"),
+              QStringLiteral("ctrl+f=%1 ctrl+s=%2")
+                  .arg(functionOverride.isAccepted() ? 1 : 0)
+                  .arg(saveOverride.isAccepted() ? 1 : 0));
+
     // 二、这些键真正按下时落在正文上：正文被全选，画布选中集不受影响。
     QKeyEvent selectAllKey(QEvent::KeyPress, Qt::Key_A, Qt::ControlModifier);
     QApplication::sendEvent(edit, &selectAllKey);
