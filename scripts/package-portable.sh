@@ -26,6 +26,7 @@ PACKAGE_NAME=""
 PLATFORM=""
 DO_BUILD=0
 SKIP_SELF_TEST=0
+SELF_TEST_BASE=""
 SKIP_ARCHIVE=0
 EXPECTED_PASSED=""
 
@@ -42,6 +43,7 @@ Options:
   --package-name <name>  Override the package directory name
   --platform <name>      windows|macos|linux (default: host platform)
   --expected-passed <n>  Require exactly n passing checks (0 = accept current count)
+  --self-test-dir <dir>  Base directory for the temporary self-test copy (default: system temp)
   --skip-self-test       Skip --self-test (not recommended)
   --no-archive           Prepare the package directory only, do not compress it
   -h, --help             Show this help
@@ -109,6 +111,7 @@ while [ "$#" -gt 0 ]; do
         --platform) [ "$#" -ge 2 ] || die "--platform needs a value"; PLATFORM="$2"; shift 2 ;;
         --expected-passed) [ "$#" -ge 2 ] || die "--expected-passed needs a value"; EXPECTED_PASSED="$2"; shift 2 ;;
         --skip-self-test) SKIP_SELF_TEST=1; shift ;;
+        --self-test-dir) [ "$#" -ge 2 ] || die "--self-test-dir needs a value"; SELF_TEST_BASE="$2"; shift 2 ;;
         --no-archive) SKIP_ARCHIVE=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) die "unknown option: $1" ;;
@@ -403,9 +406,27 @@ render_readme() {
 run_self_test() {
     local package_dir="$1"
     local report="$package_dir/$REPORT_NAME"
+    # 自检的删除 / 移动 / 恢复类用例要真的能删掉自己的临时文件。包建在仓库树里时，
+    # 仓库自带的 ACL（Everyone:(DENY)(DC)）会把这些用例成片踩挂，跟代码无关。
+    # 便携包本来就是自包含的，所以复制到系统临时目录跑，跑完把报告抄回包旁边。
+    local base_dir="${SELF_TEST_BASE:-${TMPDIR:-/tmp}}"
+    mkdir -p "$base_dir" || die "cannot create the self-test base directory: $base_dir"
+    local test_dir
+    test_dir="$(mktemp -d "$base_dir/storyboard-selftest-XXXXXX")" ||
+        die "cannot create a temporary directory under $base_dir"
+    local staged="$test_dir/$APP_NAME"
+    printf 'Self-test runs from a temporary copy: %s\n' "$test_dir"
+    cp -R "$package_dir" "$staged" || { rm -rf "$test_dir"; die "cannot copy the package for the self-test"; }
+    # Windows 分支在工作目录里写相对报告名（POSIX 绝对路径 Windows 程序认不了），
+    # 其余平台直接用绝对路径。
+    local staged_report="$test_dir/$REPORT_NAME"
+    if [ "$PLATFORM" = windows ]; then
+        staged_report="$staged/$REPORT_NAME"
+    fi
+
     if [ "$PLATFORM" = windows ]; then
         (
-            cd "$package_dir"
+            cd "$staged"
             # offscreen 让自检不弹窗也能写出报告；桌面直接跑脚本时同样生效。
             env -u QT_PLUGIN_PATH -u QT_QPA_PLATFORM_PLUGIN_PATH -u STORYBOARD_LANG \
                 QT_QPA_PLATFORM=offscreen \
@@ -414,14 +435,19 @@ run_self_test() {
     elif [ "$PLATFORM" = macos ]; then
         env -u QT_PLUGIN_PATH -u QT_QPA_PLATFORM_PLUGIN_PATH -u STORYBOARD_LANG \
             QT_QPA_PLATFORM=offscreen \
-            "$package_dir/$APP_NAME.app/Contents/MacOS/$APP_NAME" --self-test "$report"
+            "$staged/$APP_NAME.app/Contents/MacOS/$APP_NAME" --self-test "$staged_report"
     else
         env -u QT_QPA_PLATFORM_PLUGIN_PATH -u STORYBOARD_LANG \
-            LD_LIBRARY_PATH="$package_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-            QT_PLUGIN_PATH="$package_dir/plugins" \
+            LD_LIBRARY_PATH="$staged${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+            QT_PLUGIN_PATH="$staged/plugins" \
             QT_QPA_PLATFORM=offscreen \
-            "$package_dir/$APP_NAME" --self-test "$report"
+            "$staged/$APP_NAME" --self-test "$staged_report"
     fi
+
+    if [ -f "$staged_report" ]; then
+        cp "$staged_report" "$report"
+    fi
+    rm -rf "$test_dir"
 
     [ -f "$report" ] || die "self-test report not found: $report"
     local summary

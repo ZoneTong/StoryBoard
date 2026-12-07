@@ -160,6 +160,8 @@ bash scripts/package-portable.sh --build --qt-dir "$QT_DIR" --no-archive
 
 Windows 分支已在 Windows 11 + GCC 15 + Qt 6.12 实机验证；macOS / Linux 分支按 Qt 官方方式提供，未实机验证。
 
+自检门禁默认开启：脚本把包复制到系统临时目录跑 `--self-test`，报告抄回包旁的 `portable-selftest.txt`，失败即中止打包（`--skip-self-test` 关闭，`--self-test-dir <dir>` 换临时目录）。这样即使仓库树带 ACL、删不掉文件，也不会把删除 / 移动 / 恢复类用例连累成假失败。
+
 ## 自检
 
 ```bash
@@ -167,7 +169,7 @@ APP=$(basename "$PWD")
 QT_QPA_PLATFORM=offscreen ./build/bin/$APP --self-test build/selftest.txt
 ```
 
-全部通过时 `SUMMARY` 行为 `0 failed`。自检需 offscreen 插件，打包脚本会自动补齐。删文件被安全软件或受限账号拦掉时，开头「工作目录允许删文件」一条会先报出来。
+全部通过时 `SUMMARY` 行为 `0 failed`。自检需 offscreen 插件，打包脚本会自动补齐。报告路径决定自检工作目录（`<报告所在目录>/storyboard-selftest-work`），报告指到仓库外的陌生目录时进程会走成导出模式、报告落不下来；打包脚本因此在自己的临时副本里跑。删文件被安全软件或受限账号拦掉时，开头「工作目录允许删文件」一条会先报出来。
 
 用例取舍：界面只验按钮、图标与菜单的显隐，以及图元在各模式与编辑状态下的显示与互动；其余用例验证编辑操作本身（几何、图层、分组、合成、文字、图片、格式读写、导出）。翻译只审齐全性——条目能否按上下文取到、有无空译文或残缺条目，不比对文案。纯布局尺寸、控件规格与顺序类断言不进自检。
 
@@ -250,4 +252,4 @@ StoryBoard/
 
 Copyright (C) 2026 ZoneTong
 
-最后更新：2026-12-08 00:21
+最后更新：2026-12-08 00:53

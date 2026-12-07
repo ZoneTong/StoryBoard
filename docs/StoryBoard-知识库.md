@@ -2,7 +2,7 @@
 
 > 本文档随仓库入库维护（`.gitignore` 不再忽略），是长期协作知识库；采用固定文件名，便于 git 历史连续。
 > 基线：代码提交 `871524a`（其后无源码改动，另有 0.5.2 的路径判定修复）；版本 0.5.2。
-> 修改时间：2026-12-08 00:21
+> 修改时间：2026-12-08 00:53
 
 ## 1. 项目概览
 
@@ -101,7 +101,7 @@ main.cpp / AppStartup
 ## 6. 自检体系（src/selftest）
 
 - 入口登记在 `selftest/core/SelftestEntries.h`（73 个 Run* 入口），按功能分目录：core、items、layers、lineart、groups、merge、properties、scene、ui；调用顺序与历史自检断言顺序一致，段内依赖前序段场景状态。
-- 运行：`QT_QPA_PLATFORM=offscreen ./build/bin/$APP --self-test build/selftest.txt`，`SUMMARY` 行给通过 / 失败数；全部通过时 `0 failed`。共 1644 条：无 ACL 干扰的环境应 0 失败；本机仓库目录因平台 ACL 必带 14 条删除 / 移动 / 恢复类失败（2026-12-08 实测 `1630 passed, 14 failed`，首条「工作目录允许删文件」必现，其余随之为连锁）。报告是边跑边写，读到 `SUMMARY` 才算跑完；自检进程会占住 `bin/StoryBoard.exe`，跑完再编译才不会 Permission denied。把整包拷到仓库外（如 `%TEMP%`）再跑可判定失败是否真属 ACL。
+- 运行：`QT_QPA_PLATFORM=offscreen ./build/bin/$APP --self-test build/selftest.txt`，`SUMMARY` 行给通过 / 失败数；全部通过时 `0 failed`。共 1644 条：无 ACL 干扰的环境应 0 失败；本机仓库目录因平台 ACL 必带 14 条删除 / 移动 / 恢复类失败（2026-12-08 实测 `1630 passed, 14 failed`，首条「工作目录允许删文件」必现，其余随之为连锁）。报告是边跑边写，读到 `SUMMARY` 才算跑完；自检进程会占住 `bin/StoryBoard.exe`，跑完再编译才不会 Permission denied。把整包拷到仓库外（如 `%TEMP%`）再跑可判定失败是否真属 ACL。打包脚本自 2026-12-08 起就是把包复制到系统临时目录跑自检（报告 `portable-selftest.txt` 抄回包旁），`--self-test-dir` 换临时目录、`--skip-self-test` 关闭门禁；本机实测 `1644 passed, 0 failed` 后出包。
 - 用例取舍：界面只验按钮 / 图标 / 菜单显隐与图元互动显示；其余验编辑操作本身；翻译只审齐全性；纯布局尺寸、控件规格与顺序类断言不进自检；用例与期望值全英文化，期望值走运行时翻译。
 - 注意：自检用户目录指到工作目录，不写真实配置与恢复目录；勿用 `STORYBOARD_CONFIG` 隔离（破坏配置类用例）；Windows offscreen 偶发 0xC0000005，重跑即好。
 
@@ -139,7 +139,7 @@ main.cpp / AppStartup
 - **本轮整型删除立方体（`0292e46`）**：`ShapeType::CUBE`、`CubeItem`、`ShapePathBuilder::CubePath`、工厂条目与插入控制器里的三面组合分支一并撤除，圆柱体（`InsertCompositeShape` 的另一条分支）保留；译文删 `Cube` / `Cube top` / `Cube left` / `Cube right`；自检删掉立方体三条分组与两条缝合几何用例，圆柱体用例改为独占窗口（条目 2–5 号由 3 起算改为 0 起算）。旧画布 `shapeType: "cube"` 不兼容，按未知类型兜底成矩形。
 - **本轮交互三项（`871524a`）**：`Ctrl+T` 插入文字改为 `Qt::ApplicationShortcut`，面板拖成浮窗或全屏 HUD 激活时也能用，模态框开着、焦点在输入框 / 画布内联编辑器（`QTextEdit`）里时让位；圆角矩形预置项从菜单与工具栏首位移到「三角形」之后（首个菜单项回到椭圆）；全屏浮动栏的函数按钮按图形按钮的 26px 重绘，图标不再比旁边小一号。
 - **本轮菜单与快捷键收敛（`1715c1a`）**：直角矩形、45° 直角三角形预置项、立方体从「常见图形」撤出——矩形与立方体只把 `menuOrder` 置 -1（立方体随后在 `0292e46` 整型撤除；矩形仍是未知类型兜底），圆角矩形预置项独立排在菜单首位（后改为紧跟三角形，见下）、工具栏同位置补一枚按钮；插入文字 `T` → `Ctrl+T`；插入菜单「函数…」改名「插入函数」。自检同步：菜单预置项顺序、工具栏按钮数（19 内建 + 3 预置）、语言切换首项、形状画布条目数（15 + 1 个矩形）。
-- **本机环境坑（自检相关）**：① 仓库树（含 `build/`、`examples/`）带平台 ACL：应用进程**无法在 `examples/` 里写文件**，`--demo-canvas` 要先写到 `build/` 再拷回；② PowerShell 用 `&` 或 `Start-Process -Wait` 都必须确认进程真正结束，两个自检并发共用一个工作目录会把删除 / 移动 / 恢复类用例踩成假失败；③ 传给 `--self-test` 的报告路径若在仓库外（如 `D:\temp`），进程会异常走到导出模式，报告落不下来——报告路径放仓库 `build\` 内；④ MinGW libstdc++ 的 `std::filesystem::equivalent` 在本机对所有已存在文件都返回真（`stat` 的 `st_ino` 恒 0），**不能拿来判实体同一**，路径同一性按 canonical 字符串 + 平台大小写口径比。
+- **本机环境坑（自检相关）**：① 仓库树（含 `build/`、`examples/`）带平台 ACL：应用进程**无法在 `examples/` 里写文件**，`--demo-canvas` 要先写到 `build/` 再拷回；② PowerShell 用 `&` 或 `Start-Process -Wait` 都必须确认进程真正结束，两个自检并发共用一个工作目录会把删除 / 移动 / 恢复类用例踩成假失败；③ 传给 `--self-test` 的报告路径决定工作目录（`<报告所在目录>/storyboard-selftest-work`）：报告指到包外的陌生目录，进程会走成导出模式（stderr 报 `missing --export-canvas`）、退出码 1 且不写报告——要么在包自己的目录里跑，要么像打包脚本那样整包复制到临时目录；④ MinGW libstdc++ 的 `std::filesystem::equivalent` 在本机对所有已存在文件都返回真（`stat` 的 `st_ino` 恒 0），**不能拿来判实体同一**，路径同一性按 canonical 字符串 + 平台大小写口径比。
 - **遗留注意**：ItemByUid 线性查找在千级图元下会掉帧（历史分析遗留，批量路径已用名称与高度索引）；GUI 运行期行为未在无头环境复验；本机增量构建被打断后可能残留 0 字节 `.obj` 导致链接报 “member ... is not an object”，删掉该 `.obj` 重编即可。
 - **本文档的核对方式**：结构与数字均以本机 `src/` 实测为准（控制器 13 个、friend 17 处、`ShapeType` 17 个值 / 工厂 16 条 / 菜单 15 项、`CanvasScene` 12 个分片 TU、`QUndoCommand` 21 类、自检入口 73 个、自检 1644 条：1630 通过 + 14 条环境性失败），README 的功能与命令行表述已同源核对（6px 闭合、300 步撤销、128 格 / 2048 点 / 16 段、预览 10%–400% 且 100% 为 2 格宽、`Ctrl+F` 插入函数、`Ctrl+T` 插入文字）；改代码后需重新核对。
 
