@@ -66,4 +66,28 @@ void selftest::RunExtentFastPathTests(Context& ctx)
     ctx.Check(SceneRectHolds(scene, probe), QStringLiteral("Undoing the move keeps the item inside the scene rect"));
     undo.redo();
     ctx.Check(SceneRectHolds(scene, probe), QStringLiteral("Redoing the move keeps the item inside the scene rect"));
+
+    // 四、小幅挪出范围再挪回来：sceneRect 要收回原来的大小，不能只扩不缩。
+    const ItemPlacementList parked{{probe, QPointF(1900.0, 1500.0), probe->ContentSize()}};
+    scene.PushGeometry(ItemPlacementList{{probe, probe->pos(), probe->ContentSize()}}, parked, QStringLiteral("Park"));
+    const QRectF parkedExtent = scene.sceneRect();
+    const QPointF home = probe->pos();
+    // 位移仍在校验的快速路径内（≤600），但要越过 400 的余量才算真的扩出去。
+    const QPointF out = probe->pos() + QPointF(500.0, 500.0);
+    scene.PushGeometry(ItemPlacementList{{probe, probe->pos(), probe->ContentSize()}},
+                       ItemPlacementList{{probe, out, probe->ContentSize()}}, QStringLiteral("Nudge out"));
+    const QRectF grownExtent = scene.sceneRect();
+    ctx.Check(grownExtent != parkedExtent && SceneRectHolds(scene, probe),
+              QStringLiteral("A short move past the edge still grows the scene rect"),
+              QStringLiteral("grown=%1x%2").arg(grownExtent.width()).arg(grownExtent.height()));
+    scene.PushGeometry(ItemPlacementList{{probe, out, probe->ContentSize()}},
+                       ItemPlacementList{{probe, home, probe->ContentSize()}}, QStringLiteral("Nudge back"));
+    ctx.Check(scene.sceneRect() == parkedExtent, QStringLiteral("Moving back inside shrinks the scene rect again"),
+              QStringLiteral("rect=%1,%2 %3x%4 parked=%5x%6")
+                  .arg(scene.sceneRect().x())
+                  .arg(scene.sceneRect().y())
+                  .arg(scene.sceneRect().width())
+                  .arg(scene.sceneRect().height())
+                  .arg(parkedExtent.width())
+                  .arg(parkedExtent.height()));
 }

@@ -411,6 +411,8 @@ class CanvasScene : public QGraphicsScene {
     bool m_restoringDocument = false;
     LayerDomain m_layerDomain;
     GroupDomain m_groups;
+    // 上一次按全场景内容算出的范围：拖动只扩不缩时留着它，图元挪回旧范围后还原。
+    QRectF m_fullExtent;
     QList<QPointer<CanvasItem>> m_selectionOrder;
     QList<int> m_preferredLayerIds;
     QList<CanvasItem*> m_orphans;

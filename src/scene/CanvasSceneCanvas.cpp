@@ -193,6 +193,10 @@ void CanvasScene::UpdateSceneExtentForItems(const QList<CanvasItem*>& items)
     }
     QRectF extent = sceneRect();
     if (extent.contains(changed)) {
+        // 图元被挪回上一次全量范围之内：把之前为它撑开的那一圈收回去，滚动条不会一直留着。
+        if (extent != m_fullExtent && m_fullExtent.isValid() && m_fullExtent.contains(changed)) {
+            setSceneRect(m_fullExtent);
+        }
         return;
     }
     extent = extent.united(CanvasRect());
@@ -208,6 +212,7 @@ void CanvasScene::UpdateSceneExtent()
         extent = extent.united(content);
     }
     extent = extent.adjusted(-400.0, -400.0, 400.0, 400.0);
+    m_fullExtent = extent;
     if (sceneRect() != extent) {
         setSceneRect(extent);
     }
