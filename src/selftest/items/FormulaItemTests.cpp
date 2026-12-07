@@ -1,4 +1,5 @@
 #include "items/lines/CurveItem.h"
+#include "items/lines/SineItem.h"
 #include "items/lines/StraightLineItem.h"
 #include "items/polygon/PolygonItem.h"
 #include "items/properties/ItemProperties.h"
@@ -126,5 +127,38 @@ void selftest::RunFormulaItemTests(Context& ctx)
                   QStringLiteral("line=%1 face=%2").arg(lineOk).arg(faceOk));
         qDeleteAll(small);
         qDeleteAll(large);
+    }
+
+    // 6) 正弦周期上限：12 个周期以内落正弦图元；更密的波形拟合成立但落自由曲线，
+    //    预览据此提示一句，形状本身仍按原样保留。
+    {
+        const FunctionPlot::Result sine = FunctionPlot::Sample(QStringLiteral("y = sin(x); x \u2208 [0, 22*pi]"));
+        const FormulaItems::KindCounts sineCounts = FormulaItems::Count(sine);
+        const QList<CanvasItem*> sineItems = FormulaItems::Build(sine, Centered(), StrokeOnly());
+        int cycles = -1;
+        for (const CanvasItem* item : sineItems) {
+            if (const auto* wave = dynamic_cast<const SineItem*>(item)) {
+                cycles = wave->PropertyValue(ItemProperty::SINE_CYCLES).toInt();
+            }
+        }
+        const bool sineOk = sineCounts.sine == 1 && sineCounts.wideSine == 0 && cycles == 11;
+        qDeleteAll(sineItems);
+
+        const FunctionPlot::Result dense = FunctionPlot::Sample(QStringLiteral("y = sin(x); x \u2208 [0, 40*pi]"));
+        const FormulaItems::KindCounts denseCounts = FormulaItems::Count(dense);
+        const QList<CanvasItem*> denseItems = FormulaItems::Build(dense, Centered(), StrokeOnly());
+        bool curveOk = denseCounts.curve == 1 && denseCounts.wideSine == 1 && denseCounts.sine == 0;
+        for (const CanvasItem* item : denseItems) {
+            curveOk = curveOk && dynamic_cast<const CurveItem*>(item) != nullptr;
+        }
+        qDeleteAll(denseItems);
+
+        ctx.Check(sineOk && curveOk, QStringLiteral("A dense sine is counted as a curve and hinted"),
+                  QStringLiteral("sineOk=%1 cycles=%2 curveOk=%3 dense=%4/%5")
+                      .arg(sineOk ? 1 : 0)
+                      .arg(cycles)
+                      .arg(curveOk ? 1 : 0)
+                      .arg(denseCounts.curve)
+                      .arg(denseCounts.wideSine));
     }
 }

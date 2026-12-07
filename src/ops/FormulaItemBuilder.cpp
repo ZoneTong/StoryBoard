@@ -88,7 +88,8 @@ FormulaItems::KindCounts FormulaItems::Count(const FunctionPlot::Result& result)
             ++counts.polygonFace; // 并补一块无描线填充面
             continue;
         }
-        switch (FunctionPlot::ClassifyLine(chain.points).kind) {
+        const FunctionPlot::ShapeGuess line = FunctionPlot::ClassifyLine(chain.points);
+        switch (line.kind) {
         case FunctionPlot::ShapeKind::LINE:
             ++counts.line;
             continue;
@@ -103,6 +104,10 @@ FormulaItems::KindCounts FormulaItems::Count(const FunctionPlot::Result& result)
             continue;
         default:
             ++counts.curve;
+            // 拟合成立但周期超过 12 的波形落成自由曲线，这里记下来给预览提示。
+            if (line.wideSine) {
+                ++counts.wideSine;
+            }
             continue;
         }
     }

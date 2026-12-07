@@ -223,6 +223,10 @@ QString FunctionPlotDialog::DescribeKinds(const FormulaItems::KindCounts& counts
     if (scaled) {
         text += QStringLiteral("  ·  ") + tr("Amplitude scaled down to fit the canvas");
     }
+    // 周期超过 12 的波形落不成正弦图元，会按自由曲线插入：超限不拦，只在预览里如实说一句。
+    if (counts.wideSine > 0) {
+        text += QStringLiteral("  ·  ") + tr("Sine waves with more than 12 cycles are inserted as free curves");
+    }
     return text;
 }
 

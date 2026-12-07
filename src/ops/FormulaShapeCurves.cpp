@@ -7,6 +7,82 @@
 namespace FunctionPlot {
 namespace detail {
 
+qreal Det3(const qreal m[3][3])
+{
+    return m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+           m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+}
+
+// 给定半周期时，把 c + a·sin(ωx) + b·cos(ωx) 最小二乘贴到整条链上，返回最大残差。
+// 抽稀后的点贴着弯处更密，必须解正规方程，不能按点数平均。
+qreal SineResidual(const QVector<QPointF>& mapped, qreal halfPeriod, qreal* offsetOut, qreal* amplitudeOut,
+                   qreal* phaseOut)
+{
+    const qreal frequency = M_PI / halfPeriod;
+    qreal s1 = 0.0;
+    qreal c1 = 0.0;
+    qreal s2 = 0.0;
+    qreal c2 = 0.0;
+    qreal sc = 0.0;
+    qreal y1 = 0.0;
+    qreal ys = 0.0;
+    qreal yc = 0.0;
+    for (const QPointF& point : mapped) {
+        const qreal sv = std::sin(frequency * point.x());
+        const qreal cv = std::cos(frequency * point.x());
+        s1 += sv;
+        c1 += cv;
+        s2 += sv * sv;
+        c2 += cv * cv;
+        sc += sv * cv;
+        y1 += point.y();
+        ys += point.y() * sv;
+        yc += point.y() * cv;
+    }
+    const qreal base[3][3] = {{qreal(mapped.size()), s1, c1}, {s1, s2, sc}, {c1, sc, c2}};
+    const qreal det = Det3(base);
+    if (qAbs(det) < 1e-9) {
+        return 1e9;
+    }
+    const qreal rhs[3] = {y1, ys, yc};
+    qreal offset = 0.0;
+    qreal a = 0.0;
+    qreal b = 0.0;
+    for (int column = 0; column < 3; ++column) {
+        qreal matrix[3][3];
+        for (int row = 0; row < 3; ++row) {
+            for (int col = 0; col < 3; ++col) {
+                matrix[row][col] = col == column ? rhs[row] : base[row][col];
+            }
+        }
+        const qreal value = Det3(matrix) / det;
+        if (column == 0) {
+            offset = value;
+        } else if (column == 1) {
+            a = value;
+        } else {
+            b = value;
+        }
+    }
+    const qreal amplitude = std::hypot(a, b);
+    const qreal phase = std::atan2(b, a);
+    if (offsetOut != nullptr) {
+        *offsetOut = offset;
+    }
+    if (amplitudeOut != nullptr) {
+        *amplitudeOut = amplitude;
+    }
+    if (phaseOut != nullptr) {
+        *phaseOut = phase;
+    }
+    qreal worst = 0.0;
+    for (const QPointF& point : mapped) {
+        const qreal predicted = offset + amplitude * std::sin(frequency * point.x() + phase);
+        worst = qMax(worst, std::fabs(point.y() - predicted));
+    }
+    return worst;
+}
+
 // 正弦：自变量单调的那一轴当 t，另一轴当幅度。靠极值点定振幅、半周期与相位，
 // 再回头验全链残差——只认能用一个正弦完整解释的链，宁可不认也不硬凑。
 ShapeGuess GuessSine(const QVector<QPointF>& points)
@@ -68,7 +144,9 @@ ShapeGuess GuessSine(const QVector<QPointF>& points)
             bestIndex = i;
         }
     }
-    const qreal halfPeriod = std::fabs(extremes.at(bestIndex + 1).x() - extremes.at(bestIndex).x());
+    // 半周期取首尾极值的总跨度再均分：相邻两个极值的间距被采样步长量化，
+    // 几个像素的误差会被整条链的相位放大到十几像素，多周期波形就再也认不出来。
+    const qreal halfPeriod = std::fabs(extremes.constLast().x() - extremes.constFirst().x()) / (extremes.size() - 1);
     if (halfPeriod < 8.0) {
         return guess;
     }
@@ -77,29 +155,47 @@ ShapeGuess GuessSine(const QVector<QPointF>& points)
         return guess;
     }
     const qreal offset = (extremes.at(bestIndex).y() + extremes.at(bestIndex + 1).y()) / 2.0;
-    const qreal frequency = M_PI / halfPeriod;
-    const qreal sign = extremes.at(bestIndex).y() > offset ? 1.0 : -1.0;
-    const qreal phase = sign * M_PI / 2.0 - frequency * extremes.at(bestIndex).x();
-
-    qreal worst = 0.0;
-    for (const QPointF& point : mapped) {
-        const qreal predicted = offset + amplitude * std::sin(frequency * point.x() + phase);
-        worst = qMax(worst, std::fabs(point.y() - predicted));
+    // 极值间距只把半周期定到 ±1% 量级，这点误差沿整条链累成相位偏差；
+    // 再在初值附近按残差扫一遍，挑最贴合的那条。
+    qreal bestHalfPeriod = halfPeriod;
+    qreal fittedOffset = offset;
+    qreal fittedAmplitude = amplitude;
+    qreal worst = SineResidual(mapped, halfPeriod, &fittedOffset, &fittedAmplitude, nullptr);
+    for (int step = -60; step <= 60; ++step) {
+        if (step == 0) {
+            continue;
+        }
+        const qreal trial = halfPeriod * (1.0 + 0.0005 * step);
+        qreal trialOffset = offset;
+        qreal trialAmplitude = amplitude;
+        const qreal trialWorst = SineResidual(mapped, trial, &trialOffset, &trialAmplitude, nullptr);
+        if (trialWorst < worst) {
+            worst = trialWorst;
+            bestHalfPeriod = trial;
+            fittedOffset = trialOffset;
+            fittedAmplitude = trialAmplitude;
+        }
     }
     if (worst > TOLERANCE_PX) {
         return guess;
     }
 
     const qreal span = mapped.constLast().x() - mapped.constFirst().x();
-    const int cycles = qRound(span / (2.0 * halfPeriod));
-    if (cycles < 1 || cycles > 12) {
+    const int cycles = qRound(span / (2.0 * bestHalfPeriod));
+    if (cycles < 1) {
         return guess;
     }
-    const QPointF lowLeft(mapped.constFirst().x(), offset - amplitude);
-    const QPointF highRight(mapped.constLast().x(), offset + amplitude);
+    if (cycles > 12) {
+        // 波形本身认得出来，只是周期太密：落自由曲线，周期留给预览提示。
+        guess.cycles = cycles;
+        guess.wideSine = true;
+        return guess;
+    }
+    const QPointF lowLeft(mapped.constFirst().x(), fittedOffset - fittedAmplitude);
+    const QPointF highRight(mapped.constLast().x(), fittedOffset + fittedAmplitude);
     guess.kind = ShapeKind::SINE;
     guess.cycles = cycles;
-    guess.amplitude = amplitude;
+    guess.amplitude = fittedAmplitude;
     if (useX) {
         guess.box = QRectF(lowLeft, highRight).normalized();
     } else {

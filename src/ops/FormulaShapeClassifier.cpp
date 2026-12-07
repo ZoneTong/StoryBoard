@@ -309,8 +309,8 @@ ShapeGuess ClassifyLine(const QVector<QPointF>& points)
     }
     // 正弦排在圆弧前：正弦至少有两侧极值，半圆弧没有内部极值，两者不会互抢。
     guess = detail::GuessSine(points);
-    if (guess.kind != ShapeKind::NONE) {
-        return guess;
+    if (guess.kind != ShapeKind::NONE || guess.wideSine) {
+        return guess; // 周期过密的波形也要带出去，后续提示要用这个标记
     }
     guess = GuessArc(points);
     if (guess.kind != ShapeKind::NONE) {

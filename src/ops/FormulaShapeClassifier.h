@@ -35,7 +35,8 @@ struct ShapeGuess {
     qreal sweep = 0.0;
     int cycles = 1;
     qreal amplitude = 0.0;
-    int vertices = 0; // 抽稀后的顶点数，供自检与日志定位用
+    bool wideSine = false; // 拟合成立但周期超过 12，落回自由曲线
+    int vertices = 0;      // 抽稀后的顶点数，供自检与日志定位用
 };
 
 // 线条族：开口链优先认直线、正弦，最后认圆弧。

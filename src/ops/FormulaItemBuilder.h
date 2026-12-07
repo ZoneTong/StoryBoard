@@ -43,6 +43,8 @@ struct KindCounts {
     int hexagon = 0;
     int polygonFace = 0;
     int curve = 0;
+    // 正弦拟合成立但周期超过 12 的链数：这些链落成自由曲线，预览据此提示一句。
+    int wideSine = 0;
 };
 
 KindCounts Count(const FunctionPlot::Result& result);

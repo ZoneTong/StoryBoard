@@ -6346,6 +6346,9 @@ Use the checkbox to show or hide it.</source>
         <translation>填充面</translation>
     </message>
     <message>
+        <source>Sine waves with more than 12 cycles are inserted as free curves</source>
+        <translation>正弦波周期数超过 12 时，按自由曲线插入</translation>
+    </message><message>
         <source>Amplitude scaled down to fit the canvas</source>
         <translation>振幅超限，已等比缩小</translation>
     </message>
