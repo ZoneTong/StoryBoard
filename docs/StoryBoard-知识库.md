@@ -2,7 +2,7 @@
 
 > 本文档随仓库入库维护（`.gitignore` 不再忽略），是长期协作知识库；采用固定文件名，便于 git 历史连续。
 > 基线：代码提交 `490204d`（其后没有源码变更）；版本 0.5.0。
-> 修改时间：2026-12-07 23:05
+> 修改时间：2026-12-07 23:07
 
 ## 1. 项目概览
 
@@ -62,7 +62,7 @@ main.cpp / AppStartup
 ### 4.2 图元体系（src/items）
 
 - **CanvasItem（QGraphicsObject）**是所有图元基类，带稳定 uid；几何辅助在 `CanvasItemGeometry.*` / `ItemPlacement` / `ItemStack`；遍历走 `CanvasItemVisitor` 双分派。
-- **图形（shapes/）**：`ShapeAbstractItem` 抽象基类 + 按图形各成类（Rectangle、Ellipse、Triangle、Hexagon、Star、Star4、Hexagram、Heart、FlagWave、Scroll、Cube、Cylinder、Diamond、Parallelogram 家族、Arrow、DoubleArrow、Callout、Sector 等），工厂在 `ShapeFactory`。`ShapeType` 枚举（`ShapeAbstractItem.h`）共 **19 个值**：18 个对应具体图形类，另 1 个 `POLYGON` 只为 `shapeType()` 占位（布尔 / 闭合产物无内置轮廓）。这些值是持久化与菜单键；落盘一律用字符串（如 `hexagon`、`scroll`，旧 `flag_curl` 兼容读入），枚举值只影响内存序——**插在语义位置而非追加末尾是硬规矩**。
+- **图形（shapes/）**：`ShapeAbstractItem` 抽象基类 + 按图形各成类（Rectangle、Ellipse、Triangle、Hexagon、Star、Star4、Hexagram、Heart、FlagWave、Scroll、Cube、Cylinder、Diamond、Parallelogram 家族、Arrow、DoubleArrow、Callout、Sector 等），工厂在 `ShapeFactory`。`ShapeType` 枚举（`ShapeAbstractItem.h`）共 **19 个值**，分布是：**17 个**进「常见图形」菜单顺位（`menuOrder` ≥ 0）；`ARROW` 保留类型但 `menuOrder = -1`（空心箭头改由直线箭头预置项承担，旧画布仍能读回）；`POLYGON` 没有工厂条目，仅为 `shapeType()` 占位（布尔 / 闭合产物无内置轮廓）。落盘一律用字符串（如 `hexagon`、`scroll`，旧 `flag_curl` 兼容读入），枚举值只影响内存序——**插在语义位置而非追加末尾是硬规矩**。
 - **线条（lines/）**：LineAbstractItem 基类 + StraightLine、Curve、Arc、Angle、Sine（正弦波）；花括号已改为曲线图元，不占 ShapeType。端点吸附 / 绑定逻辑下沉在 LineAbstractItem。
 - **多边形（polygon/）**：PolygonItem 专指布尔运算 / 闭合笔画的合并产物；`PolygonAccess` 提供访问入口；顶点可用旋钮逐个拖（VertexAngleKnob 挑较尖拐点、留足间距，与缩放方块重叠时优先认顶点）。
 - **文字（text/）**：TextItem 支持容器绑定折行、下划线 / 删除线、对齐、竖排；没有正文的文字图元不允许存在；`T` 在光标处内联输入（无文字模式）。
@@ -117,7 +117,7 @@ main.cpp / AppStartup
 | `--settings-probe` / `--settings-apply-probe` | 配置读写冒烟探测 |
 | `--render-demo` / `--demo-canvas` | 渲染演示 / 生成示例画布 |
 | `--open-shapes-probe` | 探测自定义图形目录 |
-| `--*-screenshot`（ui / settings / about / export / shape-menu / style-menu / brush-style-menu / brush-width-menu / fill-style-menu） | 截取对应界面存图；README 仍列着代码里已不存在的 `--item-properties-screenshot` |
+| `--*-screenshot`（ui / settings / about / export / shape-menu / style-menu / brush-style-menu / brush-width-menu / fill-style-menu） | 截取对应界面存图（README 里失效的 `--item-properties-screenshot` 已删） |
 
 ## 8. 近期演进与当前工作树
 
@@ -132,8 +132,8 @@ main.cpp / AppStartup
   1. `ad74776` `IconId::DELETE` 与 `winnt.h` 的 `DELETE` 宏冲突，Windows 全量编译在 `DocumentController.cpp` 直接报错（Linux 构建看不到）；改名 `IconId::TRASH`，同步 `UiActionFactory`、`FillStrokeRows`、`IconFileEditIcons` 共 5 处引用；
   2. `490204d` `MultiCanvasTests` 4 处内联读盘 lambda 收敛为 `ReadFileBytes` 辅助并判 `QFile::open` 返回值，消掉 Qt 6.12 `nodiscard` 的 5 处 `-Wunused-result` 告警。
   - 验证结果：`--clean-first` 全量重建 0 warning / 0 error；offscreen 自检 1631 passed / 0 failed；clang-format 18.1.8 dry-run 与 naming-check 均通过。
-- **遗留注意**：ItemByUid 线性查找在千级图元下会掉帧（历史分析遗留，批量路径已用名称与高度索引）；GUI 运行期行为未在无头环境复验；本机增量构建被打断后可能残留 0 字节 `.obj` 导致链接报 “member ... is not an object”，删掉该 `.obj` 重编即可；README 的截图参数里 `--item-properties-screenshot` 已无对应实现（待定是补实现还是删条目）。
-- **本文档的核对方式**：结构与数字均以本机 `src/` 实测为准（控制器 13 个、friend 17 处、`ShapeType` 19 个值、`CanvasScene` 12 个分片 TU、`QUndoCommand` 21 类、自检入口 73 个、自检 1631 条），改代码后需重新核对。
+- **遗留注意**：ItemByUid 线性查找在千级图元下会掉帧（历史分析遗留，批量路径已用名称与高度索引）；GUI 运行期行为未在无头环境复验；本机增量构建被打断后可能残留 0 字节 `.obj` 导致链接报 “member ... is not an object”，删掉该 `.obj` 重编即可。
+- **本文档的核对方式**：结构与数字均以本机 `src/` 实测为准（控制器 13 个、friend 17 处、`ShapeType` 19 个值 / 菜单 17 项、`CanvasScene` 12 个分片 TU、`QUndoCommand` 21 类、自检入口 73 个、自检 1631 条），README 的功能与命令行表述已同源核对（6px 闭合、300 步撤销、128 格 / 2048 点 / 16 段、预览 10%–400% 且 100% 为 2 格宽、`Ctrl+F` 插入函数）；改代码后需重新核对。
 
 ## 9. 工具链与开发约定
 

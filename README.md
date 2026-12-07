@@ -31,6 +31,7 @@
 | 文件 | 插入图片 / 导入图片线稿化 / 导出 | `Ctrl+I` / `Ctrl+L` / `Ctrl+E` |
 | 模式 | 查看 / 编辑 / 画笔 | `H` / `V` / `B` |
 | 插入 | 插入文字（光标处内联输入） | `T` |
+| 插入 | 函数…（按公式生成图元） | `Ctrl+F` |
 | 视图 | 全景 / 放大 / 缩小 / 实际大小 | `Ctrl+0` / `Ctrl+=`（副 `Ctrl++`） / `Ctrl+-` / `Ctrl+1` |
 | 视图 | 辅助网格 | `Ctrl+'` |
 | 视图 | 下一个 / 上一个画布 | `Ctrl+Tab`（副 `Ctrl+PageDown`） / `Ctrl+Shift+Tab`（副 `Ctrl+PageUp`） |
@@ -108,7 +109,7 @@ StoryBoard.exe --export-canvas demo.excalidraw --export-formats png,pdf,svg
 | `--settings-probe` / `--settings-apply-probe` | 配置文件读 / 写冒烟探测 |
 | `--render-demo` / `--demo-canvas` | 渲染演示画布、生成示例 `.sbcanvas` |
 | `--open-shapes-probe` | 探测自定义图形目录能否打开并打印结果 |
-| `--ui-screenshot`、`--settings-screenshot`、`--about-screenshot`、`--item-properties-screenshot`、`--export-screenshot`、`--shape-menu-screenshot`、`--style-menu-screenshot`、`--brush-style-menu-screenshot`、`--brush-width-menu-screenshot`、`--fill-style-menu-screenshot` | 截取对应界面保存为图片 |
+| `--ui-screenshot`、`--settings-screenshot`、`--about-screenshot`、`--export-screenshot`、`--shape-menu-screenshot`、`--style-menu-screenshot`、`--brush-style-menu-screenshot`、`--brush-width-menu-screenshot`、`--fill-style-menu-screenshot` | 截取对应界面保存为图片 |
 
 ## 构建与运行
 
@@ -249,4 +250,4 @@ StoryBoard/
 
 Copyright (C) 2026 ZoneTong
 
-最后更新：2026-12-02 01:26
+最后更新：2026-12-07 23:07
