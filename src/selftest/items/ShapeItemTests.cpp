@@ -110,12 +110,15 @@ void selftest::RunShapeItemTests(Context& ctx)
     shapeScene.ApplyCanvasSize(QSizeF(1000, 1000));
     shapeScene.SetShowGrid(false);
 
-    const QList<ShapeType> shapeTypes = AllShapeTypes();
+    const QList<ShapeType> menuShapeTypes = AllShapeTypes();
     // 菱形已是独立类型（DiamondItem，派生自平行四边形）；正六边形由 HexagonItem 提供。
-    // 空心箭头（arrow）类型已撤除，常见图形保持 17 种。
-    ctx.Check(shapeTypes.size() == 17,
-              QStringLiteral("17 filled shape types (line/arc/sine folded into the curve family)"),
-              QStringLiteral("count=%1").arg(shapeTypes.size()));
+    // 空心箭头已撤除、直角矩形与立方体退出菜单，常见图形保持 15 种。
+    ctx.Check(menuShapeTypes.size() == 15,
+              QStringLiteral("15 filled shape types (line/arc/sine folded into the curve family)"),
+              QStringLiteral("count=%1").arg(menuShapeTypes.size()));
+    // 直角矩形只是退出菜单，仍是未知类型的兜底类型；渲染与序列化用例继续覆盖它。
+    QList<ShapeType> shapeTypes = menuShapeTypes;
+    shapeTypes.append(ShapeType::RECTANGLE);
 
     // §3.5：正六边形按语义插在三角形之后、显示顺序放在菱形之后扇形之前。
     {
@@ -1398,7 +1401,7 @@ void selftest::RunShapeItemTests(Context& ctx)
             size = QSizeF(120, 110);
         }
 
-        // 图形增多到 19 种后 4 列要排 5 行，行距压到 190 保证最后一行仍落在 1000 高的测试画布内。
+        // 15 种图形 4 列排 4 行，行距 190 足够落在 1000 高的测试画布内。
         const int column = i % 4;
         const int row = i / 4;
         const QPointF cell(40.0 + column * 240.0, 40.0 + row * 190.0);

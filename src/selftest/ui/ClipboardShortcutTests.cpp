@@ -436,8 +436,8 @@ void selftest::RunClipboardShortcutTests(Context& ctx)
                   QStringLiteral("Brush mode binds B"));
         ctx.Check(FindActionByText(&shortcutWindow, MWText("Insert text…")) &&
                       FindActionByText(&shortcutWindow, MWText("Insert text…"))->shortcut() ==
-                          QKeySequence(QStringLiteral("T")),
-                  QStringLiteral("Insert text binds T"));
+                          QKeySequence(QStringLiteral("Ctrl+T")),
+                  QStringLiteral("Insert text binds Ctrl+T"));
 
         QAction* insertAction = FindActionByText(&shortcutWindow, MWText("Insert images…"));
         ctx.Check(insertAction && insertAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+I")),

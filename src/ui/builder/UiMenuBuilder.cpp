@@ -34,6 +34,20 @@ void UiMenuBuilder::BuildShapeMenu()
         IconFactory::Make(IconId::SHAPES, QColor(58, 64, 80), MainWindow::TOOL_BAR_ICON_SIZE));
     m_window->m_shapeMenu->setToolTipsVisible(true);
 
+    // 直角矩形入口已从「常见图形」撤掉，只留圆角矩形预置项（底层同为 rectangle，
+    // 短边 16% 自动圆角），因此它固定是菜单第一项。
+    QAction* roundedPreset =
+        m_window->m_shapeMenu->addAction(ShapeIcons::MakePreset(QStringLiteral("roundedRect"), QColor(58, 64, 80), 18),
+                                         MainWindow::tr("Rounded rectangle"));
+    roundedPreset->setObjectName(QStringLiteral("ShapePreset_roundedRect"));
+    roundedPreset->setData(static_cast<int>(ShapeType::RECTANGLE));
+    roundedPreset->setToolTip(MainWindow::tr("Insert a rectangle whose corners follow 16% of the short side"));
+    roundedPreset->setProperty("menuTextKey", QStringLiteral("Rounded rectangle"));
+    roundedPreset->setProperty("menuTipKey",
+                               QStringLiteral("Insert a rectangle whose corners follow 16% of the short side"));
+    QObject::connect(roundedPreset, &QAction::triggered, m_window,
+                     [this]() { m_window->InsertShape(ShapeType::RECTANGLE, -1.0, -1.0, 0.16); });
+
     for (ShapeType type : AllShapeTypes()) {
         QAction* action =
             m_window->m_shapeMenu->addAction(ShapeIcons::Make(type, QColor(58, 64, 80), 18), ShapeTypes::Name(type));
@@ -43,22 +57,6 @@ void UiMenuBuilder::BuildShapeMenu()
         action->setProperty("menuShapeType", static_cast<int>(type));
         action->setToolTip(MainWindow::tr("Insert %1 (uses the current brush color)").arg(ShapeTypes::Name(type)));
         QObject::connect(action, &QAction::triggered, m_window, [this, type]() { m_window->InsertShape(type); });
-
-        // 需求 5：圆角矩形已并入矩形，菜单保留两个入口——矩形（直角）与紧跟其后的
-        // 圆角矩形（短边 16% 自动圆角），底层同为 rectangle，仅圆角状态不同。
-        if (type == ShapeType::RECTANGLE) {
-            QAction* roundedPreset = m_window->m_shapeMenu->addAction(
-                ShapeIcons::MakePreset(QStringLiteral("roundedRect"), QColor(58, 64, 80), 18),
-                MainWindow::tr("Rounded rectangle"));
-            roundedPreset->setObjectName(QStringLiteral("ShapePreset_roundedRect"));
-            roundedPreset->setData(static_cast<int>(type));
-            roundedPreset->setToolTip(MainWindow::tr("Insert a rectangle whose corners follow 16% of the short side"));
-            roundedPreset->setProperty("menuTextKey", QStringLiteral("Rounded rectangle"));
-            roundedPreset->setProperty("menuTipKey",
-                                       QStringLiteral("Insert a rectangle whose corners follow 16% of the short side"));
-            QObject::connect(roundedPreset, &QAction::triggered, m_window,
-                             [this]() { m_window->InsertShape(ShapeType::RECTANGLE, -1.0, -1.0, 0.16); });
-        }
 
         // 线条入口：直线 / 弧线 / 正弦都不是形状类型，按 LineGlyph 插入；整组放在
         // 「椭圆」之后，保持原先直线、直线箭头、左右花括号的相对顺序。
@@ -136,24 +134,7 @@ void UiMenuBuilder::BuildShapeMenu()
             QObject::connect(braceLeft, &QAction::triggered, m_window, [this]() { m_window->InsertBrace(true); });
         }
 
-        // 需求 1：三角形后追加 45° 直角三角形预置项。短边沿水平方向，
-        // 即底边（水平边）两侧的内角为 90° 与 45°；底边可调，角度锁定。
-        // 预置项用 ShapePreset_ 前缀，工具栏那一排按钮只认 ShapeAction_，不会多出按钮。
-        // 60° 直角三角与「箭头」一起从菜单撤掉，减少与工具栏常用项的重复。
-        if (type == ShapeType::TRIANGLE) {
-            QAction* preset45 = m_window->m_shapeMenu->addAction(
-                ShapeIcons::MakePreset(QStringLiteral("triangle45"), QColor(58, 64, 80), 18),
-                MainWindow::tr("Right triangle 45°"));
-            preset45->setObjectName(QStringLiteral("ShapePreset_triangle45"));
-            preset45->setData(static_cast<int>(type));
-            preset45->setToolTip(MainWindow::tr("Right triangle 45°: short side horizontal, base adjustable, "
-                                                "angles locked at 90° / 45°"));
-            preset45->setProperty("menuTextKey", QStringLiteral("Right triangle 45°"));
-            preset45->setProperty("menuTipKey", QStringLiteral("Right triangle 45°: short side horizontal, base "
-                                                               "adjustable, angles locked at 90° / 45°"));
-            QObject::connect(preset45, &QAction::triggered, m_window,
-                             [this]() { m_window->InsertShape(ShapeType::TRIANGLE, 90.0, 45.0); });
-        }
+        // 直角三角形预置项（45° / 60°）已从菜单撤掉，直角三角形需要时由「三角形」拖旋钮改角度。
 
         // 菱形已是独立类型（DiamondItem），直接由上面的常见图形循环生成菜单项，
         // 不再作为平行四边形预置插入。

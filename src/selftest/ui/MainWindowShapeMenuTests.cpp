@@ -117,28 +117,23 @@ void selftest::RunMainWindowShapeMenuTests(Context& ctx)
                 }
             }
         }
-        // 需求 1/6：预置项（45° 直角三角、直线箭头）紧随其基础图形之后，且不计入内建图形数量。
-        // 60° 直角三角与「箭头」已从菜单移除，预置项只剩 45° 三角。
+        // 直角矩形与直角三角形预置项已从菜单撤掉：圆角矩形固定在第一位，直线箭头紧随「直线」。
         QAction* lineAction = shapeWindow.findChild<QAction*>(QStringLiteral("ShapeAction_line"));
-        QAction* triangleAction = shapeWindow.findChild<QAction*>(QStringLiteral("ShapeAction_triangle"));
+        QAction* roundedPreset = shapeWindow.findChild<QAction*>(QStringLiteral("ShapePreset_roundedRect"));
         QAction* lineArrowPreset = shapeWindow.findChild<QAction*>(QStringLiteral("ShapePreset_lineArrow"));
-        QAction* triangle45Preset = shapeWindow.findChild<QAction*>(QStringLiteral("ShapePreset_triangle45"));
-        bool presetOrderOk = shapeMenu && lineAction && triangleAction && lineArrowPreset && triangle45Preset;
+        bool presetOrderOk = shapeMenu && roundedPreset && lineAction && lineArrowPreset;
         if (presetOrderOk) {
             const QList<QAction*> menuActions = shapeMenu->actions();
-            const int lineIndex = menuActions.indexOf(lineAction);
-            const int triangleIndex = menuActions.indexOf(triangleAction);
-            presetOrderOk = menuActions.indexOf(lineArrowPreset) == lineIndex + 1 &&
-                            menuActions.indexOf(triangle45Preset) == triangleIndex + 1;
+            presetOrderOk = !menuActions.isEmpty() && menuActions.constFirst() == roundedPreset &&
+                            menuActions.indexOf(lineArrowPreset) == menuActions.indexOf(lineAction) + 1;
         }
-        ctx.Check(
-            presetOrderOk,
-            QStringLiteral("The presets follow the basic shapes in the shape menu (45° triangle, straight arrow)"));
+        ctx.Check(presetOrderOk,
+                  QStringLiteral("The rounded rectangle leads the menu and the straight arrow follows the line"));
 
         QMenu* customShapeMenu = shapeWindow.findChild<QMenu*>(QStringLiteral("CustomShapeMenu"));
         QAction* customTrigger = shapeWindow.findChild<QAction*>(QStringLiteral("CustomShapePanelTrigger"));
         // 自定义图形不再是二级子菜单：入口直接平铺在「常见图形」末尾。
-        // 内建图形动作 = 17 种有面积图形 + 曲线族四入口（直线 / 弧线 / 角度线 / 正弦）。
+        // 内建图形动作 = 15 种进菜单的有面积图形 + 曲线族四入口（直线 / 弧线 / 角度线 / 正弦）。
         ctx.Check(
             shapeMenu && builtInShapeActions == shapeTypes.size() + 4 && customShapeMenu && customTrigger &&
                 shapeMenu->actions().contains(customTrigger) &&
@@ -149,9 +144,9 @@ void selftest::RunMainWindowShapeMenuTests(Context& ctx)
                 .arg(builtInShapeActions)
                 .arg(customTrigger ? 1 : 0));
         // 工具栏在原「图形」入口处把常见图形与预置项直接平铺成一排，复用菜单里的同一批动作。
-        // 预置项：圆角矩形、直线箭头、45° 三角、左花括号（60° 三角与右括号已从菜单移除）。
-        // 菱形已是独立图形，预置项由 7 枚减为 4 枚。
-        const int toolbarExpected = builtInShapeActions + 4;
+        // 预置项：圆角矩形、直线箭头、左花括号（直角矩形、45° 三角与右括号已从菜单移除）。
+        // 菱形已是独立图形，预置项由 7 枚减为 3 枚。
+        const int toolbarExpected = builtInShapeActions + 3;
         QToolButton* shapeButton = shapeWindow.findChild<QToolButton*>(QStringLiteral("ShapeButton"));
         QList<QToolButton*> toolbarShapeButtons =
             shapeWindow.findChildren<QToolButton*>(QStringLiteral("ToolBarShapeButton"));
@@ -533,7 +528,9 @@ void selftest::RunMainWindowShapeMenuTests(Context& ctx)
         MainWindow shapeCanvasWindow;
         ctx.Check(shapeCanvasWindow.OpenCanvasFile(shapeCanvasPath),
                   QStringLiteral("The main window opens a canvas holding shapes"));
-        ctx.Check(shapeCanvasWindow.Scene()->CanvasItemCount() == shapeTypes.size(),
+        // 自检画布除菜单里的图形外，还额外画了一个直角矩形（退出菜单但仍是兜底类型）。
+        const int canvasShapeCount = shapeTypes.size() + 1;
+        ctx.Check(shapeCanvasWindow.Scene()->CanvasItemCount() == canvasShapeCount,
                   QStringLiteral("The main window loads the whole shape canvas"));
         int loadedShapeCount = 0;
         int loadedSineCurves = 0;
@@ -545,7 +542,7 @@ void selftest::RunMainWindowShapeMenuTests(Context& ctx)
             }
         }
         // 形状类型只剩有面积图形，直线 / 弧线 / 正弦已并入曲线族，载入后不应出现曲线图元。
-        ctx.Check(loadedShapeCount == shapeTypes.size() && loadedSineCurves == 0,
+        ctx.Check(loadedShapeCount == canvasShapeCount && loadedSineCurves == 0,
                   QStringLiteral("The main window recognises the shape items"),
                   QStringLiteral("shapes=%1 curves=%2").arg(loadedShapeCount).arg(loadedSineCurves));
     }

@@ -2215,8 +2215,8 @@ In edit mode, items on visible, unlocked layers can be edited</source>
         <translation>插入文字…</translation>
     </message><message>
         <location filename="../src/ui/builder/UiActionFactory.cpp" line="207"/>
-        <source>Insert text: type directly on the canvas at the pointer (T)</source>
-        <translation>插入文字：直接在画布上光标处输入 (T)</translation>
+        <source>Insert text: type directly on the canvas at the pointer (Ctrl+T)</source>
+        <translation>插入文字：直接在画布上光标处输入 (Ctrl+T)</translation>
     </message><message>
         <source>The current layer is locked or hidden; text cannot be placed. Unlock or switch layers in the layer panel first.</source>
         <translation>当前图层已锁定或已隐藏，无法在该图层放置文字。请先在右侧图层面板解锁或切换图层。</translation>
@@ -3814,10 +3814,6 @@ Recover them now?</source>
         <message>
         <source>Insert function</source>
         <translation>插入函数</translation>
-    </message>
-    <message>
-        <source>Function…</source>
-        <translation>函数…</translation>
     </message>
     <message>
         <source>Insert items from a math formula; 1 unit = 1 grid cell</source>
@@ -5646,8 +5642,8 @@ Second line caption</source>
         <source>Insert text…</source>
         <translation>插入文字…</translation>
     </message><message>
-        <source>Insert text: type directly on the canvas at the pointer (T)</source>
-        <translation>插入文字：直接在画布上光标处输入 (T)</translation>
+        <source>Insert text: type directly on the canvas at the pointer (Ctrl+T)</source>
+        <translation>插入文字：直接在画布上光标处输入 (Ctrl+T)</translation>
     </message><message>
         <source>Text updated</source>
         <translation>文字已更新</translation>

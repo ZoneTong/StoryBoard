@@ -122,6 +122,8 @@ void UiToolBarBuilder::CreateShapeToolbar(QToolBar* mainBar)
         QObject::connect(shapeButton, &QToolButton::clicked, action, &QAction::trigger);
         mainBar->addWidget(shapeButton);
     };
+    // 直角矩形入口已撤掉，圆角矩形这一枚预置项不再由 AllTypes 顺位带出，单独放在最前面。
+    addShapeButton(m_window->m_shapeMenu->findChild<QAction*>(QStringLiteral("ShapePreset_roundedRect")));
     for (ShapeType type : shapeOrder) {
         for (QAction* action : m_window->m_shapeMenu->actions()) {
             if (!action || action->isSeparator()) {

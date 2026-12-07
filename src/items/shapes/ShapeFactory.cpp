@@ -26,12 +26,14 @@ namespace ShapeFactory {
 const QList<Entry>& Entries()
 {
     static const QList<Entry> ENTRIES{
-        {{ShapeType::RECTANGLE, "rectangle", "rect rounded_rectangle roundedrect roundrect", true, true, 0},
+        // 直角矩形入口已从「常见图形」撤掉，菜单里只留圆角矩形预置项；类型本身保留，
+        // 它还是未知 shapeType 的兜底类型，也仍在函数识别等内部路径使用。
+        {{ShapeType::RECTANGLE, "rectangle", "rect rounded_rectangle roundedrect roundrect", true, true, -1},
          []() -> ShapeAbstractItem* { return new RectangleItem(); }},
         {{ShapeType::ELLIPSE, "ellipse", "circle oval", true, true, 1},
          []() -> ShapeAbstractItem* { return new EllipseItem(); }},
-        // 空心箭头类型已撤除，箭头只由直线箭头预置项承担；旧画布里的 arrow
-        // 在反序列化时迁移成带自定义轮廓的矩形。
+        // 空心箭头类型已撤除，箭头只由直线箭头预置项承担；旧画布里的 arrow 不再兼容，
+        // 读入时按未知类型兜底成矩形。
         {{ShapeType::DOUBLE_ARROW, "double_arrow", "doublearrow bidirectional", true, true, 3},
          []() -> ShapeAbstractItem* { return new DoubleArrowItem(); }},
         {{ShapeType::TRIANGLE, "triangle", nullptr, true, false, 4},
@@ -45,7 +47,8 @@ const QList<Entry>& Entries()
         {{ShapeType::HEXAGON, "hexagon", "regular_hexagon", true, true, 8},
          []() -> ShapeAbstractItem* { return new HexagonItem(); }},
         {{ShapeType::SECTOR, "sector", "pie", true, true, 9}, []() -> ShapeAbstractItem* { return new SectorItem(); }},
-        {{ShapeType::CUBE, "cube", nullptr, true, false, 18}, []() -> ShapeAbstractItem* { return new CubeItem(); }},
+        // 立方体已从「常见图形」撤掉，类型与组合插入逻辑保留（自检仍直接驱动）。
+        {{ShapeType::CUBE, "cube", nullptr, true, false, -1}, []() -> ShapeAbstractItem* { return new CubeItem(); }},
         {{ShapeType::CYLINDER, "cylinder", nullptr, true, false, 19},
          []() -> ShapeAbstractItem* { return new CylinderItem(); }},
         {{ShapeType::STAR4, "star4", "four_point_star fourpointstar", true, true, 12},

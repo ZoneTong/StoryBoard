@@ -156,7 +156,9 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
             QMenu* shapeMenu = window.findChild<QMenu*>(QStringLiteral("ShapeMenu"));
             const QString firstShapeText =
                 shapeMenu && !shapeMenu->actions().isEmpty() ? shapeMenu->actions().at(0)->text() : QString();
-            ctx.Check(firstModeText == QStringLiteral("View mode") && firstShapeText == QStringLiteral("Rectangle"),
+            // 直角矩形入口撤掉后，菜单第一项是圆角矩形预置项。
+            ctx.Check(firstModeText == QStringLiteral("View mode") &&
+                          firstShapeText == QStringLiteral("Rounded rectangle"),
                       QStringLiteral("The main UI turns English right after the switch"),
                       QStringLiteral("%1 / %2").arg(firstModeText, firstShapeText));
             SetUiLanguageSetting(originalSetting);
@@ -165,7 +167,7 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
             ctx.Check(modeBar->actions().at(0)->text() == MWText("View mode"),
                       QStringLiteral("Switching back restores Chinese"));
 
-            // 形状菜单的 8 个预置项：菜单名与 tooltip 都是按 key 重译的，译文只存在于 ts 的
+            // 形状菜单的预置项：菜单名与 tooltip 都是按 key 重译的，译文只存在于 ts 的
             // MainWindow 上下文里。运行期切回中文后必须仍是中文，落回英文说明 UiText 只查了
             // StoryBoard 一个上下文。
             {
@@ -173,7 +175,7 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                     QStringLiteral("ShapePreset_roundedRect"), QStringLiteral("ShapeAction_line"),
                     QStringLiteral("ShapePreset_lineArrow"),   QStringLiteral("ShapeAction_arc"),
                     QStringLiteral("ShapeAction_angle"),       QStringLiteral("ShapeAction_sine_wave"),
-                    QStringLiteral("ShapePreset_braceLeft"),   QStringLiteral("ShapePreset_triangle45")};
+                    QStringLiteral("ShapePreset_braceLeft")};
                 const auto hasCjk = [](const QString& text) {
                     for (const QChar& ch : text) {
                         if (ch.unicode() >= 0x4E00 && ch.unicode() <= 0x9FFF) {
@@ -485,8 +487,8 @@ void selftest::RunMainWindowFlowTests(Context& ctx)
                 insertTextAction = action;
             }
         }
-        ctx.Check(insertTextAction && insertTextAction->shortcut() == QKeySequence(QStringLiteral("T")),
-                  QStringLiteral("The insert text action binds T and stays out of the mode group"));
+        ctx.Check(insertTextAction && insertTextAction->shortcut() == QKeySequence(QStringLiteral("Ctrl+T")),
+                  QStringLiteral("The insert text action binds Ctrl+T and stays out of the mode group"));
         QUndoStack* undoStack = window.Scene()->UndoStack();
         const int undoBefore = undoStack ? undoStack->count() : 0;
         if (insertTextAction) {
