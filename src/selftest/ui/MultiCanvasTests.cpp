@@ -88,6 +88,16 @@ bool WaitForFile(const QString& path, int timeoutMs = 3000)
     return QFileInfo::exists(path);
 }
 
+// 读盘内容：打不开按空内容处理，调用方只比相等关系。
+QByteArray ReadFileBytes(const QString& path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return QByteArray();
+    }
+    return file.readAll();
+}
+
 } // namespace
 
 void selftest::RunMultiCanvasTests(Context& ctx)
@@ -360,8 +370,9 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         const QString bad = tempDir.filePath(QStringLiteral("broken.sbcanvas"));
         ctx.Check(WriteCanvas(c, 3) && WriteCanvas(d, 4), QStringLiteral("write test canvases c and d"));
         QFile broken(bad);
-        broken.open(QIODevice::WriteOnly);
-        broken.close();
+        if (broken.open(QIODevice::WriteOnly)) {
+            broken.close();
+        }
 
         MainWindow window;
         window.show();
@@ -385,11 +396,7 @@ void selftest::RunMultiCanvasTests(Context& ctx)
     {
         const QString path = tempDir.filePath(QStringLiteral("board-backup.sbcanvas"));
         ctx.Check(WriteCanvas(path, 5), QStringLiteral("write the autosave test canvas"));
-        const QByteArray originalBytes = [&path]() {
-            QFile file(path);
-            file.open(QIODevice::ReadOnly);
-            return file.readAll();
-        }();
+        const QByteArray originalBytes = ReadFileBytes(path);
         const QDateTime originalMtime = QFileInfo(path).lastModified();
 
         MainWindow window;
@@ -411,31 +418,21 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         ctx.Check(WaitForFile(scenePath) && WaitForFile(metaPath),
                   QStringLiteral("On the tick it writes the recovery copy and metadata"));
         QApplication::processEvents();
-        ctx.Check(
-            QFileInfo(path).lastModified() == originalMtime &&
-                [&path]() {
-                    QFile file(path);
-                    file.open(QIODevice::ReadOnly);
-                    return file.readAll();
-                }() == originalBytes,
-            QStringLiteral("The backup never overwrites the original (content and mtime unchanged)"));
+        ctx.Check(QFileInfo(path).lastModified() == originalMtime && ReadFileBytes(path) == originalBytes,
+                  QStringLiteral("The backup never overwrites the original (content and mtime unchanged)"));
         ctx.Check(!autoSave->IsArmed(), QStringLiteral("With no further change the timer stops"));
 
-        const auto readBytes = [](const QString& filePath) {
-            QFile file(filePath);
-            file.open(QIODevice::ReadOnly);
-            return file.readAll();
-        };
-        const QByteArray firstBackupBytes = readBytes(scenePath);
+        const QByteArray firstBackupBytes = ReadFileBytes(scenePath);
         autoSave->TriggerNowForTest();
         ProcessFor(50);
-        ctx.Check(readBytes(scenePath) == firstBackupBytes, QStringLiteral("No change means no second recovery copy"));
+        ctx.Check(ReadFileBytes(scenePath) == firstBackupBytes,
+                  QStringLiteral("No change means no second recovery copy"));
 
         window.InsertShape(ShapeType::RECTANGLE);
         ctx.Check(autoSave->IsArmed(), QStringLiteral("A new change restarts the timer"));
         autoSave->TriggerNowForTest();
         ProcessFor(50);
-        ctx.Check(readBytes(scenePath) != firstBackupBytes,
+        ctx.Check(ReadFileBytes(scenePath) != firstBackupBytes,
                   QStringLiteral("With a newer revision the next round rewrites the recovery copy"));
 
         // 保存成功后备份删除、计时停止。
@@ -463,17 +460,12 @@ void selftest::RunMultiCanvasTests(Context& ctx)
         const QString pathA = QDir(AppSettings::RecoveryDir()).filePath(a->RecoveryId() + QStringLiteral(".sbcanvas"));
         const QString sceneB =
             QDir(AppSettings::RecoveryDir()).filePath(b2->RecoveryId() + QStringLiteral(".sbcanvas"));
-        const auto readBackup = [](const QString& filePath) {
-            QFile file(filePath);
-            file.open(QIODevice::ReadOnly);
-            return file.readAll();
-        };
-        const QByteArray bytesA = readBackup(pathA);
+        const QByteArray bytesA = ReadFileBytes(pathA);
         window.Tabs()->SetCurrent(a);
         window.InsertShape(ShapeType::RECTANGLE);
         autoSave->TriggerNowForTest();
         ProcessFor(50);
-        ctx.Check(readBackup(pathA) != bytesA && !QFileInfo::exists(sceneB),
+        ctx.Check(ReadFileBytes(pathA) != bytesA && !QFileInfo::exists(sceneB),
                   QStringLiteral("Only changed canvases get a recovery copy"));
     }
 }
