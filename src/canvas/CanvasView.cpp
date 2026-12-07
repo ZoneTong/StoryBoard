@@ -29,6 +29,7 @@
 #include <QPen>
 #include <QPointF>
 #include <QRectF>
+#include <QResizeEvent>
 #include <QScrollBar>
 #include <QSizeF>
 #include <QTimer>
@@ -557,6 +558,15 @@ void CanvasView::mouseReleaseEvent(QMouseEvent* event)
 void CanvasView::scrollContentsBy(int dx, int dy)
 {
     QGraphicsView::scrollContentsBy(dx, dy);
+    if (m_textEditor) {
+        m_textEditor->SyncToView();
+    }
+}
+
+void CanvasView::resizeEvent(QResizeEvent* event)
+{
+    QGraphicsView::resizeEvent(event);
+    // 尺寸变化会改动滚动范围与内容在屏幕上的落点，编辑框不重新贴合就会浮在原处。
     if (m_textEditor) {
         m_textEditor->SyncToView();
     }

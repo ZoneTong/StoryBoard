@@ -110,5 +110,16 @@ void selftest::RunTextEditFollowTests(Context& ctx)
     ctx.Check(EditorAnchorDrift(view, text, edit) <= 2, QStringLiteral("The editor stays glued after scrolling"),
               QStringLiteral("drift=%1").arg(EditorAnchorDrift(view, text, edit)));
 
+    // 三、窗口尺寸变化：缩到整张画板都放得下后内容在视口里居中，尺寸一变落点就变，
+    // 只能靠 resize 钩子重新贴合（这条路没有滚动事件可借）。
+    for (int step = 0; step < 6; ++step) {
+        view->ZoomOut();
+    }
+    QApplication::processEvents();
+    window.resize(900, 640);
+    QApplication::processEvents();
+    ctx.Check(EditorAnchorDrift(view, text, edit) <= 2, QStringLiteral("The editor follows a view resize"),
+              QStringLiteral("drift=%1").arg(EditorAnchorDrift(view, text, edit)));
+
     view->EndTextEdit();
 }
