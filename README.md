@@ -14,7 +14,7 @@
 - **画笔与闭合**：画笔只按自己画过的轨迹成形，不吸附旁边图元；首尾相距 6px 内或与已有轨迹相交即闭合，闭合后转为可填充多边形。
   `Ctrl+Shift+B` 简化选中曲线的拐点。
 - **文字与排版**：`Ctrl+T` 在光标处内联输入，面板浮窗与全屏 HUD 下同样可用；文字可绑定图形随容器折行。
-  支持下划线、删除线、对齐与竖排，拐点可用旋钮逐个微调。
+  支持下划线、删除线、对齐与竖排。
 - **图元编辑与结构**：多选可联合、组合、拆分、相交、剪除，也能用直线或曲线分割填充图形，先选为底、后选当刀。
   支持嵌套分组、六向对齐与等间距、层内叠放；锁定图元仍可选中查看但不能修改。
 - **图片与线稿化**：图片随图元缩放旋转，也可作填充按拉伸、适应、平铺摆放并裁剪；线稿化把图片转成可编辑曲线。
@@ -26,7 +26,7 @@
   设置可改画布目录（可迁移旧文件）、恢复目录、界面语言、日志级别与目录。
   ![画板配置](docs/settings.png)
 
-细节规则、参数口径与实现说明见 [docs/StoryBoard-知识库.md](docs/StoryBoard-知识库.md)。
+以上只留摘要，规则、参数与限制见 [知识库 §5](docs/StoryBoard-知识库.md#5-功能与规则)。
 
 ## 快捷键
 
@@ -56,73 +56,19 @@
 
 ## 命令行
 
-无参数启动进入图形界面；第一个存在的 `.sbcanvas` 位置参数启动后直接打开：
+无参数启动进图形界面；第一个存在的 `.sbcanvas` 位置参数启动后直接打开：
 
 ```bash
 StoryBoard.exe examples/demo-canvas.sbcanvas
 ```
 
-### 图片线稿化
-
-`--lineart 图片.png --lineart-out 输出.sbcanvas`：按当前档位转为曲线画布，默认均衡档、1 px 最细条带、线宽 1，长边超 11800 px 等比缩小，四周留 20 px 边距；失败打印原因并返回非 0。档位 0–3 对应保留细节 / 均衡（默认）/ 线条干净 / 大块概括：
-
-| 档位 | 颜色级数 | 同色合并 | 相邻合并 | 最小色块 | 简化容差 |
-| --- | --- | --- | --- | --- | --- |
-| 保留细节 | 6 | 40 | 44 | 8 px | 0.5 px |
-| 均衡（默认） | 6 | 48 | 48 | 12 px | 0.6 px |
-| 线条干净 | 6 | 64 | 56 | 20 px | 0.8 px |
-| 大块概括 | 6 | 80 | 56 | 32 px | 1.0 px |
-
-颜色级数固定 6，档位差异在同色 / 相邻合并距离与简化容差。
-
-```bash
-StoryBoard.exe --lineart input.png                          # 输出 input.sbcanvas，均衡档
-StoryBoard.exe --lineart input.png --lineart-out out.sbcanvas --lineart-preset 2
-StoryBoard.exe --lineart input.png --lineart-min-area 40 --lineart-max-regions 800
-```
-
-档位外的 12 个细项可逐个覆盖（不传取档位默认值，均不写回配置）：
-
-| 参数 | 含义 |
-| --- | --- |
-| `--lineart-max-side` | 处理时长边像素上限 |
-| `--lineart-color-levels` | 每通道颜色量化级数，越小越易并块 |
-| `--lineart-palette-colors` | 保留的主色数量上限 |
-| `--lineart-palette-merge` | 同色合并距离（RGB 欧氏距离） |
-| `--lineart-adjacent-merge` | 相邻色块合并距离 |
-| `--lineart-min-area` | 小于该像素面积的色块不描边 |
-| `--lineart-max-regions` | 最多描多少块，0 不设上限 |
-| `--lineart-adaptive` | `on` / `off`，色块过多时自动降处理尺寸重算 |
-| `--lineart-adaptive-limit` | 触发自适应降采样的色块数阈值 |
-| `--lineart-min-adaptive-side` | 自适应降采样的处理长边下限 |
-| `--lineart-tolerance` | 轮廓简化容差（RDP，输出为折线） |
-| `--lineart-min-thickness` | 抗锯齿细条带的平均宽度阈值，低于它不描边（默认 1 px） |
-
-### 无头导出
-
-`--export-canvas 画布.sbcanvas` 读画布直接出图，不开主窗口。范围取画板矩形，`--export-dpi`（默认 96）换算像素，`--export-formats png,jpg,pdf,svg` 逗号分隔、默认 png，`--export-out` 指定输出基名（省略则与输入同目录同名）。成功逐行打印路径，失败打印原因并返回非 0。
-
-```bash
-StoryBoard.exe --export-canvas demo.sbcanvas --export-out build/demo --export-dpi 192
-StoryBoard.exe --export-canvas demo.excalidraw --export-formats png,pdf,svg
-```
-
-### 自检与诊断
-
-| 参数 | 作用 |
-| --- | --- |
-| `--self-test [报告路径]` | 跑全部自检并写报告，`SUMMARY` 行给出通过 / 失败数 |
-| `--set-language zh\|en\|system` | 写入界面语言设置后退出 |
-| `--settings-probe` / `--settings-apply-probe` | 配置文件读 / 写冒烟探测 |
-| `--render-demo` / `--demo-canvas` | 渲染演示画布、生成示例 `.sbcanvas` |
-| `--open-shapes-probe` | 探测自定义图形目录能否打开并打印结果 |
-| `--ui-screenshot`、`--settings-screenshot`、`--about-screenshot`、`--export-screenshot`、`--shape-menu-screenshot`、`--style-menu-screenshot`、`--brush-style-menu-screenshot`、`--brush-width-menu-screenshot`、`--fill-style-menu-screenshot` | 截取对应界面保存为图片 |
+常用入口：`--lineart` 图片线稿化、`--export-canvas` 无头导出、`--self-test` 跑自检、`--set-language` 写界面语言。参数全表、四个线稿化档位与 12 个 `--lineart-*` 细项见 [知识库 §7](docs/StoryBoard-知识库.md#7-命令行接口srcappcommandlineoptionscpp)。
 
 ## 构建与运行
 
-要求 Qt 6.5+、C++17、CMake 3.21+；Windows / Linux 验证链为 GCC 15.1（Qt 官方 mingw1510_64），macOS 用 Qt 官方 AppleClang。项目名取仓库根目录名，版本只在 `CMakeLists.txt` 的 `project(... VERSION ...)` 维护，当前 **0.5.4**。
+依赖 Qt 6.5+、C++17、CMake 3.21+；Windows / Linux 验证链为 GCC 15.1（Qt 官方 mingw1510_64），macOS 用 Qt 官方 AppleClang。
 
-源码按文件夹收集：清单在 `STORYBOARD_SOURCE_FOLDERS`，增删文件由 `CONFIGURE_DEPENDS` 自动同步；新增子目录加一行。
+源码按文件夹收集：清单在 `STORYBOARD_SOURCE_FOLDERS`，增删文件由 `CONFIGURE_DEPENDS` 自动同步；新增子目录加一行。版本只在 `CMakeLists.txt` 的 `project(... VERSION ...)` 维护。
 
 Linux / macOS：
 
@@ -150,6 +96,15 @@ APP=$(basename "$PWD")
 
 构建时 `lrelease` 把 `translations/*.ts` 编成 `.qm` 并随资源打包；源码只保留 `.ts`。
 
+## 自检
+
+```bash
+APP=$(basename "$PWD")
+QT_QPA_PLATFORM=offscreen ./build/bin/$APP --self-test build/selftest.txt
+```
+
+全部通过时 `SUMMARY` 行为 `0 failed`；自检 1644 条，覆盖编辑操作、界面显隐与译文齐全性。报告路径决定工作目录（`<报告所在目录>/storyboard-selftest-work`），指到仓库外陌生目录会走成导出模式，因此建议在包内跑，或像打包脚本那样整包复制到临时目录。用例取舍与常见失败见知识库 §6、§10。
+
 ## 打包
 
 脚本在 bash 下运行，应用名取自根目录名；`--no-archive` 只保留目录：
@@ -169,15 +124,6 @@ Windows 分支已在 Windows 11 + GCC 15 + Qt 6.12 实机验证；macOS / Linux 
 
 自检门禁默认开启：脚本把包复制到系统临时目录跑 `--self-test`，报告抄回包旁的 `portable-selftest.txt`，失败即中止打包（`--skip-self-test` 关闭，`--self-test-dir <dir>` 换临时目录）。这样即使仓库树带 ACL、删不掉文件，也不会把删除 / 移动 / 恢复类用例连累成假失败。便携包内附带本 README。
 
-## 自检
-
-```bash
-APP=$(basename "$PWD")
-QT_QPA_PLATFORM=offscreen ./build/bin/$APP --self-test build/selftest.txt
-```
-
-全部通过时 `SUMMARY` 行为 `0 failed`；自检 1644 条，覆盖编辑操作、界面显隐与译文齐全性。报告路径决定工作目录（`<报告所在目录>/storyboard-selftest-work`），指到仓库外陌生目录会走成导出模式，因此建议在包内跑，或像打包脚本那样整包复制到临时目录。用例取舍与常见失败见知识库。
-
 ## 开发约定
 
 | 项目 | 约定 |
@@ -188,7 +134,7 @@ QT_QPA_PLATFORM=offscreen ./build/bin/$APP --self-test build/selftest.txt
 | 快捷键 | 一个动作一个主键，标准键可作副键；新动作按「文件 → 视图 → 编辑 → 插入 → 帮助」插入 |
 | 翻译 | `translations/*.ts` 手工维护，不直接跑 `lupdate`；打 tag 前先跑 `scripts/check-translation-coverage.py` 补齐缺口 |
 | 文件名 | 用 `<领域><职责>`，禁用 `Helpers` / `Utils` / `Common` 兜底名 |
-| 文档 | 以简洁为主，命令行与时间照实保留；每条功能三句以内并写明入口，细节放知识库 |
+| 文档 | README 只放功能摘要、构建 / 自检 / 打包、常用用法与知识库入口；规则与参数写在知识库，本文只留入口 |
 
 命名风格：
 
@@ -241,7 +187,7 @@ StoryBoard/
 - 线稿化会自动扣掉贴边平整的底色，底色被阴影打散时仍可能留描边。
 - macOS / Linux 的构建与打包分支已提供，未在对应主机实机验证。
 
-完整清单与规则见知识库第 5 节（按功能合并，含各项限制）。
+完整清单与规则见 [知识库 §5](docs/StoryBoard-知识库.md#5-功能与规则)。
 
 ## 许可证
 
@@ -252,4 +198,4 @@ StoryBoard/
 
 Copyright (C) 2026 ZoneTong
 
-最后更新：2026-12-08 01:55
+最后更新：2026-12-08 10:40
