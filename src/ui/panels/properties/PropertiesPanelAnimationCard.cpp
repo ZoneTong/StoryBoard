@@ -497,8 +497,6 @@ void PropertiesPanelAnimationCard::Refresh()
         return;
     }
     m_refreshing = true;
-    const bool hasAnimation = m_scene->HasAnimation();
-    const qreal end = m_scene->AnimationEndTime();
     const qreal t = m_scene->AnimationTime();
     const bool playing = m_scene->IsPlaying();
     const bool readOnly = IsReadOnly();
@@ -507,11 +505,12 @@ void PropertiesPanelAnimationCard::Refresh()
 
     const QColor ink(58, 64, 80);
     m_playPause->setIcon(IconFactory::Make(playing ? IconId::PAUSE : IconId::PLAY, ink, 14));
-    // 播放按钮不因"还没两帧"就禁用：点了至少能从状态栏听到为什么还不能播。
-    m_playPause->setEnabled(!readOnly);
+    // 播放按钮始终可点：没内容、暂停中都要点得动，由服务给出解释或继续播。
+    m_playPause->setEnabled(true);
     m_stop->setIcon(IconFactory::Make(IconId::STOP, ink, 14));
-    // 只有真在播/暂停时才有可停的东西；其余时候禁用，比点了没反应诚实。
-    m_stop->setEnabled(!readOnly && (playing || m_scene->IsPreviewPaused()));
+    // 只要还在播放态（推进中 / 暂停 / 停在末帧）就有可停的东西。停止是"退出播放态"，
+    // 与只读无关：编辑模式播完停在末帧时也必须能停，否则图元只能靠切模式才还原。
+    m_stop->setEnabled(m_scene->IsPlaybackActive());
     {
         const QSignalBlocker blocker(m_loop);
         m_loop->setChecked(m_scene->AnimationLoop());

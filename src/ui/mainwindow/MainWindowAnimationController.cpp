@@ -60,6 +60,8 @@ void MainWindow::ConnectAnimationCard()
                 6000);
         }
     });
+    // 播放态一变（开播 / 暂停 / 播完 / 停止）就刷卡片：否则图标和停止按钮的可点性停在旧状态。
+    connect(m_animation.get(), &AnimationPlaybackService::StateChanged, card, [card]() { card->Refresh(); });
     // 播放推进时让滑杆跟着走动：只挪指针，不回发 seek。
     connect(m_animation.get(), &AnimationPlaybackService::TimeChanged, card,
             &PropertiesPanelAnimationCard::FollowPlayback);
