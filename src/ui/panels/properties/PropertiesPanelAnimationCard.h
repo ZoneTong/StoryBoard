@@ -23,6 +23,8 @@ class PropertiesPanelAnimationCard : public QWidget {
     explicit PropertiesPanelAnimationCard(CanvasScene* scene, QWidget* parent = nullptr);
     void SetScene(CanvasScene* scene);
     void Refresh();
+    // 播放推进时由服务驱动：只挪滑杆和读数，绝不回发 SeekRequested。
+    void FollowPlayback(qreal t);
 
   signals:
     void PlayPauseRequested();

@@ -45,6 +45,9 @@ void MainWindow::ConnectAnimationCard()
                 6000);
         }
     });
+    // 播放推进时让滑杆跟着走动：只挪指针，不回发 seek。
+    connect(m_animation.get(), &AnimationPlaybackService::TimeChanged, card,
+            &PropertiesPanelAnimationCard::FollowPlayback);
     connect(card, &PropertiesPanelAnimationCard::AnimationCleared, this, [this]() {
         if (m_animation) {
             m_animation->Stop();

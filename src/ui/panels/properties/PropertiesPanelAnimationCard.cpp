@@ -167,6 +167,18 @@ void PropertiesPanelAnimationCard::ApplyProperties()
     }
 }
 
+void PropertiesPanelAnimationCard::FollowPlayback(qreal t)
+{
+    // 手指在滑杆上时让位给用户拖动，否则每帧都被时钟覆盖回去。
+    if (m_slider->isSliderDown()) {
+        return;
+    }
+    // 指针跟着时钟走：这里的 setValue 必须屏蔽信号，否则会回发 SeekRequested 把播放拽回上一帧。
+    const QSignalBlocker blocker(m_slider);
+    m_slider->setValue(animation::FrameIndex(t));
+    UpdateTimeDisplay();
+}
+
 void PropertiesPanelAnimationCard::UpdateTimeDisplay()
 {
     const qreal t = animation::FrameTime(m_slider->value());
