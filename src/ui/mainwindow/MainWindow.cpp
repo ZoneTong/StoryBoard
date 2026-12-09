@@ -18,7 +18,6 @@
 #include "ui/mainwindow/MainWindowInsertController.h"
 #include "ui/panels/customshape/CustomShapePanel.h"
 #include "ui/panels/properties/PropertiesPanel.h"
-#include "ui/panels/properties/PropertiesPanelAnimationCard.h"
 #include "ui/widgets/StyleController.h"
 #include "ui/widgets/ViewStatusController.h"
 
@@ -82,48 +81,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
 
     m_background = std::make_unique<CanvasBackgroundController>(this);
     m_docks = std::make_unique<DockPanelController>(this);
-    // 动画卡 → 播放服务：卡片只发意图，时钟与结算都在服务里。
-    if (m_docks && m_docks->propertiesPanel() && m_animation) {
-        auto* card = m_docks->propertiesPanel()->AnimationCard();
-        if (card) {
-            connect(card, &PropertiesPanelAnimationCard::PlayPauseRequested, this,
-                    [this]() { m_animation->TogglePlayPause(); });
-            connect(card, &PropertiesPanelAnimationCard::StopRequested, this, [this]() { m_animation->Stop(); });
-            connect(card, &PropertiesPanelAnimationCard::SeekRequested, this,
-                    [this](qreal t) { m_animation->SetTime(t); });
-            connect(card, &PropertiesPanelAnimationCard::KeyframeAdded, this, [this](qreal t) {
-                if (!m_scene) {
-                    return;
-                }
-                if (t < 0.0) {
-                    statusBar()->showMessage(tr("Select an item before adding keyframes"), 4000);
-                    return;
-                }
-                const qreal end = m_scene->AnimationEndTime();
-                if (end > 0.0) {
-                    statusBar()->showMessage(tr("Keyframe at %1s · animation is %2s long · Space to play")
-                                                 .arg(t, 0, 'f', 2)
-                                                 .arg(end, 0, 'f', 2),
-                                             4000);
-                } else {
-                    // 只有一个时刻时长为 0，播放不会有任何位移：这时必须把下一步说出来。
-                    statusBar()->showMessage(
-                        tr("Keyframe at %1s · only one time so far: drag the slider and add a second one")
-                            .arg(t, 0, 'f', 2),
-                        6000);
-                }
-            });
-            connect(card, &PropertiesPanelAnimationCard::AnimationCleared, this, [this]() {
-                if (m_animation) {
-                    m_animation->Stop();
-                }
-                if (IsAnimationMode()) {
-                    ExitAnimationMode();
-                    statusBar()->showMessage(tr("Animation cleared, exited animation mode"), 3000);
-                }
-            });
-        }
-    }
     m_shortcuts = std::make_unique<ShortcutController>(this);
     m_document = std::make_unique<DocumentController>(this);
     m_io = std::make_unique<ImportExportController>(this);
@@ -138,6 +95,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
     CreateShapeMenu();
     m_docks->CreateLayerDock();
     m_docks->CreatePropertiesPanelDock();
+    // 动画卡在上一行才被创建：连接必须放在这里，早一步拿到的是空面板，整块信号都接不上。
+    ConnectAnimationCard();
     m_docks->CreateViewModeDock();
     CreateMenus();
     CreateToolBars();

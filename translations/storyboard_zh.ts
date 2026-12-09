@@ -3901,10 +3901,6 @@ Recover them now?</source>
         <translation>动画模式：先拖时间滑杆，改好姿态，再点「添加关键帧」</translation>
     </message>
     <message>
-        <source>Stop playback before switching to animation mode</source>
-        <translation>先停止播放再切到动画模式</translation>
-    </message>
-    <message>
         <source>Unkeyed pose changes were reverted when leaving animation mode</source>
         <translation>退出动画模式时已还原没打帧的姿态改动</translation>
     </message>

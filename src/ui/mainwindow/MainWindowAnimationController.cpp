@@ -3,8 +3,58 @@
 #include "canvas/CanvasView.h"
 #include "scene/CanvasScene.h"
 #include "ui/mainwindow/MainWindow.h"
+#include "ui/panels/properties/PropertiesPanel.h"
+#include "ui/panels/properties/PropertiesPanelAnimationCard.h"
 
 #include <QStatusBar>
+
+void MainWindow::ConnectAnimationCard()
+{
+    // 卡片只发意图，时钟与结算都在服务里；这条连接晚于编辑面板的创建，
+    // 早一步（构造函数前半段）拿到的是空面板，播放/停止/拖动滑杆会全部没反应。
+    if (!m_docks || !m_animation) {
+        return;
+    }
+    PropertiesPanel* panel = m_docks->propertiesPanel();
+    PropertiesPanelAnimationCard* card = panel ? panel->AnimationCard() : nullptr;
+    if (!card) {
+        return;
+    }
+
+    connect(card, &PropertiesPanelAnimationCard::PlayPauseRequested, this,
+            [this]() { m_animation->TogglePlayPause(); });
+    connect(card, &PropertiesPanelAnimationCard::StopRequested, this, [this]() { m_animation->Stop(); });
+    connect(card, &PropertiesPanelAnimationCard::SeekRequested, this, [this](qreal t) { m_animation->SetTime(t); });
+    connect(card, &PropertiesPanelAnimationCard::KeyframeAdded, this, [this](qreal t) {
+        if (!m_scene) {
+            return;
+        }
+        if (t < 0.0) {
+            statusBar()->showMessage(tr("Select an item before adding keyframes"), 4000);
+            return;
+        }
+        const qreal end = m_scene->AnimationEndTime();
+        if (end > 0.0) {
+            statusBar()->showMessage(
+                tr("Keyframe at %1s · animation is %2s long · Space to play").arg(t, 0, 'f', 2).arg(end, 0, 'f', 2),
+                4000);
+        } else {
+            // 只有一个时刻时长为 0，播放不会有任何位移：这时必须把下一步说出来。
+            statusBar()->showMessage(
+                tr("Keyframe at %1s · only one time so far: drag the slider and add a second one").arg(t, 0, 'f', 2),
+                6000);
+        }
+    });
+    connect(card, &PropertiesPanelAnimationCard::AnimationCleared, this, [this]() {
+        if (m_animation) {
+            m_animation->Stop();
+        }
+        if (IsAnimationMode()) {
+            ExitAnimationMode();
+            statusBar()->showMessage(tr("Animation cleared, exited animation mode"), 3000);
+        }
+    });
+}
 
 bool MainWindow::IsAnimationMode() const
 {
@@ -36,13 +86,10 @@ void MainWindow::ToggleAnimationMode()
         return;
     }
 
-    // 播放中进模式会把"半路姿态"抓成进入快照，停止后没有轨道的属性会卡在半路：先停再进。
+    // 编辑模式播放到一半按 A：先结算停播再进，否则会把"半路姿态"抓成进入快照，
+    // 没轨道的属性就卡在半路。停播等于回到 0 帧，正好是要编排的起点。
     if (m_scene->IsPlaying() || m_scene->IsPreviewPaused()) {
-        if (m_animationModeAct) {
-            m_animationModeAct->setChecked(false);
-        }
-        statusBar()->showMessage(tr("Stop playback before switching to animation mode"), 4000);
-        return;
+        StopPlaybackIfAny();
     }
 
     // 门槛只拦进入：真·空画布（无动画、无选中）不给进，否则进去是一块死面板。

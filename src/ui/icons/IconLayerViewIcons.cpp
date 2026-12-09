@@ -156,30 +156,31 @@ void DrawPause(QPainter& painter, IconId)
     painter.drawRoundedRect(QRectF(13.0, 5.4, 3.4, 13.2), 1.0, 1.0);
 }
 
-void DrawKeyframe(QPainter& painter, IconId)
+void DrawFilm(QPainter& painter, IconId)
 {
-    // 菱形关键帧，与三角/双竖条区分；描边风格跟随其它模式图标。
-    QPainterPath diamond;
-    diamond.moveTo(12.0, 3.6);
-    diamond.lineTo(20.4, 12.0);
-    diamond.lineTo(12.0, 20.4);
-    diamond.lineTo(3.6, 12.0);
-    diamond.closeSubpath();
+    // 影片胶片：外框加上下齿孔，比菱形更能一眼认出"动画"；描边风格跟随其它模式图标。
+    const QColor stroke = painter.pen().color();
     painter.setBrush(Qt::NoBrush);
-    painter.drawPath(diamond);
-    painter.drawLine(QPointF(12.0, 8.4), QPointF(12.0, 15.6));
+    painter.drawRoundedRect(QRectF(4.2, 6.4, 15.6, 11.2), 1.8, 1.8);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(stroke);
+    for (int i = 0; i < 4; ++i) {
+        const qreal x = 5.8 + i * 3.6;
+        painter.drawRect(QRectF(x, 7.4, 1.8, 1.6));
+        painter.drawRect(QRectF(x, 14.6, 1.8, 1.6));
+    }
 }
 
 constexpr struct IconEntry {
     IconId id;
     void (*draw)(QPainter&, IconId);
 } ENTRIES[] = {
-    {IconId::VIEW, DrawView},         {IconId::LOCK, DrawLock},
-    {IconId::LINK, DrawLink},         {IconId::FULLSCREEN, DrawFullScreen},
-    {IconId::LAYER_UP, DrawLayerUp},  {IconId::LAYER_DOWN, DrawLayerDown},
-    {IconId::ORDER_UP, DrawOrderUp},  {IconId::ORDER_DOWN, DrawOrderDown},
-    {IconId::PLAY, DrawPlay},         {IconId::PAUSE, DrawPause},
-    {IconId::KEYFRAME, DrawKeyframe},
+    {IconId::VIEW, DrawView},        {IconId::LOCK, DrawLock},
+    {IconId::LINK, DrawLink},        {IconId::FULLSCREEN, DrawFullScreen},
+    {IconId::LAYER_UP, DrawLayerUp}, {IconId::LAYER_DOWN, DrawLayerDown},
+    {IconId::ORDER_UP, DrawOrderUp}, {IconId::ORDER_DOWN, DrawOrderDown},
+    {IconId::PLAY, DrawPlay},        {IconId::PAUSE, DrawPause},
+    {IconId::FILM, DrawFilm},
 };
 
 } // namespace

@@ -253,7 +253,7 @@ void UiActionFactory::Build()
     // 动画模式是第四个模式按钮，进模式条（左栏）和互斥组：模式面板里必须点得到，
     // 而不是只在视图菜单里。进出仍走 ToggleAnimationMode（进入要抓快照、退出要结算）。
     m_window->m_animationModeAct =
-        MakeAction(m_window, IconId::KEYFRAME, MainWindow::tr("Animation mode"), QKeySequence(QStringLiteral("A")),
+        MakeAction(m_window, IconId::FILM, MainWindow::tr("Animation mode"), QKeySequence(QStringLiteral("A")),
                    MainWindow::tr("Animation mode: keyframe the selected item's position, rotation and opacity (A)"));
     m_window->m_animationModeAct->setObjectName(QStringLiteral("AnimationModeAction"));
     m_window->m_animationModeAct->setCheckable(true);

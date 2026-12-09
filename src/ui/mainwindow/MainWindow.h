@@ -205,6 +205,8 @@ class MainWindow : public QMainWindow {
     void CreateToolBars();
     void CreateStatusBar();
     void ConnectSignals();
+    // 动画卡 → 播放服务：必须在编辑面板建好之后调用，否则拿到的是空指针。
+    void ConnectAnimationCard();
     // 多图元对齐：菜单与工具栏下拉共用同一组动作，状态按当前选择更新。
     void ApplyAlignment(Alignment::Mode mode);
     // 合并形状：联合 / 组合 / 拆分 / 相交 / 剪除，结果替换为一个多边形，只记一条撤销。
