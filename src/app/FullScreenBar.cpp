@@ -1,6 +1,7 @@
 #include "app/FullScreenBar.h"
 
 #include "canvas/CanvasView.h"
+#include "scene/CanvasScene.h"
 #include "ui/icons/IconFactory.h"
 #include "ui/mainwindow/MainWindow.h"
 #include "ui/widgets/LayoutMetrics.h"
@@ -255,7 +256,16 @@ void FullScreenBar::SyncCanvasName()
     }
     const QString name = m_window->CurrentCanvasName();
     const bool dirty = m_window->CurrentCanvasDirty();
-    m_nameLabel->setText(dirty ? MainWindow::tr("%1 *").arg(name) : name);
+    QString text = dirty ? MainWindow::tr("%1 *").arg(name) : name;
+    // 播放态时把进度贴在画布名后面：全屏里没有面板，这是唯一的时刻反馈。
+    const CanvasScene* scene = m_window->Scene();
+    if (scene && scene->IsPlaybackActive()) {
+        text = MainWindow::tr("%1 - %2s / %3s")
+                   .arg(text)
+                   .arg(scene->AnimationTime(), 0, 'f', 2)
+                   .arg(scene->AnimationEndTime(), 0, 'f', 2);
+    }
+    m_nameLabel->setText(text);
 }
 
 void FullScreenBar::SyncModeBadge()

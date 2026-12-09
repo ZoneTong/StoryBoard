@@ -36,6 +36,7 @@ class PropertiesPanelArrangeCard;
 class PropertiesPanelContentCard;
 class PropertiesPanelIdentityCard;
 class PropertiesPanelGeometryCard;
+class PropertiesPanelAnimationCard;
 
 // 选中图元时出现在右侧的「编辑图元」dock 卡片。外壳只负责整体布局、选中联动与
 // 撤销命令提交；图形、颜色、填充 / 描边、透明度 / 圆角、图层 / 高度各行由对应
@@ -51,6 +52,8 @@ class PropertiesPanel : public QWidget {
     void Refresh();
     // 按卡片内最宽的一行（包括当前隐藏的行）计算启动宽度；之后不再随选中变化。
     int PreferredWidth() const;
+    // 动画卡（播放区 / 三属性行 / 打帧入口）：主窗口把它的信号接到播放服务。
+    PropertiesPanelAnimationCard* AnimationCard() const { return m_animationCard; }
     // 多选时复用主窗口的对齐 / 合并图元 / 复制 / 删除 / 旋转 / 镜像 / 组合动作，保证菜单、工具栏与卡片行为一致。
     void SetSelectionActions(const QList<QAction*>& alignActions, const QList<QAction*>& boolActions,
                              QAction* copyAction, QAction* removeAction, QAction* rotateCwAction,
@@ -147,6 +150,8 @@ class PropertiesPanel : public QWidget {
     void AdjustHeight(int delta);
     // 动态参数：按选中集合共有的 PropertyKey 现建通用编辑行，不追加图元类型分支。
     void RefreshDynamicRows(const ItemPropertySet& common, const QList<CanvasItem*>& items);
+    // 动画卡刷新 + 动画模式下逐行隐藏编辑组。
+    void RefreshAnimationSection();
     void ApplyDynamicProperty(PropertyKey property, const QVariant& value);
 
     CanvasScene* m_scene = nullptr;
@@ -163,6 +168,7 @@ class PropertiesPanel : public QWidget {
     PropertiesPanelValueCard* m_valueCard = nullptr;
     PropertiesPanelArrangeCard* m_arrangeCard = nullptr;
     PropertiesPanelIdentityCard* m_identityCard = nullptr;
+    PropertiesPanelAnimationCard* m_animationCard = nullptr;
     PropertiesPanelGeometryCard* m_geometryCard = nullptr;
     QWidget* m_dynamicCard = nullptr;
     QFormLayout* m_dynamicForm = nullptr;

@@ -154,6 +154,10 @@ void CanvasView::SetMode(ToolMode mode)
     case ToolMode::EDIT:
         setDragMode(QGraphicsView::RubberBandDrag);
         break;
+    case ToolMode::ANIMATION:
+        // 动画编辑保持态：保留选中（动画卡的三属性行靠它），框选仍然可用。
+        setDragMode(QGraphicsView::RubberBandDrag);
+        break;
     }
 
     UpdateCursor();
@@ -269,8 +273,7 @@ void CanvasView::mousePressEvent(QMouseEvent* event)
     }
 
     // 平移只保留中键与查看模式左键：编辑模式不再用 Ctrl+左键平移，把 Ctrl 留给多选。
-    if (event->button() == Qt::MiddleButton ||
-        (event->button() == Qt::LeftButton && (m_mode == ToolMode::VIEW || m_spaceDown))) {
+    if (event->button() == Qt::MiddleButton || (event->button() == Qt::LeftButton && m_mode == ToolMode::VIEW)) {
         m_pan->BeginPan(position);
         event->accept();
         return;
@@ -428,7 +431,9 @@ void CanvasView::mousePressEvent(QMouseEvent* event)
         }
     }
 
-    if (event->button() == Qt::LeftButton && m_mode == ToolMode::BRUSH && !m_stroke->HasActiveStroke()) {
+    const bool brushBlocked = m_scene->IsPlaying() || m_scene->IsPreviewPaused();
+    if (event->button() == Qt::LeftButton && m_mode == ToolMode::BRUSH && !brushBlocked &&
+        !m_stroke->HasActiveStroke()) {
         if (!m_stroke->BeginStroke(position)) {
             event->accept();
             return;
@@ -477,8 +482,7 @@ void CanvasView::mouseMoveEvent(QMouseEvent* event)
 
     if (m_groupBox->IsDragging()) {
         m_groupBox->UpdateDrag(position, event->modifiers());
-        m_scene->SyncArrowBindings();
-        m_scene->SyncContainerTexts();
+        m_scene->SyncDerivedGeometry();
         event->accept();
         return;
     }
@@ -498,8 +502,7 @@ void CanvasView::mouseMoveEvent(QMouseEvent* event)
     QGraphicsView::mouseMoveEvent(event);
     // 拖动 / 缩放 / 旋转过程中就让绑定箭头和容器文字跟住目标，松手后再由交互层提交撤销。
     if ((event->buttons() & Qt::LeftButton) && !m_scene->selectedItems().isEmpty()) {
-        m_scene->SyncArrowBindings();
-        m_scene->SyncContainerTexts();
+        m_scene->SyncDerivedGeometry();
     }
     m_resize->UpdateHoverCursor(position, m_pan->IsPanning(), m_stroke->HasActiveStroke());
 }
@@ -514,16 +517,14 @@ void CanvasView::mouseReleaseEvent(QMouseEvent* event)
 
     if (m_groupBox->IsDragging() && event->button() == Qt::LeftButton) {
         m_groupBox->EndDrag();
-        m_scene->SyncArrowBindings();
-        m_scene->SyncContainerTexts();
+        m_scene->SyncDerivedGeometry();
         event->accept();
         return;
     }
 
     if (m_resize->IsResizing() && event->button() == Qt::LeftButton) {
         m_resize->EndResize();
-        m_scene->SyncArrowBindings();
-        m_scene->SyncContainerTexts();
+        m_scene->SyncDerivedGeometry();
         event->accept();
         return;
     }
@@ -551,8 +552,7 @@ void CanvasView::mouseReleaseEvent(QMouseEvent* event)
         SelectItemsInsideBand(m_bandOrigin, bandEnd);
     }
     // 拖动 / 缩放提交后，绑定的箭头端点与容器文字重新贴合目标。
-    m_scene->SyncArrowBindings();
-    m_scene->SyncContainerTexts();
+    m_scene->SyncDerivedGeometry();
 }
 
 void CanvasView::scrollContentsBy(int dx, int dy)
@@ -705,10 +705,15 @@ void CanvasView::contextMenuEvent(QContextMenuEvent* event)
 
 void CanvasView::keyPressEvent(QKeyEvent* event)
 {
-    if (event->key() == Qt::Key_Space && !event->isAutoRepeat()) {
-        m_spaceDown = true;
-        if (!m_pan->IsPanning()) {
-            viewport()->setCursor(Qt::OpenHandCursor);
+    // 播放态的 Esc 分层：推进中只暂停；动画暂停退出模式；预览暂停回撰写态。
+    // 动画模式即使没开播也要走这一层：否则非播放态按 Esc 会落到"清空选中"。
+    if (event->key() == Qt::Key_Escape && m_scene && (m_scene->IsPlaybackActive() || m_mode == ToolMode::ANIMATION)) {
+        if (m_scene->IsPlaying()) {
+            emit PlaybackPauseRequested();
+        } else if (m_scene->mode() == ToolMode::ANIMATION) {
+            emit AnimationModeExitRequested();
+        } else {
+            emit PlaybackStopRequested();
         }
         event->accept();
         return;
@@ -769,26 +774,11 @@ void CanvasView::keyPressEvent(QKeyEvent* event)
 
 void CanvasView::keyReleaseEvent(QKeyEvent* event)
 {
-    if (event->key() == Qt::Key_Space && !event->isAutoRepeat()) {
-        m_spaceDown = false;
-        UpdateCursor();
-        event->accept();
-        return;
-    }
-    if (!m_pan->IsPanning()) {
-        m_spaceDown = false;
-        UpdateCursor();
-    }
     QGraphicsView::keyReleaseEvent(event);
 }
 
 void CanvasView::focusOutEvent(QFocusEvent* event)
 {
-    // 焦点离开后收不到按键抬起事件，按住状态必须复位，否则回来后 Ctrl / 空格会被误判为一直按住。
-    if (!m_pan->IsPanning()) {
-        m_spaceDown = false;
-        UpdateCursor();
-    }
     QGraphicsView::focusOutEvent(event);
 }
 

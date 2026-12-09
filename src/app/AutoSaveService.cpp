@@ -173,6 +173,11 @@ bool AutoSaveService::NeedsBackup(const State& state) const
     if (view && view->IsTextEditing()) {
         return false;
     }
+    // 播放态纯内存、绝不落盘：否则恢复文件里会是插值姿态。
+    const CanvasScene* scene = state.session ? state.session->Scene() : nullptr;
+    if (scene && scene->IsPlaybackActive()) {
+        return false;
+    }
     return state.session && state.dirty && !state.writing && state.contentRevision != state.backedUpRevision;
 }
 

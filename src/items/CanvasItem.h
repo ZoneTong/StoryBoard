@@ -4,6 +4,7 @@
 #include "items/ItemSnapshot.h"
 #include "items/properties/ItemProperties.h"
 #include "items/properties/TextAttributes.h"
+#include "scene/AnimationDomain.h"
 
 #include <QColor>
 #include <QCursor>
@@ -146,6 +147,13 @@ class CanvasItem : public QGraphicsObject {
     qreal ItemOpacity() const { return m_itemOpacity; }
     void SetItemOpacity(qreal opacity);
 
+    // 动画轨道内嵌在图元里：随 uid 走，删除/复制/粘贴/画布复制天然随行。
+    const animation::Clip& Animation() const { return m_animation; }
+    animation::Clip& MutableAnimation() { return m_animation; }
+    void SetAnimation(const animation::Clip& clip) { m_animation = clip; }
+    bool HasAnimation() const { return !m_animation.IsEmpty(); }
+    qreal AnimationEndTime() const { return m_animation.EndTime(); }
+
     int LayerId() const { return m_layerId; }
     void SetLayerId(int layerId);
     // 同一分组内的图元在编辑模式下整组移动；0 表示未分组。
@@ -269,6 +277,7 @@ class CanvasItem : public QGraphicsObject {
     int m_zOrder = -1;
     qreal m_rotation = 0.0;
     qreal m_itemOpacity = 1.0;
+    animation::Clip m_animation;
     QString m_name;
     QString m_uid;
     QString m_link;

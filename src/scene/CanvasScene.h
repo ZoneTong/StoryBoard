@@ -3,6 +3,7 @@
 #include "items/CanvasTypes.h"
 #include "items/ItemSnapshot.h"
 #include "items/ItemStack.h"
+#include "scene/AnimationDomain.h"
 #include "scene/GroupDomain.h"
 #include "scene/GroupState.h"
 #include "scene/ItemNameService.h"
@@ -39,6 +40,49 @@ class CanvasScene : public QGraphicsScene {
 
     ToolMode mode() const { return m_mode; }
     void SetMode(ToolMode mode);
+
+    // 播放态是会话级状态，不是 ToolMode：与模式解耦。
+    // IsPlaying() = 推进中（时钟在走）；IsPreviewPaused() = 预览暂停（播放态暂停且不在动画模式，只读）。
+    // 动画暂停（播放态暂停且在动画模式）两者均为 false，因此可写、可选中。
+    bool IsPlaying() const { return m_playing; }
+    bool IsPreviewPaused() const { return m_previewPaused; }
+    bool IsPlaybackActive() const { return m_playbackActive; }
+    // run=true 进入推进；run=false 停在当前时刻（暂停态由当前 mode 决定可写与否）。
+    void SetPlaybackRunning(bool run);
+    // 退出播放态（停止）：标志清零并重算可交互性。
+    void LeavePlayback();
+
+    // ---- 画布动画 ----
+    bool HasAnimation() const;
+    qreal AnimationEndTime() const;
+    // 求值集合 = 带轨道的图元；播放 tick / scrub 只碰它们。
+    QList<CanvasItem*> AnimatedItems() const;
+    // 把时刻 t 的轨道取值写进全部带轨道的图元（单一求值口）。
+    void ApplyPoseAt(qreal t);
+    // 四项快照：进入播放态/动画模式时抓，停止时按属性逐项还原。
+    void CapturePlaybackPoses(const QList<CanvasItem*>& items);
+    // 选中集合：进入播放态时记下，停止 / 动画暂停时按它恢复显示。
+    // 进入姿态覆盖态（播放或动画模式）：快照范围 = 选中 ∪ 带轨道，并挂起派生同步。
+    void PreparePoseOverride();
+    void CapturePlaybackSelection();
+    void ShowPlaybackSelection();
+    void ClearPlaybackSelection() { m_playbackSelection.clear(); }
+    // 停止结算：按属性逐项还原（有轨道 → Eval(0)；无轨道 → 快照；size 不动），
+    // 恢复交互与选中，再统一跑一次派生同步。
+    void SettlePlaybackStop();
+    bool PlaybackPoseFor(const CanvasItem* item, animation::PlaybackPose* pose) const;
+    void ClearPlaybackPoses();
+    // 当前 live 值是否已被动画姿态覆盖（文件写出据此取快照）。
+    bool IsPoseOverridden() const { return m_playbackActive || m_mode == ToolMode::ANIMATION; }
+    bool AnimationLoop() const { return m_animationLoop; }
+    // 当前滑杆时刻：打帧后对齐、undo 后回写都按它取值，不另存一份。
+    qreal AnimationTime() const { return m_animationTime; }
+    void SetAnimationTime(qreal t) { m_animationTime = t; }
+    void SetAnimationLoop(bool loop) { m_animationLoop = loop; }
+    // 派生几何（绑定箭头 / 容器文字）统一入口：挂起窗口内不重算。
+    void SyncDerivedGeometry();
+    void SetDerivedSyncSuspended(bool suspended) { m_suspendDerivedSync = suspended; }
+    bool IsDerivedSyncSuspended() const { return m_suspendDerivedSync; }
 
     QSizeF CanvasSize() const { return m_canvasSize; }
     QPointF CanvasOrigin() const { return m_canvasOrigin; }
@@ -219,7 +263,10 @@ class CanvasScene : public QGraphicsScene {
     bool SetAllLayersVisible(bool visible);
     bool IsLayerLocked(int layerId) const;
     bool SetLayerLocked(int layerId, bool locked);
-    // 可选中：编辑模式、图层可见未锁即可，图元自身锁定不影响选中（锁定只拒改）。
+    // 可选中唯一口径：编辑/动画模式 + 图层可见未锁 + 非推进中 + 非预览暂停。
+    // flag 计算（ApplyItemInteraction）与查询口（IsItemSelectable）都调它，避免两处公式漂移。
+    bool CanSelectItem(const CanvasItem* item) const;
+    // 可选中：编辑/动画模式、图层可见未锁即可，图元自身锁定不影响选中（锁定只拒改）。
     bool IsItemSelectable(const CanvasItem* item) const;
     // 可修改：在可选中之上再排除图元自身锁定；拖动、改属性、删除等都走这一条。
     bool IsItemEditable(const CanvasItem* item) const;
@@ -349,6 +396,8 @@ class CanvasScene : public QGraphicsScene {
     void statusMessage(const QString& message);
     // 吸附候选变化：视图据此重画高亮框。
     void BindingHighlightChanged();
+    // 动画轨道变化（打帧/删帧/撤销/循环开关）：动画卡据此刷新，入口显隐据此重算。
+    void AnimationChanged();
 
   protected:
     void drawBackground(QPainter* painter, const QRectF& rect) override;
@@ -401,6 +450,17 @@ class CanvasScene : public QGraphicsScene {
     // 只在画箭头 / 拖端点的过程里活着，结束即清空，不跨事件循环持有。
     CanvasItem* m_bindingHighlight = nullptr;
     ToolMode m_mode = ToolMode::VIEW;
+    // 播放态三标志：active 表示处于播放会话（推进或暂停）；playing 表示时钟在走；
+    // previewPaused 表示暂停且不在动画模式（只读）。暂停态的可写性由 mode 决定，不在标志里存。
+    bool m_playbackActive = false;
+    bool m_playing = false;
+    bool m_previewPaused = false;
+    // 画布级动画配置与播放期快照：快照按 uid 存四项（size 只记录不还原）。
+    bool m_animationLoop = false;
+    qreal m_animationTime = 0.0;
+    bool m_suspendDerivedSync = false;
+    QHash<QString, animation::PlaybackPose> m_playbackPoses;
+    QList<QPointer<CanvasItem>> m_playbackSelection;
     QSizeF m_canvasSize{1536.0, 1024.0};
     QPointF m_canvasOrigin{0.0, 0.0};
     CanvasBackground m_background;

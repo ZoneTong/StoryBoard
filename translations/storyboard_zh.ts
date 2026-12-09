@@ -3867,6 +3867,109 @@ Recover them now?</source>
         <source>Inserted: %1</source>
         <translation>插入：%1</translation>
     </message>
+
+    <message>
+        <source>Animation cleared, exited animation mode</source>
+        <translation>动画已清空，已退出动画模式</translation>
+    </message>
+    <message>
+        <source>Animation mode</source>
+        <translation>动画模式</translation>
+    </message>
+    <message>
+        <source>Animation mode: keyframe the selected item's position, rotation and opacity (A)</source>
+        <translation>动画模式：为选中图元的位置、旋转与透明度打关键帧（A）</translation>
+    </message>
+    <message>
+        <source>Play / Pause</source>
+        <translation>播放 / 暂停</translation>
+    </message>
+    <message>
+        <source>Play or pause the canvas animation (Space)</source>
+        <translation>播放或暂停画布动画（空格）</translation>
+    </message>
+    <message>
+        <source>Playing or animation mode; stop editing before changing the canvas</source>
+        <translation>播放中或动画模式：先停止再修改画布</translation>
+    </message>
+    <message>
+        <source>Select an item before adding keyframes</source>
+        <translation>先选中图元再打关键帧</translation>
+    </message>
+
+    <message>
+        <source>%1 - %2[*] - StoryBoard</source>
+        <translation>%1 - %2[*] - StoryBoard</translation>
+    </message>
+    <message>
+        <source>%1 - %2s / %3s</source>
+        <translation>%1 - %2s / %3s</translation>
+    </message>
+</context>
+<context>
+    <name>PropertiesPanelAnimationCard</name>
+    <message>
+        <source>Add keyframe</source>
+        <translation>添加关键帧</translation>
+    </message>
+    <message>
+        <source>Delete keyframe</source>
+        <translation>删除关键帧</translation>
+    </message>
+    <message>
+        <source>Loop</source>
+        <translation>循环</translation>
+    </message>
+    <message>
+        <source>Loop animation</source>
+        <translation>切换循环</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>不透明度</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>暂停</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>Position X</source>
+        <translation>位置 X</translation>
+    </message>
+    <message>
+        <source>Position Y</source>
+        <translation>位置 Y</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>旋转</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>停止</translation>
+    </message>
+
+    <message>
+        <source>Go to this keyframe</source>
+        <translation>跳到该关键帧</translation>
+    </message>
+    <message>
+        <source>Toggle easing</source>
+        <translation>反转缓动</translation>
+    </message>
+    <message>
+        <source>Delete this keyframe</source>
+        <translation>删除该关键帧</translation>
+    </message>
+
+    <message>
+        <source>Change easing</source>
+        <translation>反转缓动</translation>
+    </message>
 </context>
 <context>
     <name>QCoreApplication</name><message>
@@ -3922,7 +4025,12 @@ Recover them now?</source>
     </message><message>
         <source>Rotate group</source>
         <translation>旋转组</translation>
-    </message></context>
+    </message>
+    <message>
+        <source>Animation mode</source>
+        <translation>动画模式</translation>
+    </message>
+</context>
 <context>
     <name>QFontDialog</name><message>
         <location filename="../src/selftest/core/SelfTest.cpp" line="33"/>

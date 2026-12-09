@@ -18,7 +18,8 @@ void CanvasScene::ApplyItemInteraction(CanvasItem* item)
 
     const bool layerVisible = IsLayerVisible(item->LayerId());
     // 图元自身被锁定时仍可选中（否则解不开），只是不能再拖拽、缩放或改属性。
-    const bool selectable = m_mode == ToolMode::EDIT && layerVisible && !IsLayerLocked(item->LayerId());
+    // 可选中公式只在 CanSelectItem 里写一份。
+    const bool selectable = CanSelectItem(item);
 
     item->setVisible(layerVisible);
     item->setFlag(QGraphicsItem::ItemIsSelectable, selectable);
@@ -198,12 +199,23 @@ bool CanvasScene::IsActiveLayerWritable() const
            IsLayerVisible(m_layerDomain.ActiveLayerId()) && !IsLayerLocked(m_layerDomain.ActiveLayerId());
 }
 
+bool CanvasScene::CanSelectItem(const CanvasItem* item) const
+{
+    if (!item || item->scene() != this) {
+        return false;
+    }
+    const bool editLike = m_mode == ToolMode::EDIT || m_mode == ToolMode::ANIMATION;
+    const bool layerOk = IsLayerVisible(item->LayerId()) && !IsLayerLocked(item->LayerId());
+    // 推进中与预览暂停都不可选；动画暂停（playbackActive 且非 playing 且非 previewPaused）可选。
+    const bool interactive = !m_playing && !m_previewPaused;
+    return editLike && layerOk && interactive;
+}
+
 bool CanvasScene::IsItemSelectable(const CanvasItem* item) const
 {
-    // 编辑模式下，只要图元所在图层可见且未锁定就能选中，与“当前图层”无关；
+    // 编辑/动画模式下，只要图元所在图层可见且未锁定就能选中，与“当前图层”无关；
     // 图元自身的锁定不拦选中，否则锁住的图元既选不中也解不开。
-    return item && item->scene() == this && m_mode == ToolMode::EDIT && IsLayerVisible(item->LayerId()) &&
-           !IsLayerLocked(item->LayerId());
+    return CanSelectItem(item);
 }
 
 bool CanvasScene::IsItemEditable(const CanvasItem* item) const

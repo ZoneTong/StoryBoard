@@ -1558,3 +1558,70 @@ QString LayerStateCommand::LogDetail(bool reverse) const
 {
     return DescribeLayerStackChange(reverse ? m_after : m_before, reverse ? m_before : m_after);
 }
+
+ItemAnimationCommand::ItemAnimationCommand(CanvasScene* scene, CanvasItem* item, const animation::Clip& before,
+                                           const animation::Clip& after, const QString& text)
+    : QUndoCommand(text), m_scene(scene), m_item(item), m_before(before), m_after(after)
+{
+}
+
+void ItemAnimationCommand::undo()
+{
+    Apply(m_before);
+}
+
+void ItemAnimationCommand::redo()
+{
+    Apply(m_after);
+}
+
+void ItemAnimationCommand::Apply(const animation::Clip& clip)
+{
+    CanvasItem* item = m_item;
+    if (!item || !m_scene) {
+        return;
+    }
+    item->SetAnimation(clip);
+    // 轨道变了，live 必须按当前滑杆时刻重新对齐：否则撤销打帧后画面停在已删除的帧上。
+    animation::ApplyPoseAt(item, clip, m_scene->AnimationTime());
+    emit m_scene->AnimationChanged();
+    m_scene->update();
+}
+
+QString ItemAnimationCommand::LogDetail(bool reverse) const
+{
+    const animation::Clip& clip = reverse ? m_before : m_after;
+    return QStringLiteral("t=%1; pos %2, rotation %3, opacity %4")
+        .arg(m_scene ? m_scene->AnimationTime() : 0.0, 0, 'f', 3)
+        .arg(clip.FrameCount(animation::Prop::POS))
+        .arg(clip.FrameCount(animation::Prop::ROTATION))
+        .arg(clip.FrameCount(animation::Prop::OPACITY));
+}
+
+CanvasLoopCommand::CanvasLoopCommand(CanvasScene* scene, bool before, bool after, const QString& text)
+    : QUndoCommand(text), m_scene(scene), m_before(before), m_after(after)
+{
+}
+
+void CanvasLoopCommand::undo()
+{
+    if (!m_scene) {
+        return;
+    }
+    m_scene->SetAnimationLoop(m_before);
+    emit m_scene->AnimationChanged();
+}
+
+void CanvasLoopCommand::redo()
+{
+    if (!m_scene) {
+        return;
+    }
+    m_scene->SetAnimationLoop(m_after);
+    emit m_scene->AnimationChanged();
+}
+
+QString CanvasLoopCommand::LogDetail(bool reverse) const
+{
+    return QStringLiteral("loop=%1").arg((reverse ? m_before : m_after) ? QStringLiteral("on") : QStringLiteral("off"));
+}

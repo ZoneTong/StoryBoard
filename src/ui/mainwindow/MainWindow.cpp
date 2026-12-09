@@ -1,5 +1,6 @@
 #include "ui/mainwindow/MainWindow.h"
 
+#include "app/AnimationPlaybackService.h"
 #include "app/AutoSaveService.h"
 #include "app/CanvasSession.h"
 #include "app/CanvasTabsController.h"
@@ -16,6 +17,8 @@
 #include "ui/mainwindow/MainWindowEditActionsController.h"
 #include "ui/mainwindow/MainWindowInsertController.h"
 #include "ui/panels/customshape/CustomShapePanel.h"
+#include "ui/panels/properties/PropertiesPanel.h"
+#include "ui/panels/properties/PropertiesPanelAnimationCard.h"
 #include "ui/widgets/StyleController.h"
 #include "ui/widgets/ViewStatusController.h"
 
@@ -73,11 +76,32 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
 
     m_tabs = std::make_unique<CanvasTabsController>(this);
     m_autoSave = std::make_unique<AutoSaveService>(this);
+    m_animation = std::make_unique<AnimationPlaybackService>(this);
     m_tabs->AdoptSession(new CanvasSession(this, m_scene, m_view, m_undo, 1, 1));
     setCentralWidget(m_tabs->Tabs());
 
     m_background = std::make_unique<CanvasBackgroundController>(this);
     m_docks = std::make_unique<DockPanelController>(this);
+    // 动画卡 → 播放服务：卡片只发意图，时钟与结算都在服务里。
+    if (m_docks && m_docks->propertiesPanel() && m_animation) {
+        auto* card = m_docks->propertiesPanel()->AnimationCard();
+        if (card) {
+            connect(card, &PropertiesPanelAnimationCard::PlayPauseRequested, this,
+                    [this]() { m_animation->TogglePlayPause(); });
+            connect(card, &PropertiesPanelAnimationCard::StopRequested, this, [this]() { m_animation->Stop(); });
+            connect(card, &PropertiesPanelAnimationCard::SeekRequested, this,
+                    [this](qreal t) { m_animation->SetTime(t); });
+            connect(card, &PropertiesPanelAnimationCard::AnimationCleared, this, [this]() {
+                if (m_animation) {
+                    m_animation->Stop();
+                }
+                if (IsAnimationMode()) {
+                    ExitAnimationMode();
+                    statusBar()->showMessage(tr("Animation cleared, exited animation mode"), 3000);
+                }
+            });
+        }
+    }
     m_shortcuts = std::make_unique<ShortcutController>(this);
     m_document = std::make_unique<DocumentController>(this);
     m_io = std::make_unique<ImportExportController>(this);
@@ -364,12 +388,24 @@ void MainWindow::ActivateSession(CanvasSession* session)
     if (!session) {
         return;
     }
+    // 切页前停旧会话：播放态是会话级的，不能带到新页；时钟与 elapsed 一并作废。
+    CanvasScene* previousScene = m_scene;
+    if (m_animation && previousScene && previousScene != session->Scene()) {
+        m_animation->StopSession(previousScene);
+    }
     if (m_view && m_view != session->View()) {
         m_view->FinishCurrentStroke();
         m_view->EndTextEdit();
     }
     m_scene = session->Scene();
     m_view = session->View();
+    if (m_view) {
+        connect(m_view, &CanvasView::PlaybackPauseRequested, this, &MainWindow::PausePlaybackIfAny,
+                Qt::UniqueConnection);
+        connect(m_view, &CanvasView::PlaybackStopRequested, this, &MainWindow::StopPlaybackIfAny, Qt::UniqueConnection);
+        connect(m_view, &CanvasView::AnimationModeExitRequested, this, &MainWindow::ExitAnimationMode,
+                Qt::UniqueConnection);
+    }
     m_undo = session->Undo();
     m_filePath = session->FilePath();
     if (m_autoSave) {

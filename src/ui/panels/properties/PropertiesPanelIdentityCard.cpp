@@ -211,7 +211,7 @@ PropertiesPanelIdentityCard::PropertiesPanelIdentityCard(QWidget* parent) : QWid
     connect(m_remarkEdit, &QLineEdit::editingFinished, this, [this]() {
         const QString remark = m_remarkEdit->text().trimmed();
         if (!m_refreshing && m_item && remark != m_item->Remark()) {
-            emit remarkChosen(remark);
+            emit RemarkChosen(remark);
         }
     });
     remarkLayout->addWidget(m_remarkEdit, 1);

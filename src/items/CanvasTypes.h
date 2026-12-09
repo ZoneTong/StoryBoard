@@ -13,7 +13,9 @@
 enum class ToolMode {
     VIEW = 0,
     BRUSH = 1,
-    EDIT = 2
+    EDIT = 2,
+    // 动画编辑保持态：进模式不推进时钟，播放仍由播放键 / 空格 / F11 触发。
+    ANIMATION = 3
 };
 
 enum class BackgroundType {
@@ -101,6 +103,8 @@ inline QString ToolModeName(ToolMode mode)
         return QCoreApplication::tr("Brush mode");
     case ToolMode::EDIT:
         return QCoreApplication::tr("Edit mode");
+    case ToolMode::ANIMATION:
+        return QCoreApplication::tr("Animation mode");
     }
     return QString();
 }

@@ -1,0 +1,94 @@
+#include "app/AnimationPlaybackService.h"
+#include "canvas/CanvasView.h"
+#include "scene/CanvasScene.h"
+#include "ui/mainwindow/MainWindow.h"
+
+#include <QStatusBar>
+
+bool MainWindow::IsAnimationMode() const
+{
+    return m_view && m_view->mode() == ToolMode::ANIMATION;
+}
+
+bool MainWindow::BlocksCanvasEdit() const
+{
+    if (!m_scene) {
+        return false;
+    }
+    return m_scene->IsPlaying() || m_scene->IsPreviewPaused() || IsAnimationMode();
+}
+
+void MainWindow::ToggleAnimationMode()
+{
+    if (!m_view || !m_scene) {
+        return;
+    }
+    if (m_view->IsTextEditing()) {
+        return;
+    }
+    if (IsAnimationMode()) {
+        ExitAnimationMode();
+        return;
+    }
+
+    // 门槛只拦进入：真·空画布（无动画、无选中）不给进，否则进去是一块死面板。
+    if (!m_scene->HasAnimation() && m_scene->selectedItems().isEmpty()) {
+        statusBar()->showMessage(tr("Select an item before adding keyframes"), 3000);
+        return;
+    }
+
+    m_modeBeforeAnimation = m_view->mode();
+    // 抓四项快照 + 记录选中 + 挂起派生同步；顺序在 PreparePoseOverride 内部保证。
+    m_scene->PreparePoseOverride();
+    qreal t = m_scene->AnimationTime();
+    const qreal end = m_scene->AnimationEndTime();
+    t = end > 0.0 ? qMin(t, end) : 0.0;
+    m_scene->SetAnimationTime(t);
+    // 不切模式以外的事：不推进时钟、不清选中、不 FitAll。
+    m_view->SetMode(ToolMode::ANIMATION);
+    if (m_scene->HasAnimation()) {
+        m_scene->ApplyPoseAt(t);
+    }
+    UpdateModeUi();
+    UpdateActions();
+    UpdateStatusBar();
+    UpdatePropertiesPanelDockVisibility();
+    UpdateTitle();
+}
+
+void MainWindow::PausePlaybackIfAny()
+{
+    if (m_animation) {
+        m_animation->Pause();
+    }
+}
+
+void MainWindow::StopPlaybackIfAny()
+{
+    if (m_animation) {
+        m_animation->Stop();
+    }
+}
+
+void MainWindow::ExitAnimationMode()
+{
+    if (!m_view || !m_scene || !IsAnimationMode()) {
+        return;
+    }
+    if (m_animation) {
+        m_animation->Stop();
+    }
+    // 动画模式的姿态覆盖即使没在播放也要结算：有轨道取 Eval(0)、无轨道回快照、size 不动。
+    const qreal memoryFrame = m_scene->AnimationTime();
+    m_scene->SettlePlaybackStop();
+    // 滑杆位置只作为 UI 记忆保留，下次进模式直接跳回该帧。
+    m_scene->SetAnimationTime(memoryFrame);
+
+    const ToolMode back = m_modeBeforeAnimation == ToolMode::ANIMATION ? ToolMode::EDIT : m_modeBeforeAnimation;
+    m_view->SetMode(back);
+    UpdateModeUi();
+    UpdateActions();
+    UpdateStatusBar();
+    UpdatePropertiesPanelDockVisibility();
+    UpdateTitle();
+}

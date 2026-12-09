@@ -511,16 +511,16 @@ int DocumentController::RelocateCanvasPaths(const QString& fromDir, const QStrin
     }
     const QDir fromDirInfo(from);
     // 大小写口径与 PathUtils::SamePath 一致：标签只认同一个画布，不信盘符/目录的大小写。
-    const Qt::CaseSensitivity PATH_CASE = PathUtils::PathCaseSensitivity();
+    const Qt::CaseSensitivity pathCase = PathUtils::PathCaseSensitivity();
     // 只有搬成功的条目才能改路径：失败项的文件仍在旧目录，路径跟着留下，
     // 否则按新路径保存会写到新目录的同名文件上（可能覆盖不相干的既有文件）。
-    auto wasMoved = [&fromDirInfo, &movedRelativePaths, PATH_CASE](const QString& absolute) {
+    auto wasMoved = [&fromDirInfo, &movedRelativePaths, pathCase](const QString& absolute) {
         const QString relative = fromDirInfo.relativeFilePath(absolute);
         if (relative == QStringLiteral("..") || relative.startsWith(QStringLiteral("../"))) {
             return false;
         }
         for (const QString& moved : movedRelativePaths) {
-            if (moved.compare(relative, PATH_CASE) == 0) {
+            if (moved.compare(relative, pathCase) == 0) {
                 return true;
             }
         }
@@ -539,7 +539,7 @@ int DocumentController::RelocateCanvasPaths(const QString& fromDir, const QStrin
             const QString absolute = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
             // 前缀判定必须和 wasMoved 用同一套大小写口径：Windows 下盘符大小写不一致时，
             // 大小写敏感的比较会让已搬走的标签留在旧路径上，下次保存又在旧位置重建一份。
-            if (!absolute.startsWith(from + QLatin1Char('/'), PATH_CASE)) {
+            if (!absolute.startsWith(from + QLatin1Char('/'), pathCase)) {
                 continue;
             }
             if (!wasMoved(absolute)) {
@@ -559,7 +559,7 @@ int DocumentController::RelocateCanvasPaths(const QString& fromDir, const QStrin
     const QString lastPath = settings.lastCanvasPath;
     if (!lastPath.isEmpty()) {
         const QString absolute = QDir::cleanPath(QFileInfo(lastPath).absoluteFilePath());
-        if (absolute.startsWith(from + QLatin1Char('/'), PATH_CASE) && wasMoved(absolute)) {
+        if (absolute.startsWith(from + QLatin1Char('/'), pathCase) && wasMoved(absolute)) {
             settings.lastCanvasPath = QDir::cleanPath(to + absolute.mid(from.size()));
             moved.append(qMakePair(absolute, settings.lastCanvasPath));
         }
@@ -1041,7 +1041,12 @@ void DocumentController::UpdateTitle()
     if (session && m_window->m_tabs) {
         m_window->m_tabs->UpdateTabLabel(session);
     }
-    m_window->setWindowTitle(MainWindow::tr("%1[*] - StoryBoard").arg(DocumentName()));
+    // 动画模式在标题前加一段：模式徽标在小窗口里容易被忽略，标题是最稳的提示。
+    const QString title =
+        m_window->IsAnimationMode()
+            ? MainWindow::tr("%1 - %2[*] - StoryBoard").arg(MainWindow::tr("Animation mode"), DocumentName())
+            : MainWindow::tr("%1[*] - StoryBoard").arg(DocumentName());
+    m_window->setWindowTitle(title);
     m_window->setWindowModified(session ? session->HasUnsavedChanges()
                                         : (m_window->m_undo && !m_window->m_undo->isClean()));
     if (session && !session->FilePath().isEmpty()) {

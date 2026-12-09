@@ -82,6 +82,11 @@ QJsonObject CanvasScene::ToJson() const
     root.insert(QStringLiteral("generator"),
                 QStringLiteral("StoryBoard %1").arg(QString::fromLatin1(STORYBOARD_VERSION)));
 
+    // 画布级动画配置只有循环开关；false 不落键。
+    if (m_animationLoop) {
+        root.insert(QStringLiteral("animationLoop"), true);
+    }
+
     QJsonObject canvas;
     canvas.insert(QStringLiteral("uid"), m_canvasUid);
     canvas.insert(QStringLiteral("x"), m_canvasOrigin.x());
@@ -477,9 +482,11 @@ bool CanvasScene::FromJson(const QJsonObject& root, QString* errorMessage)
     }
 
     m_restoringDocument = false;
+    // 画布级动画配置：缺键即 false（旧文件无动画）。
+    m_animationLoop = root.value(QStringLiteral("animationLoop")).toBool(false);
     EnsureLayerState();
     // 容器文字按容器当前尺寸重新折行，旧文件里存的排版尺寸不一定与容器一致。
-    SyncContainerTexts();
+    SyncDerivedGeometry();
     ApplyAllItemStacking();
     UpdateItemFlags();
     UpdateSceneExtent();

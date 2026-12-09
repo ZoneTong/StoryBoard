@@ -197,6 +197,11 @@ bool MainWindowEditActionsController::CanPaste(const QMimeData* mime)
 
 void MainWindowEditActionsController::PasteItems()
 {
+    if (m_window->BlocksCanvasEdit()) {
+        m_window->statusBar()->showMessage(
+            MainWindow::tr("Playing or animation mode; stop editing before changing the canvas"), 3000);
+        return;
+    }
     if (!m_window->Scene()) {
         return;
     }

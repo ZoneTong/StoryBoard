@@ -128,6 +128,11 @@ QPointF MainWindowInsertController::TextTopLeft(const QSizeF& size) const
 
 void MainWindowInsertController::InsertTextAtCursor()
 {
+    if (m_window->BlocksCanvasEdit()) {
+        m_window->statusBar()->showMessage(
+            MainWindow::tr("Playing or animation mode; stop editing before changing the canvas"), 3000);
+        return;
+    }
     // Ctrl+T 是应用级快捷键，任何窗口激活时都会打进来：对话框开着、或焦点在输入框 /
     // 画布内联编辑器里时让位——那时的 Ctrl+T 属于输入，不该再开一个输入框。
     if (QApplication::activeModalWidget()) {
@@ -172,6 +177,11 @@ void MainWindowInsertController::InsertTextAtCursor()
 void MainWindowInsertController::InsertShape(ShapeType type, qreal triangleAngle1, qreal triangleAngle2,
                                              qreal cornerRatio)
 {
+    if (m_window->BlocksCanvasEdit()) {
+        m_window->statusBar()->showMessage(
+            MainWindow::tr("Playing or animation mode; stop editing before changing the canvas"), 3000);
+        return;
+    }
     if (!m_window->m_scene->IsActiveLayerWritable()) {
         m_window->statusBar()->showMessage(
             MainWindow::tr("The current layer is locked or hidden; shapes cannot be "
@@ -388,6 +398,11 @@ void MainWindowInsertController::InsertCompositeShape(ShapeType type)
 
 void MainWindowInsertController::InsertBrace(bool left)
 {
+    if (m_window->BlocksCanvasEdit()) {
+        m_window->statusBar()->showMessage(
+            MainWindow::tr("Playing or animation mode; stop editing before changing the canvas"), 3000);
+        return;
+    }
     if (!m_window->m_scene->IsActiveLayerWritable()) {
         m_window->statusBar()->showMessage(
             MainWindow::tr("The current layer is locked or hidden; shapes cannot be "
@@ -437,6 +452,11 @@ void MainWindowInsertController::InsertBrace(bool left)
 
 void MainWindowInsertController::InsertCustomShape(const QString& filePath)
 {
+    if (m_window->BlocksCanvasEdit()) {
+        m_window->statusBar()->showMessage(
+            MainWindow::tr("Playing or animation mode; stop editing before changing the canvas"), 3000);
+        return;
+    }
     if (!m_window->m_scene->IsActiveLayerWritable()) {
         m_window->statusBar()->showMessage(
             MainWindow::tr("The current layer is locked or hidden; shapes cannot be "

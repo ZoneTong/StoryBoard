@@ -8,6 +8,7 @@
 #include "items/properties/ItemProperties.h"
 #include "items/shapes/ShapeAbstractItem.h"
 #include "items/text/TextItem.h"
+#include "scene/AnimationDomain.h"
 #include "scene/GroupState.h"
 
 #include <QColor>
@@ -425,4 +426,37 @@ class LayerStateCommand : public QUndoCommand {
     CanvasScene* m_scene = nullptr;
     LayerStackState m_before;
     LayerStackState m_after;
+};
+
+// 一次打帧 = 该图元三轨整体替换（一条撤销）。undo/redo 收尾都按当前滑杆时刻
+// 重新求值，否则轨道回退了、live 还停在已不存在的帧上。
+class ItemAnimationCommand : public QUndoCommand {
+  public:
+    ItemAnimationCommand(CanvasScene* scene, CanvasItem* item, const animation::Clip& before,
+                         const animation::Clip& after, const QString& text);
+    void undo() override;
+    void redo() override;
+    QString LogDetail(bool reverse) const;
+
+  private:
+    void Apply(const animation::Clip& clip);
+
+    CanvasScene* m_scene = nullptr;
+    QPointer<CanvasItem> m_item;
+    animation::Clip m_before;
+    animation::Clip m_after;
+};
+
+// 画布级循环开关：before/after 只是一个布尔，但它必须入栈，否则改了不置脏。
+class CanvasLoopCommand : public QUndoCommand {
+  public:
+    CanvasLoopCommand(CanvasScene* scene, bool before, bool after, const QString& text);
+    void undo() override;
+    void redo() override;
+    QString LogDetail(bool reverse) const;
+
+  private:
+    CanvasScene* m_scene = nullptr;
+    bool m_before = false;
+    bool m_after = false;
 };

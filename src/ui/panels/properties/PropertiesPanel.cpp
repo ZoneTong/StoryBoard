@@ -13,6 +13,7 @@
 #include "scene/CanvasScene.h"
 #include "scene/Commands.h"
 #include "ui/dialogs/ImagePickerDialog.h"
+#include "ui/panels/properties/PropertiesPanelAnimationCard.h"
 #include "ui/panels/properties/PropertiesPanelArrangeCard.h"
 #include "ui/panels/properties/PropertiesPanelColorsCard.h"
 #include "ui/panels/properties/PropertiesPanelContentCard.h"
@@ -77,6 +78,10 @@ PropertiesPanel::PropertiesPanel(CanvasScene* scene, QWidget* parent) : QWidget(
     // 行首用小图标标注用途（描边 / 填充 / 边框 / 透明度 / 圆角 / 图层 / 顺序）。
     // 选中的操作行（复制/删除/旋转、对齐、合并图元、分组）统一放在卡片底部；
     // 后加的文字 / 图片内容行与样式行排在「图层与高度」行下方。
+    // 动画卡排在最上：进动画模式时编辑组隐藏，只留播放区 / 三属性行 / 帧列表。
+    m_animationCard = new PropertiesPanelAnimationCard(scene, content);
+    layout->addWidget(m_animationCard);
+
     m_selectionCard = new PropertiesPanelSelectionCard(content);
     m_selectionCard->setObjectName(QStringLiteral("ItemSelectionRowsCard"));
 
@@ -182,7 +187,7 @@ PropertiesPanel::PropertiesPanel(CanvasScene* scene, QWidget* parent) : QWidget(
         }
         Refresh();
     });
-    connect(m_identityCard, &PropertiesPanelIdentityCard::remarkChosen, this, &PropertiesPanel::ApplyItemRemark);
+    connect(m_identityCard, &PropertiesPanelIdentityCard::RemarkChosen, this, &PropertiesPanel::ApplyItemRemark);
     connect(m_identityCard, &PropertiesPanelIdentityCard::ContainerUnbindChosen, this,
             &PropertiesPanel::ApplyTextContainerUnbind);
     connect(m_geometryCard, &PropertiesPanelGeometryCard::geometryChosen, this, &PropertiesPanel::ApplyItemPlacement);
@@ -205,6 +210,9 @@ void PropertiesPanel::SetScene(CanvasScene* scene)
         }
     }
     m_scene = scene;
+    if (m_animationCard) {
+        m_animationCard->SetScene(scene);
+    }
     ConnectScene();
     Refresh();
 }
@@ -218,6 +226,8 @@ void PropertiesPanel::ConnectScene()
     connect(m_scene, &CanvasScene::contentChanged, this, &PropertiesPanel::ScheduleRefresh);
     // 模式切换会改写一批动作的可用状态，操作栏要跟着重算显隐。
     connect(m_scene, &CanvasScene::modeChanged, this, &PropertiesPanel::ScheduleRefresh);
+    // 打帧 / 删帧 / 撤销 / 循环开关：动画卡与入口显隐都要重算。
+    connect(m_scene, &CanvasScene::AnimationChanged, this, &PropertiesPanel::ScheduleRefresh);
     if (m_scene->UndoStack()) {
         // 撤销 / 重做后卡片里的数值也要回到图元的真实状态。
         connect(m_scene->UndoStack(), &QUndoStack::indexChanged, this, &PropertiesPanel::ScheduleRefresh);
@@ -456,10 +466,35 @@ void PropertiesPanel::Refresh()
     m_valueCard->Refresh(shapes, strokes, items);
     m_arrangeCard->Refresh(!SelectedItems().isEmpty());
 
+    RefreshAnimationSection();
+
     m_refreshing = false;
     if (m_refreshPending) {
         m_refreshPending = false;
         ScheduleRefresh();
+    }
+}
+
+void PropertiesPanel::RefreshAnimationSection()
+{
+    if (!m_animationCard) {
+        return;
+    }
+    const bool animationMode = m_scene && m_scene->mode() == ToolMode::ANIMATION;
+    const bool hasAnimation = m_scene && m_scene->HasAnimation();
+    // 动画模式必显（无动画时是 0s 形态，打帧按钮必须在那儿）；离开模式按 hasAnimation。
+    m_animationCard->setVisible(animationMode || hasAnimation);
+    m_animationCard->Refresh();
+    if (!animationMode) {
+        return;
+    }
+    // 编辑组逐行隐藏：不套容器，PreferredWidth 仍按直接子项扫描、capRows 照常收口。
+    QLayout* layout = m_contentWidget->layout();
+    for (int index = 0; index < layout->count(); ++index) {
+        QWidget* row = layout->itemAt(index)->widget();
+        if (row && row != m_animationCard) {
+            row->setVisible(false);
+        }
     }
 }
 

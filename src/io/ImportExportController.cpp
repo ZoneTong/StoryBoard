@@ -1,5 +1,6 @@
 #include "io/ImportExportController.h"
 
+#include "app/AnimationPlaybackService.h"
 #include "app/CanvasSession.h"
 #include "app/CanvasTabsController.h"
 #include "app/DocumentController.h"
@@ -45,6 +46,10 @@ ImportExportController::ImportExportController(MainWindow* window) : m_window(wi
 
 void ImportExportController::ExportCanvas()
 {
+    // 导出永远写撰写态：推进中/暂停都先停止（导出是唯一会顺手停播的只读例外）。
+    if (m_window->Animation()) {
+        m_window->Animation()->Stop();
+    }
     m_window->m_view->FinishCurrentStroke();
     QString startDirectory = m_window->m_settings.lastExportDir;
     if (startDirectory.isEmpty()) {

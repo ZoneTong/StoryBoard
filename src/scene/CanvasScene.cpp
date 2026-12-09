@@ -278,8 +278,7 @@ void CanvasScene::SetUndoStack(QUndoStack* stack)
         // 撤销/重做只恢复被编辑的图元；绑定箭头与容器文字是派生位置，
         // 每次栈位置变化后按当前几何重算，避免停在旧位置。
         connect(m_undoStack, &QUndoStack::indexChanged, this, [this](int index) {
-            SyncArrowBindings();
-            SyncContainerTexts();
+            SyncDerivedGeometry();
             const int previous = m_lastUndoIndex;
             m_lastUndoIndex = index;
             if (index == previous || !m_undoStack) {
@@ -328,14 +327,33 @@ void CanvasScene::SetMode(ToolMode mode)
         return;
     }
 
-    if (m_mode == ToolMode::EDIT) {
+    if (m_mode == ToolMode::EDIT && mode != ToolMode::ANIMATION) {
+        // 离开编辑模式通常清空选中；但转进动画模式必须保留——动画卡的三属性行靠它。
         clearSelection();
     }
 
     m_mode = mode;
+    // 暂停态的可写性随模式变：动画模式 → 动画暂停（可写）；其它 → 预览暂停（只读）。
+    m_previewPaused = m_playbackActive && !m_playing && mode != ToolMode::ANIMATION;
     UpdateItemFlags();
     update();
     emit modeChanged(mode);
+}
+
+void CanvasScene::SetPlaybackRunning(bool run)
+{
+    m_playbackActive = true;
+    m_playing = run;
+    m_previewPaused = !run && m_mode != ToolMode::ANIMATION;
+    UpdateItemFlags();
+}
+
+void CanvasScene::LeavePlayback()
+{
+    m_playbackActive = false;
+    m_playing = false;
+    m_previewPaused = false;
+    UpdateItemFlags();
 }
 
 void CanvasScene::ResetDocument()

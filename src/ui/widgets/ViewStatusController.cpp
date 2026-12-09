@@ -64,6 +64,10 @@ void ViewStatusController::UpdateModeUi()
                                                           "all item properties live in the edit panel · "
                                                           "Space / middle button to pan the view"));
             break;
+        case ToolMode::ANIMATION:
+            // 只报模式名：本版不新增提示词条，动画模式的引导放在动画卡与状态栏提示里。
+            m_window->m_hintLabel->setText(ToolModeName(mode));
+            break;
         }
     }
 

@@ -36,7 +36,7 @@ class PropertiesPanelIdentityCard : public QWidget {
     void ContainerUnbindChosen();
     void LockChosen(bool locked);
     void LinkChosen(const QString& link);
-    void remarkChosen(const QString& remark);
+    void RemarkChosen(const QString& remark);
 
   private:
     QWidget* m_typeRow = nullptr;

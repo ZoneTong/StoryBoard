@@ -25,7 +25,7 @@ class CanvasScene;
 class CanvasSession;
 class CanvasTabsController;
 class AutoSaveService;
-class AutoSaveService;
+class AnimationPlaybackService;
 class CanvasView;
 class CanvasItem;
 class CustomShapePanel;
@@ -100,6 +100,13 @@ class MainWindow : public QMainWindow {
     bool CurrentCanvasDirty() const;
     CanvasTabsController* Tabs() const { return m_tabs.get(); }
     AutoSaveService* AutoSave() const { return m_autoSave.get(); }
+    AnimationPlaybackService* Animation() const { return m_animation.get(); }
+    bool IsAnimationMode() const;
+    // 进 / 出动画编辑保持态：A 动作与自检共用同一入口。
+    void ToggleAnimationMode();
+    void ExitAnimationMode();
+    // 动画模式 / 推进中 / 预览暂停：创建类与整理类动作要挡（它们会 push 到插值姿态上）。
+    bool BlocksCanvasEdit() const;
 
     // 多画布：会话切换时把四件套重绑到新会话，并刷新依赖当前文档的界面。
     void AttachSession(CanvasSession* session);
@@ -154,6 +161,10 @@ class MainWindow : public QMainWindow {
     void ShowAbout();
     void ShowShortcuts();
     void SetToolMode(ToolMode mode);
+    // A：进入 / 退出动画编辑保持态（进模式不推进时钟）。
+    // 画布视图的 Esc 分层转到这里（视图不持有播放服务）。
+    void PausePlaybackIfAny();
+    void StopPlaybackIfAny();
     void UpdateTitle();
     void UpdateStatusBar();
     void UpdateModeUi();
@@ -287,6 +298,9 @@ class MainWindow : public QMainWindow {
     QAction* m_viewModeAct = nullptr;
     QAction* m_brushModeAct = nullptr;
     QAction* m_editModeAct = nullptr;
+    // 动画模式与播放/暂停：单字母 A 与空格。
+    QAction* m_animationModeAct = nullptr;
+    QAction* m_playPauseAct = nullptr;
     // 插入菜单里的“插入文字…”：不占模式位，触发即在光标处开内联输入。
     QAction* m_insertTextAct = nullptr;
     // 函数图元入口：插入菜单、主工具栏与全屏浮动条共用这一份动作（含快捷键）。
@@ -365,6 +379,9 @@ class MainWindow : public QMainWindow {
     std::unique_ptr<FullScreenController> m_fullScreen;
     std::unique_ptr<CanvasTabsController> m_tabs;
     std::unique_ptr<AutoSaveService> m_autoSave;
+    std::unique_ptr<AnimationPlaybackService> m_animation;
+    // 进动画模式前的 ToolMode：退出时回到这里。
+    ToolMode m_modeBeforeAnimation = ToolMode::EDIT;
 
     QLabel* m_hintLabel = nullptr;
     QLabel* m_modeBadge = nullptr;

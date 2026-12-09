@@ -1,0 +1,484 @@
+#include "ui/panels/properties/PropertiesPanelAnimationCard.h"
+
+#include "items/CanvasItem.h"
+#include "items/lines/LineAbstractItem.h"
+#include "scene/AnimationDomain.h"
+#include "scene/CanvasScene.h"
+#include "scene/Commands.h"
+
+#include <QCheckBox>
+#include <QDoubleSpinBox>
+#include <QFormLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QListWidget>
+#include <QMenu>
+#include <QPushButton>
+#include <QSignalBlocker>
+#include <QSlider>
+#include <QToolButton>
+#include <QUndoStack>
+#include <QVBoxLayout>
+
+namespace {
+
+// 帧列表每行携带定位信息：uid + 属性 + 帧时刻，双击改缓动时据此回写。
+constexpr int FRAME_ROLE = Qt::UserRole + 1;
+
+bool IsBoundLine(const CanvasItem* item)
+{
+    const auto* line = dynamic_cast<const LineAbstractItem*>(item);
+    if (!line) {
+        return false;
+    }
+    return !line->StartBinding().isEmpty() || !line->EndBinding().isEmpty();
+}
+
+} // namespace
+
+PropertiesPanelAnimationCard::PropertiesPanelAnimationCard(CanvasScene* scene, QWidget* parent)
+    : QWidget(parent), m_scene(scene)
+{
+    setObjectName(QStringLiteral("AnimationCard"));
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(4);
+
+    auto* playback = new QHBoxLayout;
+    m_playPause = new QToolButton(this);
+    m_playPause->setText(tr("Play"));
+    m_stop = new QToolButton(this);
+    m_stop->setText(tr("Stop"));
+    m_loop = new QCheckBox(tr("Loop"), this);
+    m_timeLabel = new QLabel(this);
+    playback->addWidget(m_playPause);
+    playback->addWidget(m_stop);
+    playback->addWidget(m_loop);
+    playback->addStretch(1);
+    playback->addWidget(m_timeLabel);
+    layout->addLayout(playback);
+
+    // 滑杆恒为 0–60s：跟随末帧收缩会让"时长为 0"时出不了 0s，第二个关键帧永远打不出来。
+    m_slider = new QSlider(Qt::Horizontal, this);
+    m_slider->setRange(0, animation::MAX_FRAME_INDEX);
+    m_slider->setSingleStep(1);
+    m_slider->setPageStep(animation::FRAMES_PER_SECOND);
+    layout->addWidget(m_slider);
+
+    auto* form = new QFormLayout;
+    form->setContentsMargins(0, 0, 0, 0);
+    form->setSpacing(3);
+    auto makeSpin = [this](qreal minimum, qreal maximum) {
+        auto* spin = new QDoubleSpinBox(this);
+        spin->setRange(minimum, maximum);
+        spin->setDecimals(1);
+        return spin;
+    };
+    m_x = makeSpin(-1000000.0, 1000000.0);
+    m_y = makeSpin(-1000000.0, 1000000.0);
+    m_rotation = makeSpin(-360.0, 360.0);
+    m_opacity = makeSpin(0.0, 100.0);
+    m_opacity->setSuffix(QStringLiteral("%"));
+    form->addRow(tr("Position X"), m_x);
+    form->addRow(tr("Position Y"), m_y);
+    form->addRow(tr("Rotation"), m_rotation);
+    form->addRow(tr("Opacity"), m_opacity);
+    layout->addLayout(form);
+
+    auto* buttons = new QHBoxLayout;
+    m_addKey = new QPushButton(tr("Add keyframe"), this);
+    m_deleteKey = new QPushButton(tr("Delete keyframe"), this);
+    buttons->addWidget(m_addKey);
+    buttons->addWidget(m_deleteKey);
+    layout->addLayout(buttons);
+
+    m_frames = new QListWidget(this);
+    m_frames->setMaximumHeight(96);
+    // 单行可选中：方便看清当前要操作的是哪一帧；重复点同一行不会改轨道。
+    m_frames->setSelectionMode(QAbstractItemView::SingleSelection);
+    layout->addWidget(m_frames);
+
+    connect(m_playPause, &QToolButton::clicked, this, &PropertiesPanelAnimationCard::PlayPauseRequested);
+    connect(m_stop, &QToolButton::clicked, this, &PropertiesPanelAnimationCard::StopRequested);
+    connect(m_addKey, &QPushButton::clicked, this, &PropertiesPanelAnimationCard::AddKeyframe);
+    connect(m_deleteKey, &QPushButton::clicked, this, &PropertiesPanelAnimationCard::DeleteKeyframeAtSlider);
+    connect(m_loop, &QCheckBox::toggled, this, &PropertiesPanelAnimationCard::OnLoopToggled);
+    // 双击帧行切换该帧缓动：linear ↔ smooth。缓动只能改已存在的帧，不新建。
+    connect(m_frames, &QListWidget::itemDoubleClicked, this, &PropertiesPanelAnimationCard::ToggleEasingAt);
+    // 单击帧行 = 跳到该帧；右键 = 最小粒度操作（不必先把滑杆挪过去）。
+    connect(m_frames, &QListWidget::itemClicked, this, &PropertiesPanelAnimationCard::SeekToFrameRow);
+    m_frames->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_frames, &QListWidget::customContextMenuRequested, this, &PropertiesPanelAnimationCard::ShowFrameMenu);
+    connect(m_slider, &QSlider::valueChanged, this, [this](int value) {
+        if (!m_refreshing) {
+            emit SeekRequested(static_cast<qreal>(value) / animation::FRAMES_PER_SECOND);
+        }
+    });
+    // 三个属性行走直改 setter：摆姿势不进撤销，只有打帧才入栈。
+    const auto apply = [this]() { ApplyProperties(); };
+    connect(m_x, &QDoubleSpinBox::editingFinished, this, apply);
+    connect(m_y, &QDoubleSpinBox::editingFinished, this, apply);
+    connect(m_rotation, &QDoubleSpinBox::editingFinished, this, apply);
+    connect(m_opacity, &QDoubleSpinBox::editingFinished, this, apply);
+    Refresh();
+}
+
+void PropertiesPanelAnimationCard::SetScene(CanvasScene* scene)
+{
+    m_scene = scene;
+    Refresh();
+}
+
+bool PropertiesPanelAnimationCard::IsReadOnly() const
+{
+    // 预览暂停（非动画模式的暂停）是只读态：卡上三属性行、打帧、循环一并禁用。
+    return m_scene && m_scene->IsPreviewPaused();
+}
+
+void PropertiesPanelAnimationCard::ApplyProperties()
+{
+    if (!m_scene || m_refreshing || IsReadOnly() || (m_scene && m_scene->IsPlaying())) {
+        return;
+    }
+    const QList<CanvasItem*> items = m_scene->SelectedCanvasItems();
+    for (CanvasItem* item : items) {
+        item->setPos(m_x->value(), m_y->value());
+        item->SetDisplayRotationAngle(m_rotation->value());
+        item->SetItemOpacity(m_opacity->value() / 100.0);
+    }
+}
+
+void PropertiesPanelAnimationCard::AddKeyframe()
+{
+    if (!m_scene || IsReadOnly() || m_scene->IsPlaying()) {
+        return;
+    }
+    QUndoStack* undo = m_scene->UndoStack();
+    const QList<CanvasItem*> items = m_scene->SelectedCanvasItems();
+    const qreal t = m_scene->AnimationTime();
+    const bool macro = items.size() > 1;
+    if (macro && undo) {
+        undo->beginMacro(tr("Add keyframe"));
+    }
+    for (CanvasItem* item : items) {
+        const animation::Clip before = item->Animation();
+        animation::Clip after = before;
+        bool changed = false;
+        if (!IsBoundLine(item)) {
+            changed |= animation::SetFrame(after.pos, t, item->pos(), animation::Easing::SMOOTH);
+        }
+        changed |= animation::SetFrame(after.rotation, t, item->DisplayRotationAngle(), animation::Easing::SMOOTH);
+        changed |= animation::SetFrame(after.opacity, t, item->ItemOpacity(), animation::Easing::SMOOTH);
+        if (!changed || !undo) {
+            continue;
+        }
+        undo->push(new ItemAnimationCommand(m_scene, item, before, after, tr("Add keyframe")));
+    }
+    if (macro && undo) {
+        undo->endMacro();
+    }
+    Refresh();
+}
+
+void PropertiesPanelAnimationCard::DeleteKeyframeAtSlider()
+{
+    if (!m_scene || IsReadOnly() || m_scene->IsPlaying()) {
+        return;
+    }
+    QUndoStack* undo = m_scene->UndoStack();
+    const QList<CanvasItem*> items = m_scene->SelectedCanvasItems();
+    const qreal t = m_scene->AnimationTime();
+    const bool macro = items.size() > 1;
+    if (macro && undo) {
+        undo->beginMacro(tr("Delete keyframe"));
+    }
+    for (CanvasItem* item : items) {
+        const animation::Clip before = item->Animation();
+        animation::Clip after = before;
+        bool changed = animation::RemoveFrame(after.pos, t);
+        changed = animation::RemoveFrame(after.rotation, t) || changed;
+        changed = animation::RemoveFrame(after.opacity, t) || changed;
+        if (!changed || !undo) {
+            continue;
+        }
+        undo->push(new ItemAnimationCommand(m_scene, item, before, after, tr("Delete keyframe")));
+    }
+    if (macro && undo) {
+        undo->endMacro();
+    }
+    Refresh();
+    if (!m_scene->HasAnimation()) {
+        emit AnimationCleared();
+    }
+}
+
+CanvasItem* PropertiesPanelAnimationCard::ItemByUid(const QString& uid) const
+{
+    if (!m_scene) {
+        return nullptr;
+    }
+    const QList<CanvasItem*> items = m_scene->SelectedCanvasItems();
+    for (CanvasItem* item : items) {
+        if (item->Uid() == uid) {
+            return item;
+        }
+    }
+    return nullptr;
+}
+
+void PropertiesPanelAnimationCard::SeekToFrameRow(QListWidgetItem* row)
+{
+    if (!row) {
+        return;
+    }
+    const QVariantList key = row->data(FRAME_ROLE).toList();
+    if (key.size() != 3) {
+        return;
+    }
+    // 只挪滑杆，不动轨道：播放态下等同 seek，编辑态下等同 scrub。
+    emit SeekRequested(animation::FrameTime(animation::FrameIndex(key.at(2).toDouble())));
+    m_frames->setCurrentItem(row);
+}
+
+void PropertiesPanelAnimationCard::DeleteFrameRow(QListWidgetItem* row)
+{
+    if (!row || !m_scene || IsReadOnly() || m_scene->IsPlaying()) {
+        return;
+    }
+    const QVariantList key = row->data(FRAME_ROLE).toList();
+    if (key.size() != 3) {
+        return;
+    }
+    CanvasItem* target = ItemByUid(key.at(0).toString());
+    if (!target) {
+        return;
+    }
+    const animation::Prop prop = static_cast<animation::Prop>(key.at(1).toInt());
+    const qreal t = key.at(2).toDouble();
+    const animation::Clip before = target->Animation();
+    animation::Clip after = before;
+    bool changed = false;
+    switch (prop) {
+    case animation::Prop::POS:
+        changed = animation::RemoveFrame(after.pos, t);
+        break;
+    case animation::Prop::ROTATION:
+        changed = animation::RemoveFrame(after.rotation, t);
+        break;
+    case animation::Prop::OPACITY:
+        changed = animation::RemoveFrame(after.opacity, t);
+        break;
+    }
+    if (!changed) {
+        return;
+    }
+    if (QUndoStack* undo = m_scene->UndoStack()) {
+        undo->push(new ItemAnimationCommand(m_scene, target, before, after, tr("Delete keyframe")));
+    } else {
+        target->SetAnimation(after);
+    }
+    Refresh();
+    if (!m_scene->HasAnimation()) {
+        emit AnimationCleared();
+    }
+}
+
+void PropertiesPanelAnimationCard::ShowFrameMenu(const QPoint& position)
+{
+    QListWidgetItem* row = m_frames->itemAt(position);
+    if (!row) {
+        return;
+    }
+    const bool locked = IsReadOnly() || (m_scene && m_scene->IsPlaying());
+    QMenu menu(this);
+    QAction* seek = menu.addAction(tr("Go to this keyframe"));
+    QAction* easing = menu.addAction(tr("Toggle easing"));
+    menu.addSeparator();
+    QAction* remove = menu.addAction(tr("Delete this keyframe"));
+    easing->setEnabled(!locked);
+    remove->setEnabled(!locked);
+    QAction* chosen = menu.exec(m_frames->viewport()->mapToGlobal(position));
+    if (chosen == seek) {
+        SeekToFrameRow(row);
+    } else if (chosen == easing) {
+        ToggleEasingAt(row);
+    } else if (chosen == remove) {
+        DeleteFrameRow(row);
+    }
+}
+
+void PropertiesPanelAnimationCard::ToggleEasingAt(QListWidgetItem* row)
+{
+    if (!m_scene || !row || IsReadOnly() || m_scene->IsPlaying()) {
+        return;
+    }
+    const QVariantList key = row->data(FRAME_ROLE).toList();
+    if (key.size() != 3) {
+        return;
+    }
+    CanvasItem* target = nullptr;
+    const QList<CanvasItem*> items = m_scene->SelectedCanvasItems();
+    for (CanvasItem* item : items) {
+        if (item->Uid() == key.at(0).toString()) {
+            target = item;
+            break;
+        }
+    }
+    const animation::Prop prop = static_cast<animation::Prop>(key.at(1).toInt());
+    const qreal t = key.at(2).toDouble();
+    if (!target) {
+        return;
+    }
+
+    // 先找出这一帧的当前缓动；找不到就直接返回，双击不会凭空造帧。
+    animation::Easing current = animation::Easing::LINEAR;
+    bool found = false;
+    if (prop == animation::Prop::POS) {
+        for (const animation::PosFrame& frame : target->Animation().pos) {
+            if (animation::FrameIndex(frame.t) == animation::FrameIndex(t)) {
+                current = frame.easing;
+                found = true;
+                break;
+            }
+        }
+    } else {
+        const QList<animation::NumFrame>& track =
+            prop == animation::Prop::ROTATION ? target->Animation().rotation : target->Animation().opacity;
+        for (const animation::NumFrame& frame : track) {
+            if (animation::FrameIndex(frame.t) == animation::FrameIndex(t)) {
+                current = frame.easing;
+                found = true;
+                break;
+            }
+        }
+    }
+    if (!found) {
+        return;
+    }
+
+    const animation::Clip before = target->Animation();
+    animation::Clip after = before;
+    const animation::Easing next =
+        current == animation::Easing::SMOOTH ? animation::Easing::LINEAR : animation::Easing::SMOOTH;
+    // 值原样写回，只换缓动；SetFrame 对同帧同值会判"无变化"，所以这里绕开它直接改。
+    if (prop == animation::Prop::POS) {
+        for (animation::PosFrame& frame : after.pos) {
+            if (animation::FrameIndex(frame.t) == animation::FrameIndex(t)) {
+                frame.easing = next;
+            }
+        }
+    } else {
+        QList<animation::NumFrame>& track = prop == animation::Prop::ROTATION ? after.rotation : after.opacity;
+        for (animation::NumFrame& frame : track) {
+            if (animation::FrameIndex(frame.t) == animation::FrameIndex(t)) {
+                frame.easing = next;
+            }
+        }
+    }
+
+    if (QUndoStack* undo = m_scene->UndoStack()) {
+        undo->push(new ItemAnimationCommand(m_scene, target, before, after, tr("Change easing")));
+    } else {
+        target->SetAnimation(after);
+    }
+    Refresh();
+}
+
+void PropertiesPanelAnimationCard::OnLoopToggled(bool on)
+{
+    if (!m_scene || m_refreshing) {
+        return;
+    }
+    if (m_scene->AnimationLoop() == on) {
+        return;
+    }
+    // 循环开关是画布级配置，也必须入撤销栈：否则改了不置脏，自动保存可能不写。
+    if (QUndoStack* undo = m_scene->UndoStack()) {
+        undo->push(new CanvasLoopCommand(m_scene, m_scene->AnimationLoop(), on, tr("Loop animation")));
+    } else {
+        m_scene->SetAnimationLoop(on);
+    }
+}
+
+void PropertiesPanelAnimationCard::Refresh()
+{
+    if (!m_scene) {
+        return;
+    }
+    m_refreshing = true;
+    const bool hasAnimation = m_scene->HasAnimation();
+    const qreal end = m_scene->AnimationEndTime();
+    const qreal t = m_scene->AnimationTime();
+    const bool playing = m_scene->IsPlaying();
+    const bool readOnly = IsReadOnly();
+    const bool animating = m_scene->mode() == ToolMode::ANIMATION;
+    const bool hasSelection = !m_scene->SelectedCanvasItems().isEmpty();
+
+    m_playPause->setText(playing ? tr("Pause") : tr("Play"));
+    m_playPause->setEnabled(hasAnimation && end > 0.0 && !readOnly);
+    m_stop->setEnabled(hasAnimation);
+    {
+        const QSignalBlocker blocker(m_loop);
+        m_loop->setChecked(m_scene->AnimationLoop());
+    }
+    m_loop->setEnabled(!playing && !readOnly);
+
+    {
+        const QSignalBlocker blocker(m_slider);
+        m_slider->setValue(animation::FrameIndex(t));
+    }
+    m_slider->setEnabled(true);
+    m_timeLabel->setText(QStringLiteral("%1s / %2s").arg(t, 0, 'f', 2).arg(end, 0, 'f', 2));
+
+    const QList<CanvasItem*> items = m_scene->SelectedCanvasItems();
+    CanvasItem* source = items.isEmpty() ? nullptr : items.first();
+    const bool rowsEnabled = source && animating && !playing && !readOnly;
+    for (QDoubleSpinBox* spin : {m_x, m_y, m_rotation, m_opacity}) {
+        spin->setEnabled(rowsEnabled);
+    }
+    if (source) {
+        const QSignalBlocker bx(m_x);
+        const QSignalBlocker by(m_y);
+        const QSignalBlocker br(m_rotation);
+        const QSignalBlocker bo(m_opacity);
+        m_x->setValue(source->pos().x());
+        m_y->setValue(source->pos().y());
+        m_rotation->setValue(source->DisplayRotationAngle());
+        m_opacity->setValue(source->ItemOpacity() * 100.0);
+    }
+
+    m_addKey->setEnabled(hasSelection && animating && !playing && !readOnly);
+    m_deleteKey->setEnabled(hasSelection && animating && !playing && !readOnly);
+
+    m_frames->clear();
+    for (CanvasItem* item : items) {
+        const animation::Clip& clip = item->Animation();
+        for (const animation::PosFrame& frame : clip.pos) {
+            auto* row =
+                new QListWidgetItem(QStringLiteral("%1  pos  %2s  %3")
+                                        .arg(item->Name())
+                                        .arg(frame.t, 0, 'f', 3)
+                                        .arg(frame.easing == animation::Easing::SMOOTH ? QStringLiteral("smooth")
+                                                                                       : QStringLiteral("linear")));
+            row->setData(FRAME_ROLE, QVariantList{item->Uid(), static_cast<int>(animation::Prop::POS), frame.t});
+            m_frames->addItem(row);
+        }
+        for (const animation::NumFrame& frame : clip.rotation) {
+            auto* row = new QListWidgetItem(QStringLiteral("%1  rotation  %2s  %3")
+                                                .arg(item->Name())
+                                                .arg(frame.t, 0, 'f', 3)
+                                                .arg(frame.v, 0, 'f', 1));
+            row->setData(FRAME_ROLE, QVariantList{item->Uid(), static_cast<int>(animation::Prop::ROTATION), frame.t});
+            m_frames->addItem(row);
+        }
+        for (const animation::NumFrame& frame : clip.opacity) {
+            auto* row = new QListWidgetItem(QStringLiteral("%1  opacity  %2s  %3")
+                                                .arg(item->Name())
+                                                .arg(frame.t, 0, 'f', 3)
+                                                .arg(frame.v, 0, 'f', 2));
+            row->setData(FRAME_ROLE, QVariantList{item->Uid(), static_cast<int>(animation::Prop::OPACITY), frame.t});
+            m_frames->addItem(row);
+        }
+    }
+    m_refreshing = false;
+}

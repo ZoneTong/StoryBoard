@@ -396,9 +396,11 @@ void DockPanelController::UpdatePropertiesPanelDockVisibility()
     if (!m_propertiesDock->isFloating()) {
         return;
     }
+    // 没选中但有动画（放映前最常见）时动画卡仍要可见；动画模式下必显。
     const bool hasSelection = !m_window->Scene()->SelectedCanvasItems().isEmpty();
-    if (m_propertiesDock->isVisible() != hasSelection) {
-        m_propertiesDock->setVisible(hasSelection);
+    const bool visible = hasSelection || m_window->Scene()->HasAnimation() || m_window->IsAnimationMode();
+    if (m_propertiesDock->isVisible() != visible) {
+        m_propertiesDock->setVisible(visible);
     }
 }
 

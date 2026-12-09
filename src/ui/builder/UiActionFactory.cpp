@@ -1,5 +1,6 @@
 #include "ui/builder/UiActionFactory.h"
 
+#include "app/AnimationPlaybackService.h"
 #include "app/CanvasSession.h"
 #include "app/CanvasTabsController.h"
 #include "canvas/CanvasView.h"
@@ -128,6 +129,9 @@ void UiActionFactory::Build()
         if (!m_window->m_scene) {
             return;
         }
+        if (m_window->BlocksCanvasEdit()) {
+            return;
+        }
         const int duplicated = m_window->m_scene->DuplicateSelectedItems();
         if (duplicated > 0) {
             m_window->statusBar()->showMessage(MainWindow::tr("Duplicated %n Item(s)", nullptr, duplicated), 3000);
@@ -158,6 +162,9 @@ void UiActionFactory::Build()
         if (!m_window->m_scene) {
             return;
         }
+        if (m_window->BlocksCanvasEdit()) {
+            return;
+        }
         const int grouped = m_window->m_scene->GroupSelectedItems();
         if (grouped > 0) {
             m_window->statusBar()->showMessage(MainWindow::tr("Grouped %n Item(s)", nullptr, grouped), 3000);
@@ -173,6 +180,9 @@ void UiActionFactory::Build()
     m_window->m_ungroupAct->setEnabled(false);
     QObject::connect(m_window->m_ungroupAct, &QAction::triggered, m_window, [this]() {
         if (!m_window->m_scene) {
+            return;
+        }
+        if (m_window->BlocksCanvasEdit()) {
             return;
         }
         const int ungrouped = m_window->m_scene->UngroupSelectedItems();
@@ -239,6 +249,24 @@ void UiActionFactory::Build()
     m_window->m_modeGroup->addAction(m_window->m_viewModeAct);
     m_window->m_modeGroup->addAction(m_window->m_editModeAct);
     m_window->m_modeGroup->addAction(m_window->m_brushModeAct);
+    // 动画模式与播放/暂停：单字母 A、空格。空格平移已删除，同一物理键不再按画布有无动画变义。
+    m_window->m_animationModeAct = new QAction(MainWindow::tr("Animation mode"), m_window);
+    m_window->m_animationModeAct->setObjectName(QStringLiteral("AnimationModeAction"));
+    m_window->m_animationModeAct->setShortcut(QKeySequence(QStringLiteral("A")));
+    m_window->m_animationModeAct->setStatusTip(
+        MainWindow::tr("Animation mode: keyframe the selected item's position, rotation and opacity (A)"));
+    m_window->m_playPauseAct = new QAction(MainWindow::tr("Play / Pause"), m_window);
+    m_window->m_playPauseAct->setObjectName(QStringLiteral("PlayPauseAction"));
+    m_window->m_playPauseAct->setShortcut(QKeySequence(Qt::Key_Space));
+    m_window->m_playPauseAct->setStatusTip(MainWindow::tr("Play or pause the canvas animation (Space)"));
+
+    QObject::connect(m_window->m_animationModeAct, &QAction::triggered, m_window, &MainWindow::ToggleAnimationMode);
+    QObject::connect(m_window->m_playPauseAct, &QAction::triggered, m_window, [this]() {
+        if (m_window->Animation()) {
+            m_window->Animation()->TogglePlayPause();
+        }
+    });
+
     m_window->m_viewModeAct->setData(static_cast<int>(ToolMode::VIEW));
     m_window->m_brushModeAct->setData(static_cast<int>(ToolMode::BRUSH));
     m_window->m_editModeAct->setData(static_cast<int>(ToolMode::EDIT));

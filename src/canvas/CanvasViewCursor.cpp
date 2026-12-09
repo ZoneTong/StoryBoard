@@ -57,5 +57,9 @@ void CanvasViewCursor::Refresh(ToolMode mode, bool panning)
     case ToolMode::EDIT:
         m_view->viewport()->setCursor(Qt::ArrowCursor);
         break;
+    case ToolMode::ANIMATION:
+        // 停一下：动画模式不做画布级指针区分，保留箭头即可。
+        m_view->viewport()->setCursor(Qt::ArrowCursor);
+        break;
     }
 }

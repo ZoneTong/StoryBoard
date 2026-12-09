@@ -1,9 +1,11 @@
 #include "app/FullScreenController.h"
 
+#include "app/AnimationPlaybackService.h"
 #include "app/CanvasTabsController.h"
 #include "app/DockPanelController.h"
 #include "app/FullScreenBar.h"
 #include "canvas/CanvasView.h"
+#include "scene/CanvasScene.h"
 #include "ui/mainwindow/MainWindow.h"
 #include "ui/mainwindow/MainWindowInsertController.h"
 
@@ -103,9 +105,27 @@ void FullScreenController::Enter()
     if (m_window->m_tabs) {
         m_window->m_tabs->SetTabBarVisible(false);
     }
+    // 只改布局、不改播放状态：不在播放态才从头播，推进中继续、暂停保持。
+    if (m_window->m_animation && m_window->m_scene && m_window->m_scene->HasAnimation() &&
+        !m_window->m_scene->IsPlaybackActive()) {
+        m_window->m_animation->Play();
+    }
     m_window->showFullScreen();
     if (!m_bar) {
         m_bar = std::make_unique<FullScreenBar>(m_window);
+        // 时刻/状态变化只刷新画布名上的进度，不动播放本身。
+        if (m_window->Animation()) {
+            QObject::connect(m_window->Animation(), &AnimationPlaybackService::TimeChanged, m_bar.get(), [this](qreal) {
+                if (m_bar && m_bar->isVisible()) {
+                    m_bar->SyncCanvasName();
+                }
+            });
+            QObject::connect(m_window->Animation(), &AnimationPlaybackService::StateChanged, m_bar.get(), [this]() {
+                if (m_bar && m_bar->isVisible()) {
+                    m_bar->SyncCanvasName();
+                }
+            });
+        }
     }
     m_bar->SyncFromWindow();
     PlaceBar();
@@ -135,6 +155,10 @@ void FullScreenController::Exit()
     }
     // 先落状态再动窗口：showNormal 会触发 WindowStateChange，避免从兜底路径再进来一次。
     m_active = false;
+    // 退出全屏 = 暂停在当前时刻（暂停态可写/只读由 ToolMode 决定），不还原、不弹回第一帧。
+    if (m_window->m_animation) {
+        m_window->m_animation->Pause();
+    }
     UnregisterActionShortcuts();
     if (m_bar) {
         m_bar->hide();
@@ -173,6 +197,10 @@ void FullScreenController::HandleWindowStateChange()
     }
     // 被窗口管理器踢出全屏：界面已经回到普通窗口，只还原被隐藏的控件，别再 showNormal。
     m_active = false;
+    // 退出全屏 = 暂停在当前时刻（暂停态可写/只读由 ToolMode 决定），不还原、不弹回第一帧。
+    if (m_window->m_animation) {
+        m_window->m_animation->Pause();
+    }
     UnregisterActionShortcuts();
     if (m_bar) {
         m_bar->hide();

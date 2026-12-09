@@ -832,10 +832,43 @@ void CanvasItem::SetPropertyValues(const QMap<PropertyKey, QVariant>& values)
 
 QJsonObject CanvasItem::BaseJson() const
 {
+    // 文件里一律写静止姿态：有轨道的属性 = 该轨道 Eval(0)；无轨道、但当前在播放态或动画模式
+    // = 进入时的快照值；其余 = live 值。这样保存后画面不跳，也与退出模式后的内存一致。
+    QPointF outPos = pos();
+    qreal outRotation = m_rotation;
+    qreal outOpacity = m_itemOpacity;
+
+    const CanvasScene* host = qobject_cast<const CanvasScene*>(scene());
+    const bool poseOverridden = host && host->IsPoseOverridden();
+    animation::PlaybackPose snapshot;
+    const bool hasSnapshot = poseOverridden && host->PlaybackPoseFor(this, &snapshot);
+
+    if (m_animation.HasTrack(animation::Prop::POS)) {
+        outPos = animation::EvalPos(m_animation.pos, 0.0);
+    } else if (hasSnapshot) {
+        outPos = snapshot.pos;
+    }
+
+    // 写回的是 JSON 的 rotation 键（底层旋转角）；直线这类显示角含几何方向分量，
+    // 所以要保留「底层角 - 显示角」的差值，不能把显示角直接当旋转角写。
+    qreal staticDisplay = DisplayRotationAngle();
+    if (m_animation.HasTrack(animation::Prop::ROTATION)) {
+        staticDisplay = animation::EvalNum(m_animation.rotation, 0.0);
+    } else if (hasSnapshot) {
+        staticDisplay = snapshot.rotation;
+    }
+    outRotation = m_rotation - (DisplayRotationAngle() - staticDisplay);
+
+    if (m_animation.HasTrack(animation::Prop::OPACITY)) {
+        outOpacity = animation::EvalNum(m_animation.opacity, 0.0);
+    } else if (hasSnapshot) {
+        outOpacity = snapshot.opacity;
+    }
+
     QJsonObject json;
     json.insert(QStringLiteral("kind"), Kind());
-    json.insert(QStringLiteral("x"), pos().x());
-    json.insert(QStringLiteral("y"), pos().y());
+    json.insert(QStringLiteral("x"), outPos.x());
+    json.insert(QStringLiteral("y"), outPos.y());
     json.insert(QStringLiteral("w"), m_size.width());
     json.insert(QStringLiteral("h"), m_size.height());
     json.insert(QStringLiteral("layer"), m_layerId);
@@ -843,12 +876,15 @@ QJsonObject CanvasItem::BaseJson() const
     if (m_groupId > 0) {
         json.insert(QStringLiteral("group"), m_groupId);
     }
-    if (!qFuzzyIsNull(m_rotation)) {
-        json.insert(QStringLiteral("rotation"), m_rotation);
+    if (!qFuzzyIsNull(outRotation)) {
+        json.insert(QStringLiteral("rotation"), outRotation);
     }
     // 透明度现在对所有图元生效，和几何一样写进 baseJson；1.0 不落键。
-    if (!qFuzzyCompare(m_itemOpacity, 1.0)) {
-        json.insert(QStringLiteral("opacity"), m_itemOpacity);
+    if (!qFuzzyCompare(outOpacity, 1.0)) {
+        json.insert(QStringLiteral("opacity"), outOpacity);
+    }
+    if (!m_animation.IsEmpty()) {
+        json.insert(QStringLiteral("anim"), animation::ToJson(m_animation));
     }
     if (m_flipX) {
         json.insert(QStringLiteral("flipX"), true);
@@ -897,4 +933,5 @@ void CanvasItem::ApplyBaseJson(const QJsonObject& json)
     SetLink(json.value(QStringLiteral("link")).toString());
     SetLocked(json.value(QStringLiteral("locked")).toBool(false));
     SetUid(json.value(QStringLiteral("uid")).toString());
+    SetAnimation(animation::FromJson(json.value(QStringLiteral("anim")).toObject()));
 }

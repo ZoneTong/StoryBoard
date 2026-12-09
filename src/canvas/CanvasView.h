@@ -82,6 +82,10 @@ class CanvasView : public QGraphicsView {
     void zoomChanged(qreal zoom);
     void modeChanged(ToolMode mode);
     void statusMessage(const QString& message);
+    // 播放态的 Esc 分层交给主窗口：视图不持有播放服务。
+    void PlaybackPauseRequested();
+    void PlaybackStopRequested();
+    void AnimationModeExitRequested();
 
   protected:
     void paintEvent(QPaintEvent* event) override;
@@ -110,7 +114,6 @@ class CanvasView : public QGraphicsView {
     CanvasScene* m_scene = nullptr;
     ToolMode m_mode = ToolMode::VIEW;
     QColor m_canvasColor = QColor(43, 47, 54);
-    bool m_spaceDown = false;
     // 空白处起手的框选：记下起点，松手时按图元实际外框补一次「整框包含」判定。
     // Qt 自带判定用的是含描边与手柄的 shape()，框线贴着图形时会被判为没框全。
     bool m_bandCandidate = false;
