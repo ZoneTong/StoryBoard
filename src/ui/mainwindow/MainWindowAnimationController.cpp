@@ -29,7 +29,8 @@ void MainWindow::ConnectAnimationCard()
         // 拖到关键帧刻度就该立刻呈现该帧姿态：这里再显式应用一次（幂等），
         // 不依赖服务内部"播放态或动画模式"的判定。
         if (m_scene && m_scene->mode() == ToolMode::ANIMATION) {
-            m_scene->ApplyPoseAt(t);
+            // 没在播放时越过末帧不钳制：这一刻以后没有帧，画面就停在刚摆的位置。
+            m_scene->ApplyPoseAt(t, !m_animation->IsPlaying());
         }
     });
     connect(card, &PropertiesPanelAnimationCard::KeyframeAdded, this, [this](qreal t) {
@@ -127,7 +128,8 @@ void MainWindow::ToggleAnimationMode()
     // 不切模式以外的事：不推进时钟、不清选中、不 FitAll。
     m_view->SetMode(ToolMode::ANIMATION);
     if (m_scene->HasAnimation()) {
-        m_scene->ApplyPoseAt(t);
+        // 进模式时同样不把"末帧之后"的图元拽回末帧：让它停在用户上次摆的位置。
+        m_scene->ApplyPoseAt(t, true);
     }
     UpdateModeUi();
     UpdateActions();

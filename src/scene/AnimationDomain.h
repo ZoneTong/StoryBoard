@@ -85,6 +85,8 @@ struct PlaybackPose {
 };
 
 // 把时刻 t 的轨道取值写进图元；没有轨道的属性不写，size 永不写。
-void ApplyPoseAt(CanvasItem* item, const Clip& clip, qreal t);
+// holdPastLast：t 超过该属性末帧时不再钳制到末帧值，保留图元当前位置
+// （编辑态刚摆好的姿势不该被"末帧"拽回去；播放态仍按末帧钳制）。
+void ApplyPoseAt(CanvasItem* item, const Clip& clip, qreal t, bool holdPastLast = false);
 
 } // namespace animation

@@ -129,8 +129,9 @@ void AnimationPlaybackService::SetTime(qreal t)
     const qreal clamped = qBound(0.0, t, animation::MAX_DURATION_SECONDS);
     scene->SetAnimationTime(clamped);
     // 只有播放态或动画模式才改画面：撰写态拖滑杆不该动图元。
+    // 没在跑时（编辑态 scrub）越过末帧不再钳制，保留刚摆好的位置；播放中仍按末帧钳制。
     if (scene->IsPlaybackActive() || scene->mode() == ToolMode::ANIMATION) {
-        scene->ApplyPoseAt(clamped);
+        scene->ApplyPoseAt(clamped, !scene->IsPlaying());
     }
     emit TimeChanged(clamped);
 }

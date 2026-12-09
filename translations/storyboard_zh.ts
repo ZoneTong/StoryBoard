@@ -3934,6 +3934,9 @@ Recover them now?</source>
     <message>
         <source>Current time in seconds: type a value and press Enter to jump there</source>
         <translation>当前时刻（秒）：输入数值后回车跳到该位置</translation>
+    </message>    <message>
+        <source>Animation length: %1s</source>
+        <translation>动画时长：%1s</translation>
     </message>
     <message>
         <source>Add keyframe</source>

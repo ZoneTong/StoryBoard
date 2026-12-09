@@ -371,18 +371,20 @@ void PlaybackPose::ApplyTo(CanvasItem* item) const
     item->SetItemOpacity(opacity);
 }
 
-void ApplyPoseAt(CanvasItem* item, const Clip& clip, qreal t)
+void ApplyPoseAt(CanvasItem* item, const Clip& clip, qreal t, bool holdPastLast)
 {
     if (!item) {
         return;
     }
-    if (clip.HasTrack(Prop::POS)) {
+    // 超过该属性末帧时，是一条"再无帧可看"的尾巴：holdPastLast 下不写，保留图元当前位置；
+    // 播放态仍按末帧钳制，否则播到末尾会跳回摆姿势前的样子。
+    if (clip.HasTrack(Prop::POS) && !(holdPastLast && t > clip.pos.last().t)) {
         item->setPos(EvalPos(clip.pos, t));
     }
-    if (clip.HasTrack(Prop::ROTATION)) {
+    if (clip.HasTrack(Prop::ROTATION) && !(holdPastLast && t > clip.rotation.last().t)) {
         item->SetDisplayRotationAngle(EvalNum(clip.rotation, t));
     }
-    if (clip.HasTrack(Prop::OPACITY)) {
+    if (clip.HasTrack(Prop::OPACITY) && !(holdPastLast && t > clip.opacity.last().t)) {
         item->SetItemOpacity(qBound(0.0, EvalNum(clip.opacity, t), 1.0));
     }
 }

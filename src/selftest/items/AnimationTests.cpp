@@ -423,6 +423,18 @@ void selftest::RunAnimationTests(Context& ctx)
                       QStringLiteral("Seeking to a keyframe in animation mode shows that keyframe's pose"),
                       QStringLiteral("x=%1 y=%2").arg(solo->pos().x()).arg(solo->pos().y()));
 
+            // 末帧之后再微调：这一刻以后没有帧，图元不该被拽回末帧位置。
+            solo->setPos(77.0, 33.0);
+            modeWindow.Animation()->SetTime(1.5);
+            ctx.Check(qAbs(solo->pos().x() - 77.0) < 0.001 && qAbs(solo->pos().y() - 33.0) < 0.001,
+                      QStringLiteral("Past the last keyframe the posed position is held, not snapped back"),
+                      QStringLiteral("x=%1 y=%2").arg(solo->pos().x()).arg(solo->pos().y()));
+            // 回到有帧的区间内仍要按轨道写回，hold 只作用于尾巴。
+            modeWindow.Animation()->SetTime(0.5);
+            ctx.Check(qAbs(solo->pos().x() - 60.0) < 0.001,
+                      QStringLiteral("Back inside the range the pose follows the track again"),
+                      QStringLiteral("x=%1").arg(solo->pos().x()));
+
             solo->setPos(200.0, 0.0);
             modeWindow.ToggleAnimationMode();
             ctx.Check(modeView->mode() == ToolMode::EDIT, QStringLiteral("A leaves animation mode"));

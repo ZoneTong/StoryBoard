@@ -36,12 +36,12 @@ QList<CanvasItem*> CanvasScene::AnimatedItems() const
     return animated;
 }
 
-void CanvasScene::ApplyPoseAt(qreal t)
+void CanvasScene::ApplyPoseAt(qreal t, bool holdPastLast)
 {
     // 只遍历带轨道的图元：无轨道图元整场播放都不被写。
     const QList<CanvasItem*> animated = AnimatedItems();
     for (CanvasItem* item : animated) {
-        animation::ApplyPoseAt(item, item->Animation(), t);
+        animation::ApplyPoseAt(item, item->Animation(), t, holdPastLast);
     }
 }
 

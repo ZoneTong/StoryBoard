@@ -58,7 +58,8 @@ class CanvasScene : public QGraphicsScene {
     // 求值集合 = 带轨道的图元；播放 tick / scrub 只碰它们。
     QList<CanvasItem*> AnimatedItems() const;
     // 把时刻 t 的轨道取值写进全部带轨道的图元（单一求值口）。
-    void ApplyPoseAt(qreal t);
+    // holdPastLast 透传给逐图元求值：超过末帧的属性不再钳制，保留用户刚摆的位置。
+    void ApplyPoseAt(qreal t, bool holdPastLast = false);
     // 四项快照：进入播放态/动画模式时抓，停止时按属性逐项还原。
     void CapturePlaybackPoses(const QList<CanvasItem*>& items);
     // 选中集合：进入播放态时记下，停止 / 动画暂停时按它恢复显示。

@@ -121,6 +121,8 @@ PropertiesPanelAnimationCard::PropertiesPanelAnimationCard(CanvasScene* scene, Q
         }
         UpdateTimeDisplay();
     });
+    // 量程自己续长（拖到临近末尾）时也要把总秒数刷过来，不必等下一次 Refresh。
+    connect(m_slider, &QSlider::rangeChanged, this, [this](int, int) { UpdateTimeDisplay(); });
     // 读数框回车/失焦 = 用户手输了一个时刻：挪滑杆到该位置（valueChanged 会带出 SeekRequested）。
     connect(m_timeEdit, &QLineEdit::editingFinished, this, [this]() {
         bool ok = false;
@@ -195,7 +197,10 @@ void PropertiesPanelAnimationCard::UpdateTimeDisplay()
         const QSignalBlocker blocker(m_timeEdit);
         m_timeEdit->setText(QString::number(t, 'f', 2));
     }
-    m_timeTotal->setText(QStringLiteral("/ %1s").arg(end, 0, 'f', 2));
+    // 总秒数跟着滑杆长度走：量程续长时这里同步变，读数与轨长永远对得上。
+    m_timeTotal->setText(QStringLiteral("/ %1s").arg(animation::FrameTime(m_slider->maximum()), 0, 'f', 2));
+    // 动画时长不占版面，但别丢掉：悬停就能看到。
+    m_timeTotal->setToolTip(tr("Animation length: %1s").arg(end, 0, 'f', 2));
 }
 
 void PropertiesPanelAnimationCard::SyncSliderMarkers()
