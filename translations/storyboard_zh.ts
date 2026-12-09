@@ -3908,6 +3908,14 @@ Recover them now?</source>
         <source>Read-only here: switch to Animation mode (A) to edit keyframes</source>
         <translation>此处只读：切到动画模式（A）才能改关键帧</translation>
     </message>
+    <message>
+        <source>Keyframe at %1s · animation is %2s long · Space to play</source>
+        <translation>已在 %1s 打帧 · 动画时长 %2s · 空格播放</translation>
+    </message>
+    <message>
+        <source>Keyframe at %1s · only one time so far: drag the slider and add a second one</source>
+        <translation>已在 %1s 打帧 · 目前只有一个时刻：拖滑杆换个时间再打一帧</translation>
+    </message>
 
     <message>
         <source>%1 - %2[*] - StoryBoard</source>

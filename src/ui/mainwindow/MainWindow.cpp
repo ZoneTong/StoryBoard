@@ -91,6 +91,24 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
             connect(card, &PropertiesPanelAnimationCard::StopRequested, this, [this]() { m_animation->Stop(); });
             connect(card, &PropertiesPanelAnimationCard::SeekRequested, this,
                     [this](qreal t) { m_animation->SetTime(t); });
+            connect(card, &PropertiesPanelAnimationCard::KeyframeAdded, this, [this](qreal t) {
+                if (!m_scene) {
+                    return;
+                }
+                const qreal end = m_scene->AnimationEndTime();
+                if (end > 0.0) {
+                    statusBar()->showMessage(tr("Keyframe at %1s · animation is %2s long · Space to play")
+                                                 .arg(t, 0, 'f', 2)
+                                                 .arg(end, 0, 'f', 2),
+                                             4000);
+                } else {
+                    // 只有一个时刻时长为 0，播放不会有任何位移：这时必须把下一步说出来。
+                    statusBar()->showMessage(
+                        tr("Keyframe at %1s · only one time so far: drag the slider and add a second one")
+                            .arg(t, 0, 'f', 2),
+                        6000);
+                }
+            });
             connect(card, &PropertiesPanelAnimationCard::AnimationCleared, this, [this]() {
                 if (m_animation) {
                     m_animation->Stop();

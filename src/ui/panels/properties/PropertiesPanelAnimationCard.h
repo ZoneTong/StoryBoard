@@ -27,6 +27,8 @@ class PropertiesPanelAnimationCard : public QWidget {
     void StopRequested();
     void SeekRequested(qreal t);
     void AnimationCleared();
+    // 打完一帧后播报时刻：让"加了却没反应"变成看得见的一句话（时长仍为 0 时也说得清）。
+    void KeyframeAdded(qreal t);
 
   private:
     void ApplyProperties();

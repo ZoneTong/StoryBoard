@@ -190,7 +190,10 @@ void PropertiesPanelAnimationCard::AddKeyframe()
     if (macro && undo) {
         undo->endMacro();
     }
+    // 打帧不动当前时刻：滑杆停在用户选的位置，下一帧从这里继续拖，不会被弹回 0。
+    m_scene->SetAnimationTime(t);
     Refresh();
+    emit KeyframeAdded(t);
 }
 
 void PropertiesPanelAnimationCard::DeleteKeyframeAtSlider()
