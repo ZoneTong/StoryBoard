@@ -487,9 +487,8 @@ void PropertiesPanel::RefreshAnimationSection()
         return;
     }
     const bool animationMode = m_scene && m_scene->mode() == ToolMode::ANIMATION;
-    const bool hasAnimation = m_scene && m_scene->HasAnimation();
-    // 动画模式必显（无动画时是 0s 形态，打帧按钮必须在那儿）；离开模式按 hasAnimation。
-    m_animationCard->setVisible(animationMode || hasAnimation);
+    // 编辑模式一律不显示动画属性：动画卡（含播放按钮）只在动画模式出现，跟普通属性不会同屏。
+    m_animationCard->setVisible(animationMode);
     m_animationCard->Refresh();
     if (!animationMode) {
         return;

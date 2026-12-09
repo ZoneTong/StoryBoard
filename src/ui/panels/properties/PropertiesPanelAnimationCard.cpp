@@ -5,12 +5,14 @@
 #include "scene/AnimationDomain.h"
 #include "scene/CanvasScene.h"
 #include "scene/Commands.h"
+#include "ui/widgets/AnimationTimeSlider.h"
 
 #include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
 #include <QPushButton>
@@ -50,21 +52,21 @@ PropertiesPanelAnimationCard::PropertiesPanelAnimationCard(CanvasScene* scene, Q
     m_stop = new QToolButton(this);
     m_stop->setText(tr("Stop"));
     m_loop = new QCheckBox(tr("Loop"), this);
-    m_timeLabel = new QLabel(this);
+    m_timeEdit = new QLineEdit(this);
+    m_timeEdit->setFixedWidth(56);
+    m_timeEdit->setAlignment(Qt::AlignRight);
+    m_timeEdit->setToolTip(tr("Current time in seconds: type a value and press Enter to jump there"));
+    m_timeTotal = new QLabel(this);
     playback->addWidget(m_playPause);
     playback->addWidget(m_stop);
     playback->addWidget(m_loop);
     playback->addStretch(1);
-    playback->addWidget(m_timeLabel);
+    playback->addWidget(m_timeEdit);
+    playback->addWidget(m_timeTotal);
     layout->addLayout(playback);
 
-    m_modeHint = new QLabel(tr("Read-only here: switch to Animation mode (A) to edit keyframes"), this);
-    m_modeHint->setWordWrap(true);
-    m_modeHint->setVisible(false);
-    layout->addWidget(m_modeHint);
-
     // 滑杆恒为 0–60s：跟随末帧收缩会让"时长为 0"时出不了 0s，第二个关键帧永远打不出来。
-    m_slider = new QSlider(Qt::Horizontal, this);
+    m_slider = new AnimationTimeSlider(this);
     m_slider->setRange(0, animation::MAX_FRAME_INDEX);
     m_slider->setSingleStep(1);
     m_slider->setPageStep(animation::FRAMES_PER_SECOND);
@@ -118,7 +120,18 @@ PropertiesPanelAnimationCard::PropertiesPanelAnimationCard(CanvasScene* scene, Q
         if (!m_refreshing) {
             emit SeekRequested(static_cast<qreal>(value) / animation::FRAMES_PER_SECOND);
         }
-        UpdateTimeLabel();
+        UpdateTimeDisplay();
+    });
+    // 读数框回车/失焦 = 用户手输了一个时刻：挪滑杆到该位置（valueChanged 会带出 SeekRequested）。
+    connect(m_timeEdit, &QLineEdit::editingFinished, this, [this]() {
+        bool ok = false;
+        const qreal seconds = m_timeEdit->text().trimmed().toDouble(&ok);
+        if (ok) {
+            const int frame = qBound(0, animation::FrameIndex(seconds), m_slider->maximum());
+            m_slider->setValue(frame);
+            emit SeekRequested(animation::FrameTime(frame));
+        }
+        UpdateTimeDisplay();
     });
     // 三个属性行走直改 setter：摆姿势不进撤销，只有打帧才入栈。
     const auto apply = [this]() { ApplyProperties(); };
@@ -154,11 +167,36 @@ void PropertiesPanelAnimationCard::ApplyProperties()
     }
 }
 
-void PropertiesPanelAnimationCard::UpdateTimeLabel()
+void PropertiesPanelAnimationCard::UpdateTimeDisplay()
 {
-    const qreal t = static_cast<qreal>(m_slider->value()) / animation::FRAMES_PER_SECOND;
+    const qreal t = animation::FrameTime(m_slider->value());
     const qreal end = m_scene ? m_scene->AnimationEndTime() : 0.0;
-    m_timeLabel->setText(QStringLiteral("%1s / %2s").arg(t, 0, 'f', 2).arg(end, 0, 'f', 2));
+    // 编辑中不抢用户输入：只有没焦点时才把读数刷成滑杆值。
+    if (!m_timeEdit->hasFocus()) {
+        const QSignalBlocker blocker(m_timeEdit);
+        m_timeEdit->setText(QString::number(t, 'f', 2));
+    }
+    m_timeTotal->setText(QStringLiteral("/ %1s").arg(end, 0, 'f', 2));
+}
+
+void PropertiesPanelAnimationCard::SyncSliderMarkers()
+{
+    QList<qreal> times;
+    if (m_scene) {
+        for (const CanvasItem* item : m_scene->SelectedCanvasItems()) {
+            const animation::Clip& clip = item->Animation();
+            for (const animation::PosFrame& frame : clip.pos) {
+                times.append(frame.t);
+            }
+            for (const animation::NumFrame& frame : clip.rotation) {
+                times.append(frame.t);
+            }
+            for (const animation::NumFrame& frame : clip.opacity) {
+                times.append(frame.t);
+            }
+        }
+    }
+    m_slider->SetMarkers(times);
 }
 
 void PropertiesPanelAnimationCard::AddKeyframe()
@@ -199,6 +237,7 @@ void PropertiesPanelAnimationCard::AddKeyframe()
     }
     // 打帧不动当前时刻：滑杆停在用户选的位置，下一帧从这里继续拖，不会被弹回 0。
     m_scene->SetAnimationTime(t);
+    m_scene->ClearPoseEdited();
     Refresh();
     emit KeyframeAdded(t);
 }
@@ -453,11 +492,14 @@ void PropertiesPanelAnimationCard::Refresh()
         m_slider->setValue(animation::FrameIndex(t));
     }
     m_slider->setEnabled(true);
-    UpdateTimeLabel();
+    UpdateTimeDisplay();
+    // 刻度和吸附跟着选中图元的帧走：没有选中就没有刻度。
+    SyncSliderMarkers();
 
     const QList<CanvasItem*> items = m_scene->SelectedCanvasItems();
     CanvasItem* source = items.isEmpty() ? nullptr : items.first();
-    const bool rowsEnabled = source && animating && !playing && !readOnly;
+    // 三属性行只对单图元开放：多选时"设成同一个 X/Y"会把图元摞到一起，宁可禁用。
+    const bool rowsEnabled = source && items.size() == 1 && animating && !playing && !readOnly;
     for (QDoubleSpinBox* spin : {m_x, m_y, m_rotation, m_opacity}) {
         spin->setEnabled(rowsEnabled);
     }
@@ -474,8 +516,6 @@ void PropertiesPanelAnimationCard::Refresh()
 
     m_addKey->setEnabled(hasSelection && animating && !playing && !readOnly);
     m_deleteKey->setEnabled(hasSelection && animating && !playing && !readOnly);
-    // 只读提示只在"有动画但没在动画模式"时出现：撰写态下这张卡看得到，改不了。
-    m_modeHint->setVisible(hasAnimation && !animating);
 
     m_frames->clear();
     for (CanvasItem* item : items) {

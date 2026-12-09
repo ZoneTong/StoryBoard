@@ -50,6 +50,26 @@ void ImportExportController::ExportCanvas()
     if (m_window->Animation()) {
         m_window->Animation()->Stop();
     }
+    // 停在动画模式的某一帧时，图元位置就是那一帧的姿态；导出要按 Eval(0) 摆回撰写态，
+    // 再用守卫在任意分支返回时摆回原帧，屏幕上不会跳走。
+    struct PoseGuard {
+        CanvasScene* scene = nullptr;
+        qreal resumeTime = 0.0;
+        bool active = false;
+        ~PoseGuard()
+        {
+            if (active && scene) {
+                scene->ApplyPoseAt(resumeTime);
+            }
+        }
+    };
+    PoseGuard pose;
+    if (m_window->IsAnimationMode() && m_window->m_scene && m_window->m_scene->HasAnimation()) {
+        pose.scene = m_window->m_scene;
+        pose.resumeTime = pose.scene->AnimationTime();
+        pose.active = true;
+        pose.scene->ApplyPoseAt(0.0);
+    }
     m_window->m_view->FinishCurrentStroke();
     QString startDirectory = m_window->m_settings.lastExportDir;
     if (startDirectory.isEmpty()) {

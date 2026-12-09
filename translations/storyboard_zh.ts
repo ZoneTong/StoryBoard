@@ -3897,16 +3897,16 @@ Recover them now?</source>
         <translation>先选中图元再打关键帧</translation>
     </message>
     <message>
-        <source>Nothing to play yet: keyframes at two different times are required</source>
-        <translation>还没有可播放的内容：需要在两个不同时刻各打一帧</translation>
-    </message>
-    <message>
         <source>Animation mode: drag the time slider, change the pose, then click Add keyframe</source>
         <translation>动画模式：先拖时间滑杆，改好姿态，再点「添加关键帧」</translation>
     </message>
     <message>
-        <source>Read-only here: switch to Animation mode (A) to edit keyframes</source>
-        <translation>此处只读：切到动画模式（A）才能改关键帧</translation>
+        <source>Stop playback before switching to animation mode</source>
+        <translation>先停止播放再切到动画模式</translation>
+    </message>
+    <message>
+        <source>Unkeyed pose changes were reverted when leaving animation mode</source>
+        <translation>退出动画模式时已还原没打帧的姿态改动</translation>
     </message>
     <message>
         <source>Keyframe at %1s · animation is %2s long · Space to play</source>
@@ -3927,7 +3927,18 @@ Recover them now?</source>
     </message>
 </context>
 <context>
+    <name>AnimationPlaybackService</name>
+    <message>
+        <source>Nothing to play yet: keyframes at two different times are required</source>
+        <translation>还没有可播放的内容：需要在两个不同时刻各打一帧</translation>
+    </message>
+</context>
+<context>
     <name>PropertiesPanelAnimationCard</name>
+    <message>
+        <source>Current time in seconds: type a value and press Enter to jump there</source>
+        <translation>当前时刻（秒）：输入数值后回车跳到该位置</translation>
+    </message>
     <message>
         <source>Add keyframe</source>
         <translation>添加关键帧</translation>

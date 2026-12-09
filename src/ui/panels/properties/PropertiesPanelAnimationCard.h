@@ -2,19 +2,21 @@
 
 #include <QWidget>
 
+class AnimationTimeSlider;
 class CanvasItem;
 class CanvasScene;
 class QCheckBox;
 class QDoubleSpinBox;
 class QLabel;
+class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
 class QPushButton;
-class QSlider;
 class QToolButton;
 
 // 动画卡：播放区 + 三属性行 + 时间滑杆 + 打帧/删帧 + 帧列表 + 循环开关。
 // 属性行走"直改 setter、不入栈"的口径；打帧/删帧才产生命令。
+// 这张卡只在动画模式出现：普通模式下连带播放按钮一起收掉，不与普通属性混排。
 class PropertiesPanelAnimationCard : public QWidget {
     Q_OBJECT
   public:
@@ -32,8 +34,10 @@ class PropertiesPanelAnimationCard : public QWidget {
 
   private:
     void ApplyProperties();
-    // 滑杆位置换算成秒写进标签：拖动时就必须跟着变，不能等下一次整卡刷新。
-    void UpdateTimeLabel();
+    // 滑杆位置换算成秒写进读数框：没在编辑时跟着滑杆走，编辑时让位给用户输入。
+    void UpdateTimeDisplay();
+    // 把当前选中图元的关键帧时刻交给滑杆画刻度、做吸附。
+    void SyncSliderMarkers();
     void AddKeyframe();
     void DeleteKeyframeAtSlider();
     void OnLoopToggled(bool on);
@@ -52,11 +56,11 @@ class PropertiesPanelAnimationCard : public QWidget {
 
     QToolButton* m_playPause = nullptr;
     QToolButton* m_stop = nullptr;
-    // 非动画模式下这张卡是只读的（只有播放可用），用一行小字说明去哪儿改帧。
-    QLabel* m_modeHint = nullptr;
     QCheckBox* m_loop = nullptr;
-    QLabel* m_timeLabel = nullptr;
-    QSlider* m_slider = nullptr;
+    // 当前秒数可直接改：回车后把滑杆挪到该位置，失焦则回到跟随滑杆的读数。
+    QLineEdit* m_timeEdit = nullptr;
+    QLabel* m_timeTotal = nullptr;
+    AnimationTimeSlider* m_slider = nullptr;
     QDoubleSpinBox* m_x = nullptr;
     QDoubleSpinBox* m_y = nullptr;
     QDoubleSpinBox* m_rotation = nullptr;

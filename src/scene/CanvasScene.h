@@ -74,6 +74,10 @@ class CanvasScene : public QGraphicsScene {
     void ClearPlaybackPoses();
     // 当前 live 值是否已被动画姿态覆盖（文件写出据此取快照）。
     bool IsPoseOverridden() const { return m_playbackActive || m_mode == ToolMode::ANIMATION; }
+    // 动画模式下摆过姿态但还没打帧：退出模式会把它还原，据此给一句提示。
+    bool PoseEdited() const { return m_poseEdited; }
+    void SetPoseEdited() { m_poseEdited = true; }
+    void ClearPoseEdited() { m_poseEdited = false; }
     bool AnimationLoop() const { return m_animationLoop; }
     // 当前滑杆时刻：打帧后对齐、undo 后回写都按它取值，不另存一份。
     qreal AnimationTime() const { return m_animationTime; }
@@ -460,6 +464,8 @@ class CanvasScene : public QGraphicsScene {
     // 画布级动画配置与播放期快照：快照按 uid 存四项（size 只记录不还原）。
     bool m_animationLoop = false;
     qreal m_animationTime = 0.0;
+    // 动画模式摆过姿态、还没打帧：退出时会被还原，用来给"白拖了"一句提示。
+    bool m_poseEdited = false;
     bool m_suspendDerivedSync = false;
     QHash<QString, animation::PlaybackPose> m_playbackPoses;
     QList<QPointer<CanvasItem>> m_playbackSelection;
