@@ -97,7 +97,10 @@ enum class IconId {
     // 走线方式：横纵轴折线，两端各一枚连接点。
     ROUTE,
     // 函数图元：坐标轴加一条公式曲线，和正弦曲线（波纹）图标区分。
-    FUNCTION
+    FUNCTION,
+    // 播放控制：实心三角与双竖条，只出现在工具栏的播放按钮上，随播放态互换。
+    PLAY,
+    PAUSE
 };
 
 namespace IconFactory {

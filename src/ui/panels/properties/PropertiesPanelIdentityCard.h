@@ -28,6 +28,10 @@ class PropertiesPanelIdentityCard : public QWidget {
 
     void Refresh(CanvasScene* scene, const QList<CanvasItem*>& items);
 
+    // 备注行从这里构造，但排布由属性面板决定（要排在几何属性之后），
+    // 所以取出这一行交给面板自己 addWidget；取出后本卡布局不再持有它。
+    QWidget* TakeRemarkRow();
+
   signals:
     void TypeChosen(const QString& kind);
     void nameChosen(const QString& name);

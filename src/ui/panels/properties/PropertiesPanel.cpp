@@ -131,6 +131,10 @@ PropertiesPanel::PropertiesPanel(CanvasScene* scene, QWidget* parent) : QWidget(
     m_geometryCard = new PropertiesPanelGeometryCard(content);
     m_geometryCard->setObjectName(QStringLiteral("ItemPlacementCard"));
     layout->addWidget(m_geometryCard);
+    // 备注排在其它属性之后：它归属身份卡，但这里取过来挂在几何（中心点 / 尺寸 / 旋转）之后。
+    if (QWidget* remarkRow = m_identityCard->TakeRemarkRow()) {
+        layout->addWidget(remarkRow);
+    }
 
     m_dynamicCard = new QWidget(content);
     m_dynamicCard->setObjectName(QStringLiteral("ItemDynamicPropertyCard"));

@@ -133,6 +133,29 @@ void DrawLink(QPainter& painter, IconId)
     painter.restore();
 }
 
+void DrawPlay(QPainter& painter, IconId)
+{
+    // 实心三角略微右移，视觉重心落在图标中心。
+    QPainterPath triangle;
+    triangle.moveTo(8.6, 5.4);
+    triangle.lineTo(19.2, 12.0);
+    triangle.lineTo(8.6, 18.6);
+    triangle.closeSubpath();
+    const QColor fillColor = painter.pen().color();
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(fillColor);
+    painter.drawPath(triangle);
+}
+
+void DrawPause(QPainter& painter, IconId)
+{
+    const QColor barColor = painter.pen().color();
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(barColor);
+    painter.drawRoundedRect(QRectF(7.6, 5.4, 3.4, 13.2), 1.0, 1.0);
+    painter.drawRoundedRect(QRectF(13.0, 5.4, 3.4, 13.2), 1.0, 1.0);
+}
+
 constexpr struct IconEntry {
     IconId id;
     void (*draw)(QPainter&, IconId);
@@ -141,6 +164,7 @@ constexpr struct IconEntry {
     {IconId::LINK, DrawLink},        {IconId::FULLSCREEN, DrawFullScreen},
     {IconId::LAYER_UP, DrawLayerUp}, {IconId::LAYER_DOWN, DrawLayerDown},
     {IconId::ORDER_UP, DrawOrderUp}, {IconId::ORDER_DOWN, DrawOrderDown},
+    {IconId::PLAY, DrawPlay},        {IconId::PAUSE, DrawPause},
 };
 
 } // namespace

@@ -234,6 +234,18 @@ PropertiesPanelIdentityCard::PropertiesPanelIdentityCard(QWidget* parent) : QWid
     });
 }
 
+QWidget* PropertiesPanelIdentityCard::TakeRemarkRow()
+{
+    // 备注行在这里构造，但要排在几何属性之后，所以由属性面板取走再挂到自己的布局里。
+    if (m_remarkRow == nullptr) {
+        return nullptr;
+    }
+    if (QLayout* rowLayout = m_remarkRow->parentWidget() ? m_remarkRow->parentWidget()->layout() : nullptr) {
+        rowLayout->removeWidget(m_remarkRow);
+    }
+    return m_remarkRow;
+}
+
 void PropertiesPanelIdentityCard::Refresh(CanvasScene* scene, const QList<CanvasItem*>& items)
 {
     m_scene = scene;

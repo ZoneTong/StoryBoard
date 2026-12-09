@@ -1,5 +1,6 @@
 #include "ui/builder/UiToolBarBuilder.h"
 
+#include "app/AnimationPlaybackService.h"
 #include "canvas/CanvasView.h"
 #include "items/geometry/ShapeMeta.h"
 #include "scene/CanvasScene.h"
@@ -97,6 +98,21 @@ void UiToolBarBuilder::CreateSmoothingToolbar(QToolBar* mainBar)
         m_window->m_settings.Save();
     });
     mainBar->addWidget(m_window->m_smoothingSpin);
+
+    // 播放按钮紧跟拟合容差：播放控制不常驻出错窗口，但放在手边比只靠空格更容易发现。
+    // 图标随播放态在 ▶ / ⏸ 之间切换，动作本身与空格、视图菜单共用同一个 QAction。
+    m_window->m_playPauseAct->setIcon(
+        IconFactory::Make(IconId::PLAY, QColor(58, 64, 80), MainWindow::TOOL_BAR_ICON_SIZE));
+    mainBar->addAction(m_window->m_playPauseAct);
+    if (AnimationPlaybackService* animation = m_window->Animation()) {
+        auto syncPlayIcon = [this]() {
+            const bool playing = m_window->Animation() && m_window->Animation()->IsPlaying();
+            m_window->m_playPauseAct->setIcon(IconFactory::Make(playing ? IconId::PAUSE : IconId::PLAY,
+                                                                QColor(58, 64, 80), MainWindow::TOOL_BAR_ICON_SIZE));
+        };
+        QObject::connect(animation, &AnimationPlaybackService::StateChanged, mainBar, syncPlayIcon);
+        syncPlayIcon();
+    }
 }
 
 void UiToolBarBuilder::CreateShapeToolbar(QToolBar* mainBar)
