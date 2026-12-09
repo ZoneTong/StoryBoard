@@ -7,6 +7,7 @@
 #include "ui/mainwindow/MainWindow.h"
 
 #include <QGraphicsItem>
+#include <QStatusBar>
 #include <QtMath>
 #include <algorithm>
 
@@ -60,7 +61,12 @@ void AnimationPlaybackService::Play()
     }
     const qreal end = scene->AnimationEndTime();
     if (end <= 0.0) {
-        // 时长 0：播放没有意义，入口本身置灰，这里只做兜底。
+        // 时长 0：没有可播的内容。入口不只在动画卡里，空格与工具栏按钮同样按得到，
+        // 静默返回会被当成"按钮坏了"，所以直接说清缺什么。
+        if (m_window) {
+            m_window->statusBar()->showMessage(tr("Nothing to play yet: keyframes at two different times are required"),
+                                               4000);
+        }
         return;
     }
     if (!scene->IsPlaybackActive()) {

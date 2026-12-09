@@ -3896,6 +3896,14 @@ Recover them now?</source>
         <source>Select an item before adding keyframes</source>
         <translation>先选中图元再打关键帧</translation>
     </message>
+    <message>
+        <source>Nothing to play yet: keyframes at two different times are required</source>
+        <translation>还没有可播放的内容：需要在两个不同时刻各打一帧</translation>
+    </message>
+    <message>
+        <source>Animation mode: drag the time slider, change the pose, then click Add keyframe</source>
+        <translation>动画模式：先拖时间滑杆，改好姿态，再点「添加关键帧」</translation>
+    </message>
 
     <message>
         <source>%1 - %2[*] - StoryBoard</source>

@@ -1,4 +1,5 @@
 #include "app/AnimationPlaybackService.h"
+#include "app/DockPanelController.h"
 #include "canvas/CanvasView.h"
 #include "scene/CanvasScene.h"
 #include "ui/mainwindow/MainWindow.h"
@@ -45,6 +46,10 @@ void MainWindow::ToggleAnimationMode()
     }
 
     m_modeBeforeAnimation = m_view->mode();
+    // 动画卡长在编辑面板里：面板被关掉时按 A 会像"什么都没发生"，进来之前先把它请回来。
+    if (m_docks && m_docks->PropertiesDock() && !m_docks->PropertiesDock()->isVisible()) {
+        m_docks->PropertiesDock()->setVisible(true);
+    }
     // 抓四项快照 + 记录选中 + 挂起派生同步；顺序在 PreparePoseOverride 内部保证。
     m_scene->PreparePoseOverride();
     qreal t = m_scene->AnimationTime();
@@ -61,6 +66,9 @@ void MainWindow::ToggleAnimationMode()
     UpdateStatusBar();
     UpdatePropertiesPanelDockVisibility();
     UpdateTitle();
+    // 入口在菜单里，但操作面在编辑面板里：进来先说清下一步做什么，否则空面板像没生效。
+    statusBar()->showMessage(tr("Animation mode: drag the time slider, change the pose, then click Add keyframe"),
+                             6000);
 }
 
 void MainWindow::PausePlaybackIfAny()
