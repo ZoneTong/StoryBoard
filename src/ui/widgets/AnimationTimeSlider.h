@@ -3,10 +3,11 @@
 #include <QList>
 #include <QSlider>
 
-// 动画时间滑杆：在普通滑杆上加三件动画专用的事——
+// 动画时间滑杆：在普通滑杆上加四件动画专用的事——
 // 1. 轨上画出关键帧刻度，一眼看出片子有几个时刻；
 // 2. 拖到刻度附近（6 像素）吸附到那一帧，手工对帧不用数像素；
-// 3. 左右键按 1 秒步进（Shift 收细到 1 帧），方便逐秒点检。
+// 3. 左右键按 1 秒步进（Shift 收细到 1 帧），方便逐秒点检；
+// 4. 长度默认 10 秒，拖到临近末尾就自动再续 5 秒，封顶 60 秒。
 class AnimationTimeSlider : public QSlider {
     Q_OBJECT
   public:
@@ -14,6 +15,8 @@ class AnimationTimeSlider : public QSlider {
 
     // 关键帧时刻（秒）。空表等于没有刻度，也不会吸附。
     void SetMarkers(const QList<qreal>& times);
+    // 让量程容得下这一帧：临近末尾就续长，绝不缩回去。
+    void EnsureSpanFor(int frame);
 
   protected:
     void paintEvent(QPaintEvent* event) override;

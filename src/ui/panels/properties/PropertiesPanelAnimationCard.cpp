@@ -67,7 +67,6 @@ PropertiesPanelAnimationCard::PropertiesPanelAnimationCard(CanvasScene* scene, Q
 
     // 滑杆恒为 0–60s：跟随末帧收缩会让"时长为 0"时出不了 0s，第二个关键帧永远打不出来。
     m_slider = new AnimationTimeSlider(this);
-    m_slider->setRange(0, animation::MAX_FRAME_INDEX);
     m_slider->setSingleStep(1);
     m_slider->setPageStep(animation::FRAMES_PER_SECOND);
     layout->addWidget(m_slider);
@@ -127,8 +126,8 @@ PropertiesPanelAnimationCard::PropertiesPanelAnimationCard(CanvasScene* scene, Q
         bool ok = false;
         const qreal seconds = m_timeEdit->text().trimmed().toDouble(&ok);
         if (ok) {
-            const int frame = qBound(0, animation::FrameIndex(seconds), m_slider->maximum());
-            m_slider->setValue(frame);
+            const int frame = qBound(0, animation::FrameIndex(seconds), animation::MAX_FRAME_INDEX);
+            SetSliderFrame(frame);
             emit SeekRequested(animation::FrameTime(frame));
         }
         UpdateTimeDisplay();
@@ -167,15 +166,23 @@ void PropertiesPanelAnimationCard::ApplyProperties()
     }
 }
 
+void PropertiesPanelAnimationCard::SetSliderFrame(int frame)
+{
+    // 先让量程容得下：播放、输读数、切页都可能把时间推到旧末尾之外。
+    m_slider->EnsureSpanFor(frame);
+    // 一律屏蔽信号：程序性挪指针不能回发 SeekRequested。
+    const QSignalBlocker blocker(m_slider);
+    m_slider->setValue(frame);
+}
+
 void PropertiesPanelAnimationCard::FollowPlayback(qreal t)
 {
     // 手指在滑杆上时让位给用户拖动，否则每帧都被时钟覆盖回去。
     if (m_slider->isSliderDown()) {
         return;
     }
-    // 指针跟着时钟走：这里的 setValue 必须屏蔽信号，否则会回发 SeekRequested 把播放拽回上一帧。
-    const QSignalBlocker blocker(m_slider);
-    m_slider->setValue(animation::FrameIndex(t));
+    // 指针跟着时钟走：SetSliderFrame 自带屏蔽，不会回发 SeekRequested 把播放拽回上一帧。
+    SetSliderFrame(animation::FrameIndex(t));
     UpdateTimeDisplay();
 }
 
@@ -499,10 +506,7 @@ void PropertiesPanelAnimationCard::Refresh()
     }
     m_loop->setEnabled(!playing && !readOnly);
 
-    {
-        const QSignalBlocker blocker(m_slider);
-        m_slider->setValue(animation::FrameIndex(t));
-    }
+    SetSliderFrame(animation::FrameIndex(t));
     m_slider->setEnabled(true);
     UpdateTimeDisplay();
     // 刻度和吸附跟着选中图元的帧走：没有选中就没有刻度。

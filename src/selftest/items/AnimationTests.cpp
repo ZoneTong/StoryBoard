@@ -10,6 +10,7 @@
 #include "selftest/core/SelfTestContext.h"
 #include "selftest/core/SelftestEntries.h"
 #include "ui/mainwindow/MainWindow.h"
+#include "ui/widgets/AnimationTimeSlider.h"
 
 #include <QJsonArray>
 #include <QJsonObject>
@@ -429,5 +430,21 @@ void selftest::RunAnimationTests(Context& ctx)
                       QStringLiteral("Leaving animation mode settles the posed item back"),
                       QStringLiteral("x=%1").arg(solo->pos().x()));
         }
+    }
+
+    // 二十二、时间滑杆的量程：默认 10 秒，临近末尾续 5 秒，封顶 60 秒。
+    {
+        AnimationTimeSlider slider;
+        ctx.Check(slider.maximum() == 10 * animation::FRAMES_PER_SECOND,
+                  QStringLiteral("The time slider starts at ten seconds"),
+                  QStringLiteral("max=%1").arg(slider.maximum()));
+        slider.EnsureSpanFor(slider.maximum() - 1);
+        ctx.Check(slider.maximum() == 15 * animation::FRAMES_PER_SECOND,
+                  QStringLiteral("Nearing the end extends the span by five seconds"),
+                  QStringLiteral("max=%1").arg(slider.maximum()));
+        slider.EnsureSpanFor(animation::MAX_FRAME_INDEX);
+        ctx.Check(slider.maximum() == animation::MAX_FRAME_INDEX,
+                  QStringLiteral("The span never grows past sixty seconds"),
+                  QStringLiteral("max=%1").arg(slider.maximum()));
     }
 }

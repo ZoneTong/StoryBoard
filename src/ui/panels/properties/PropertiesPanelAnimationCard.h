@@ -36,6 +36,8 @@ class PropertiesPanelAnimationCard : public QWidget {
 
   private:
     void ApplyProperties();
+    // 程序性挪指针的唯一入口：先扩量程、再屏蔽信号，避免回发 SeekRequested。
+    void SetSliderFrame(int frame);
     // 滑杆位置换算成秒写进读数框：没在编辑时跟着滑杆走，编辑时让位给用户输入。
     void UpdateTimeDisplay();
     // 把当前选中图元的关键帧时刻交给滑杆画刻度、做吸附。

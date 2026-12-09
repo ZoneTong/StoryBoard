@@ -13,12 +13,35 @@
 namespace {
 // 吸附半径：6 像素。换算成帧数后"靠近"就跳，够粘手又不至于抢走正常拖动。
 constexpr qreal SNAP_PIXELS = 6.0;
+// 量程：默认 10 秒，临近末尾续 5 秒，封顶 60 秒（由动画域统一钳制）。
+constexpr int DEFAULT_SPAN_SECONDS = 10;
+constexpr int SPAN_STEP_SECONDS = 5;
+// "临近末尾"取 1 秒：够早，手指还没顶到头量程就长了，拖动不会被打断。
+constexpr int GROW_THRESHOLD_SECONDS = 1;
 } // namespace
 
 AnimationTimeSlider::AnimationTimeSlider(QWidget* parent) : QSlider(Qt::Horizontal, parent)
 {
     // 要接键盘就得能拿焦点：左右键按 1 秒步进是这版点检动画的主要手段。
     setFocusPolicy(Qt::StrongFocus);
+    // 长度从 10 秒起，用到末尾再自己续，避免一上来就摆一条 60 秒的空轨。
+    setRange(0, DEFAULT_SPAN_SECONDS * animation::FRAMES_PER_SECOND);
+}
+
+void AnimationTimeSlider::EnsureSpanFor(int frame)
+{
+    const int threshold = GROW_THRESHOLD_SECONDS * animation::FRAMES_PER_SECOND;
+    if (frame < maximum() - threshold) {
+        return;
+    }
+    // 按 5 秒步长补齐，直到容得下目标帧：一次调用就要够得着，否则程序性 setValue 会被钳在旧末尾。
+    int grown = maximum();
+    while (frame >= grown - threshold && grown < animation::MAX_FRAME_INDEX) {
+        grown = qMin(grown + SPAN_STEP_SECONDS * animation::FRAMES_PER_SECOND, animation::MAX_FRAME_INDEX);
+    }
+    if (grown != maximum()) {
+        setMaximum(grown);
+    }
 }
 
 void AnimationTimeSlider::SetMarkers(const QList<qreal>& times)
@@ -108,7 +131,9 @@ void AnimationTimeSlider::mousePressEvent(QMouseEvent* event)
         return;
     }
     setSliderDown(true);
-    setValue(SnapFrame(FrameForPosition(event->pos().x())));
+    const int frame = SnapFrame(FrameForPosition(event->pos().x()));
+    EnsureSpanFor(frame);
+    setValue(frame);
     event->accept();
 }
 
@@ -118,7 +143,9 @@ void AnimationTimeSlider::mouseMoveEvent(QMouseEvent* event)
         QSlider::mouseMoveEvent(event);
         return;
     }
-    setValue(SnapFrame(FrameForPosition(event->pos().x())));
+    const int frame = SnapFrame(FrameForPosition(event->pos().x()));
+    EnsureSpanFor(frame);
+    setValue(frame);
     event->accept();
 }
 
@@ -142,7 +169,10 @@ void AnimationTimeSlider::keyPressEvent(QKeyEvent* event)
         return;
     }
     if (event->key() == Qt::Key_Right) {
-        setValue(value() + step);
+        // 向右走出当前量程时先把轨续长，否则最后一步会被钳在旧末尾。
+        const int next = value() + step;
+        EnsureSpanFor(next);
+        setValue(next);
         event->accept();
         return;
     }
