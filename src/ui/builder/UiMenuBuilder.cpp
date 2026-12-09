@@ -193,6 +193,9 @@ void UiMenuBuilder::BuildMenus()
     for (QAction* action : m_window->m_modeGroup->actions()) {
         viewMenu->addAction(action);
     }
+    // 动画模式不进互斥模式组（它不是第四个常驻工具），但入口要和模式按钮排在一起才找得到。
+    viewMenu->addAction(m_window->m_animationModeAct);
+    viewMenu->addAction(m_window->m_playPauseAct);
     viewMenu->addSeparator();
     viewMenu->addAction(m_window->m_fitAct);
     viewMenu->addAction(m_window->m_zoomInAct);

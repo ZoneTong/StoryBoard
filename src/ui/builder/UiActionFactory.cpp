@@ -253,6 +253,7 @@ void UiActionFactory::Build()
     m_window->m_animationModeAct = new QAction(MainWindow::tr("Animation mode"), m_window);
     m_window->m_animationModeAct->setObjectName(QStringLiteral("AnimationModeAction"));
     m_window->m_animationModeAct->setShortcut(QKeySequence(QStringLiteral("A")));
+    m_window->m_animationModeAct->setCheckable(true);
     m_window->m_animationModeAct->setStatusTip(
         MainWindow::tr("Animation mode: keyframe the selected item's position, rotation and opacity (A)"));
     m_window->m_playPauseAct = new QAction(MainWindow::tr("Play / Pause"), m_window);
@@ -262,10 +263,18 @@ void UiActionFactory::Build()
 
     QObject::connect(m_window->m_animationModeAct, &QAction::triggered, m_window, &MainWindow::ToggleAnimationMode);
     QObject::connect(m_window->m_playPauseAct, &QAction::triggered, m_window, [this]() {
+        if (!m_window->m_view || m_window->m_view->IsTextEditing()) {
+            return;
+        }
         if (m_window->Animation()) {
             m_window->Animation()->TogglePlayPause();
         }
     });
+
+    // 两个动作必须进窗口的 action 表，快捷键（A / 空格）才会真正生效：
+    // 只 new 出来、parent 设成窗口是不够的，QAction 没被 addAction 就没有 shortcut 上下文。
+    m_window->addAction(m_window->m_animationModeAct);
+    m_window->addAction(m_window->m_playPauseAct);
 
     m_window->m_viewModeAct->setData(static_cast<int>(ToolMode::VIEW));
     m_window->m_brushModeAct->setData(static_cast<int>(ToolMode::BRUSH));

@@ -41,6 +41,9 @@ void ViewStatusController::UpdateModeUi()
     m_window->m_viewModeAct->setChecked(mode == ToolMode::VIEW);
     m_window->m_brushModeAct->setChecked(mode == ToolMode::BRUSH);
     m_window->m_editModeAct->setChecked(mode == ToolMode::EDIT);
+    if (m_window->m_animationModeAct) {
+        m_window->m_animationModeAct->setChecked(mode == ToolMode::ANIMATION);
+    }
 
     if (m_window->m_modeBadge) {
         m_window->m_modeBadge->setText(ToolModeName(mode));

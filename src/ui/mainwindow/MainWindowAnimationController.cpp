@@ -24,6 +24,10 @@ void MainWindow::ToggleAnimationMode()
         return;
     }
     if (m_view->IsTextEditing()) {
+        // 动作是可勾选的：拒绝进入时要把勾选状态退回去，否则菜单里会留着假勾。
+        if (m_animationModeAct) {
+            m_animationModeAct->setChecked(false);
+        }
         return;
     }
     if (IsAnimationMode()) {
@@ -33,6 +37,9 @@ void MainWindow::ToggleAnimationMode()
 
     // 门槛只拦进入：真·空画布（无动画、无选中）不给进，否则进去是一块死面板。
     if (!m_scene->HasAnimation() && m_scene->selectedItems().isEmpty()) {
+        if (m_animationModeAct) {
+            m_animationModeAct->setChecked(false);
+        }
         statusBar()->showMessage(tr("Select an item before adding keyframes"), 3000);
         return;
     }
