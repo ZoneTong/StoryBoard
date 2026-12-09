@@ -232,6 +232,8 @@ void PropertiesPanel::ConnectScene()
     connect(m_scene, &CanvasScene::modeChanged, this, &PropertiesPanel::ScheduleRefresh);
     // 打帧 / 删帧 / 撤销 / 循环开关：动画卡与入口显隐都要重算。
     connect(m_scene, &CanvasScene::AnimationChanged, this, &PropertiesPanel::ScheduleRefresh);
+    // 动画模式拖动图元不入栈、不走 contentChanged：姿态信号单独接，X/Y 才会跟着手动。
+    connect(m_scene, &CanvasScene::PoseChanged, this, &PropertiesPanel::ScheduleRefresh);
     if (m_scene->UndoStack()) {
         // 撤销 / 重做后卡片里的数值也要回到图元的真实状态。
         connect(m_scene->UndoStack(), &QUndoStack::indexChanged, this, &PropertiesPanel::ScheduleRefresh);

@@ -398,6 +398,8 @@ class CanvasScene : public QGraphicsScene {
     void BindingHighlightChanged();
     // 动画轨道变化（打帧/删帧/撤销/循环开关）：动画卡据此刷新，入口显隐据此重算。
     void AnimationChanged();
+    // 动画模式下只摆姿态不入栈，因而不会走 contentChanged；属性面板靠这一条跟上拖动后的真实 X/Y。
+    void PoseChanged();
 
   protected:
     void drawBackground(QPainter* painter, const QRectF& rect) override;

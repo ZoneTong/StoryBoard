@@ -168,7 +168,14 @@ void PropertiesPanelAnimationCard::AddKeyframe()
     }
     QUndoStack* undo = m_scene->UndoStack();
     const QList<CanvasItem*> items = m_scene->SelectedCanvasItems();
-    const qreal t = m_scene->AnimationTime();
+    // 时刻以滑杆为准：它就是用户眼前那个秒数，场景时间万一没同步也不会打错位置。
+    const qreal t = animation::FrameTime(m_slider->value());
+    m_scene->SetAnimationTime(t);
+    if (items.isEmpty()) {
+        // 没有选中就没有打帧对象：用 -1 把"点了没反应"变成一句明确的提示。
+        emit KeyframeAdded(-1.0);
+        return;
+    }
     const bool macro = items.size() > 1;
     if (macro && undo) {
         undo->beginMacro(tr("Add keyframe"));
@@ -203,7 +210,9 @@ void PropertiesPanelAnimationCard::DeleteKeyframeAtSlider()
     }
     QUndoStack* undo = m_scene->UndoStack();
     const QList<CanvasItem*> items = m_scene->SelectedCanvasItems();
-    const qreal t = m_scene->AnimationTime();
+    // 删帧同样以滑杆为准：和打帧用同一个时刻口径，才不会"打的在 1s、删的是 0s"。
+    const qreal t = animation::FrameTime(m_slider->value());
+    m_scene->SetAnimationTime(t);
     const bool macro = items.size() > 1;
     if (macro && undo) {
         undo->beginMacro(tr("Delete keyframe"));

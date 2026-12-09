@@ -95,6 +95,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent)
                 if (!m_scene) {
                     return;
                 }
+                if (t < 0.0) {
+                    statusBar()->showMessage(tr("Select an item before adding keyframes"), 4000);
+                    return;
+                }
                 const qreal end = m_scene->AnimationEndTime();
                 if (end > 0.0) {
                     statusBar()->showMessage(tr("Keyframe at %1s · animation is %2s long · Space to play")

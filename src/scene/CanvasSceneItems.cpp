@@ -243,6 +243,8 @@ void CanvasScene::PushGeometry(const ItemPlacementList& before, const ItemPlacem
                 geometry.item->setPos(geometry.pos);
             }
         }
+        // 动画模式没有 undo 命令来通知面板，姿态本身就是结果：自己喊一声让 X/Y 跟上手指。
+        emit PoseChanged();
     } else if (m_undoStack) {
         auto* command = new GeometryCommand(this, filteredBefore, filteredAfter, text);
         if (!mergeId.isEmpty()) {
@@ -283,6 +285,7 @@ void CanvasScene::PushRotation(CanvasItem* item, qreal before, qreal after, cons
     if (m_mode == ToolMode::ANIMATION) {
         item->SetRotationAngle(after);
         UpdateSceneExtentForItems({item});
+        emit PoseChanged();
         return;
     }
 
@@ -314,6 +317,7 @@ void CanvasScene::PushGroupRotation(const QList<CanvasItem*>& items, const QList
             }
         }
         UpdateSceneExtentForItems(items);
+        emit PoseChanged();
         return;
     }
     if (m_undoStack) {
