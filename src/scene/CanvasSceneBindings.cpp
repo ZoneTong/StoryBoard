@@ -619,6 +619,17 @@ bool CanvasScene::SetTextContainer(TextItem* text, const QString& containerUid, 
             after.pos = QPointF(rect.left(), rect.center().y() - after.size.height() / 2.0);
         }
     }
+    // 动画模式只摆姿势：容器绑定也不入栈（与移动/旋转同口径）。否则拖进拖出会留下一条
+    // TextContainerCommand，撤销时把绑定关系和 pos/size 一起回退，和 `Eval(t)` 打架。
+    if (m_mode == ToolMode::ANIMATION) {
+        text->SetContainerUid(afterUid);
+        text->ApplyState(after);
+        if (!m_suspendDerivedSync) {
+            SyncContainerText(text);
+        }
+        update();
+        return true;
+    }
     if (m_undoStack) {
         m_undoStack->push(new TextContainerCommand(this, text, beforeUid, beforeState, afterUid, after, label));
     } else {

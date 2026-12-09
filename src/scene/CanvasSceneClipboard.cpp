@@ -114,6 +114,8 @@ int CanvasScene::PasteClipboardItems(const QJsonArray& items, const QJsonObject&
     LifecycleLog::EditSourceScope sourceScope(QStringLiteral("paste"));
 
     QList<CanvasItem*> copies;
+    // 创建时的位置：粘贴落点会把副本挪到视口中心，动画的 pos 帧必须跟着挪同样多。
+    QHash<const CanvasItem*, QPointF> birthPositions;
     QSet<QString> reservedNames;
     QHash<QString, QString> uidRemap;
     for (const QJsonValue& value : items) {
@@ -141,6 +143,7 @@ int CanvasScene::PasteClipboardItems(const QJsonArray& items, const QJsonObject&
         }
         // 跨文档粘贴时不带原分组关系，避免副本和来源画布的组联动。
         copy->SetGroupId(0);
+        birthPositions.insert(copy, copy->pos());
         copy->setPos(copy->pos() + QPointF(20.0, 20.0));
 
         const QString sourceName = copy->CustomName().trimmed();
@@ -199,6 +202,15 @@ int CanvasScene::PasteClipboardItems(const QJsonArray& items, const QJsonObject&
     const int pasteLayerId = ActiveLayerId();
     for (CanvasItem* copy : std::as_const(copies)) {
         copy->SetLayerId(pasteLayerId);
+    }
+
+    // 动画的 pos 帧存的是绝对画布坐标：副本被挪了多少，帧就平移多少，
+    // 否则粘贴件一开播就飞回原件的位置。
+    for (CanvasItem* copy : std::as_const(copies)) {
+        if (!copy->HasAnimation()) {
+            continue;
+        }
+        animation::TranslatePos(copy->MutableAnimation(), copy->pos() - birthPositions.value(copy));
     }
 
     AddItemsWithUndo(copies, tr("Paste items"));

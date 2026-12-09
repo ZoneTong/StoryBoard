@@ -214,6 +214,8 @@ void CanvasScene::PushGeometry(const ItemPlacementList& before, const ItemPlacem
     // 位移总量决定走快速路径还是全量重算：小幅拖动 / 微调用前者，远距离搬运
     // 仍按内容包围框重算，避免滚动范围一路变大不回收。
     qreal maxShift = 0.0;
+    // 动画模式的拖动是"摆当前帧姿势"，不该产生文档级几何命令；只有尺寸变化才值得入栈。
+    bool anySizeChanged = false;
     for (int i = 0; i < before.size(); ++i) {
         if (!before.at(i).item || !after.at(i).item) {
             continue;
@@ -227,12 +229,21 @@ void CanvasScene::PushGeometry(const ItemPlacementList& before, const ItemPlacem
         const qreal sizeShift = qMax(qAbs(before.at(i).size.width() - after.at(i).size.width()),
                                      qAbs(before.at(i).size.height() - after.at(i).size.height()));
         maxShift = qMax(maxShift, qMax(shift, sizeShift));
+        anySizeChanged = anySizeChanged || sizeShift > 0.0001;
     }
     if (filteredBefore.isEmpty()) {
         return;
     }
 
-    if (m_undoStack) {
+    const bool poseOnly = m_mode == ToolMode::ANIMATION && !anySizeChanged;
+    if (poseOnly) {
+        // 不压栈：live 已经是拖动结果，这里只补一次位置，防止合并路径留下半截值。
+        for (const ItemPlacement& geometry : std::as_const(filteredAfter)) {
+            if (geometry.item) {
+                geometry.item->setPos(geometry.pos);
+            }
+        }
+    } else if (m_undoStack) {
         auto* command = new GeometryCommand(this, filteredBefore, filteredAfter, text);
         if (!mergeId.isEmpty()) {
             command->SetMergeId(mergeId);
@@ -268,6 +279,13 @@ void CanvasScene::PushRotation(CanvasItem* item, qreal before, qreal after, cons
         return;
     }
 
+    // 动画模式只摆姿势不入栈：旋转没有尺寸分量，整条跳过。
+    if (m_mode == ToolMode::ANIMATION) {
+        item->SetRotationAngle(after);
+        UpdateSceneExtentForItems({item});
+        return;
+    }
+
     if (m_undoStack) {
         m_undoStack->push(new RotationCommand(this, {item}, {before}, {after}, text));
     } else {
@@ -281,6 +299,21 @@ void CanvasScene::PushGroupRotation(const QList<CanvasItem*>& items, const QList
                                     const ItemPlacementList& geometryAfter, const QString& text)
 {
     if (items.isEmpty() || anglesBefore.size() != items.size() || anglesAfter.size() != items.size()) {
+        return;
+    }
+    if (m_mode == ToolMode::ANIMATION) {
+        for (const ItemPlacement& entry : std::as_const(geometryAfter)) {
+            if (entry.item) {
+                entry.item->setPos(entry.pos);
+                entry.item->SetContentSize(entry.size);
+            }
+        }
+        for (int i = 0; i < items.size(); ++i) {
+            if (items.at(i)) {
+                items.at(i)->SetRotationAngle(anglesAfter.at(i));
+            }
+        }
+        UpdateSceneExtentForItems(items);
         return;
     }
     if (m_undoStack) {
