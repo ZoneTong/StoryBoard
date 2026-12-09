@@ -23,7 +23,14 @@ void MainWindow::ConnectAnimationCard()
 
     connect(card, &PropertiesPanelAnimationCard::PlayPauseRequested, this,
             [this]() { m_animation->TogglePlayPause(); });
-    connect(card, &PropertiesPanelAnimationCard::StopRequested, this, [this]() { m_animation->Stop(); });
+    connect(card, &PropertiesPanelAnimationCard::StopRequested, this, [this]() {
+        if (!m_scene || !m_scene->IsPlaybackActive()) {
+            // 没在播时的"停止"没有可还原的姿态：说一句，别让按钮看起来是坏的。
+            statusBar()->showMessage(tr("Nothing is playing right now"), 3000);
+            return;
+        }
+        m_animation->Stop();
+    });
     connect(card, &PropertiesPanelAnimationCard::SeekRequested, this, [this](qreal t) {
         m_animation->SetTime(t);
         // 拖到关键帧刻度就该立刻呈现该帧姿态：这里再显式应用一次（幂等），

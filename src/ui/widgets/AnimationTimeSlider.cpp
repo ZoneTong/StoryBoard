@@ -41,6 +41,10 @@ void AnimationTimeSlider::EnsureSpanFor(int frame)
     }
     if (grown != maximum()) {
         setMaximum(grown);
+        // 量程一变，刻度按新比例画、手柄也要按新比例重排：只改 maximum 时
+        // sliderPosition 还停在旧像素上，拖动途中手柄与刻度会错位。
+        setSliderPosition(value());
+        update();
     }
 }
 

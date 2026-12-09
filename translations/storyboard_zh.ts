@@ -1809,6 +1809,9 @@ In edit mode, items on visible, unlocked layers can be edited</source>
         <source>Insert an angle line (start angle and sweep are editable in the Edit panel)</source>
         <translation>插入一条角度线（起始角与扫过角可在编辑面板调整）</translation>
     </message><message>
+        <source>Nothing is playing right now</source>
+        <translation>当前没有正在播放的动画</translation>
+    </message><message>
         <source>Mirror horizontally</source>
         <translation>左右镜像翻转</translation>
     </message><message>
@@ -3937,6 +3940,13 @@ Recover them now?</source>
     </message>    <message>
         <source>Animation length: %1s</source>
         <translation>动画时长：%1s</translation>
+    </message>    <message>
+        <source>Play or pause the animation (Space)</source>
+        <translation>播放或暂停动画（空格）</translation>
+    </message>
+    <message>
+        <source>Stop and put the item back to its resting pose</source>
+        <translation>停止播放，并把图元还原到静止姿态</translation>
     </message>
     <message>
         <source>Add keyframe</source>

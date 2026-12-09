@@ -156,6 +156,15 @@ void DrawPause(QPainter& painter, IconId)
     painter.drawRoundedRect(QRectF(13.0, 5.4, 3.4, 13.2), 1.0, 1.0);
 }
 
+void DrawStop(QPainter& painter, IconId)
+{
+    // 停止：实心圆角方块，与三角/双竖条是同一套播放控制语言。
+    const QColor fillColor = painter.pen().color();
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(fillColor);
+    painter.drawRoundedRect(QRectF(6.8, 6.8, 10.4, 10.4), 1.6, 1.6);
+}
+
 void DrawFilm(QPainter& painter, IconId)
 {
     // 照片底片：上下各一排齿孔，中间一条画面带用两条竖线分成三格，像连续几张底片。
@@ -183,7 +192,7 @@ constexpr struct IconEntry {
     {IconId::LAYER_UP, DrawLayerUp}, {IconId::LAYER_DOWN, DrawLayerDown},
     {IconId::ORDER_UP, DrawOrderUp}, {IconId::ORDER_DOWN, DrawOrderDown},
     {IconId::PLAY, DrawPlay},        {IconId::PAUSE, DrawPause},
-    {IconId::FILM, DrawFilm},
+    {IconId::STOP, DrawStop},        {IconId::FILM, DrawFilm},
 };
 
 } // namespace

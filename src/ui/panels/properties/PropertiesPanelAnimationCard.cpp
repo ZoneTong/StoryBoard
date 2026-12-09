@@ -5,6 +5,7 @@
 #include "scene/AnimationDomain.h"
 #include "scene/CanvasScene.h"
 #include "scene/Commands.h"
+#include "ui/icons/IconFactory.h"
 #include "ui/widgets/AnimationTimeSlider.h"
 
 #include <QCheckBox>
@@ -48,9 +49,11 @@ PropertiesPanelAnimationCard::PropertiesPanelAnimationCard(CanvasScene* scene, Q
 
     auto* playback = new QHBoxLayout;
     m_playPause = new QToolButton(this);
-    m_playPause->setText(tr("Play"));
+    m_playPause->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    m_playPause->setToolTip(tr("Play or pause the animation (Space)"));
     m_stop = new QToolButton(this);
-    m_stop->setText(tr("Stop"));
+    m_stop->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    m_stop->setToolTip(tr("Stop and put the item back to its resting pose"));
     m_loop = new QCheckBox(tr("Loop"), this);
     m_timeEdit = new QLineEdit(this);
     m_timeEdit->setFixedWidth(56);
@@ -502,9 +505,13 @@ void PropertiesPanelAnimationCard::Refresh()
     const bool animating = m_scene->mode() == ToolMode::ANIMATION;
     const bool hasSelection = !m_scene->SelectedCanvasItems().isEmpty();
 
-    m_playPause->setText(playing ? tr("Pause") : tr("Play"));
-    m_playPause->setEnabled(hasAnimation && end > 0.0 && !readOnly);
-    m_stop->setEnabled(hasAnimation);
+    const QColor ink(58, 64, 80);
+    m_playPause->setIcon(IconFactory::Make(playing ? IconId::PAUSE : IconId::PLAY, ink, 14));
+    // 播放按钮不因"还没两帧"就禁用：点了至少能从状态栏听到为什么还不能播。
+    m_playPause->setEnabled(!readOnly);
+    m_stop->setIcon(IconFactory::Make(IconId::STOP, ink, 14));
+    // 只有真在播/暂停时才有可停的东西；其余时候禁用，比点了没反应诚实。
+    m_stop->setEnabled(!readOnly && (playing || m_scene->IsPreviewPaused()));
     {
         const QSignalBlocker blocker(m_loop);
         m_loop->setChecked(m_scene->AnimationLoop());
