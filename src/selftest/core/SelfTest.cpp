@@ -119,6 +119,7 @@ int RunSelfTest(const QString& reportPath)
     selftest::RunBulkAttachTests(ctx);
     selftest::RunOrphanReleaseTests(ctx);
     selftest::RunSelectionOrderTests(ctx);
+    selftest::RunAnimationTests(ctx);
     selftest::RunTextEditShortcutTests(ctx);
     selftest::RunTextEditFollowTests(ctx);
     selftest::RunExtentFastPathTests(ctx);

@@ -46,6 +46,7 @@ void RunAlignmentTests(Context& ctx);
 void RunBulkAttachTests(Context& ctx);
 void RunOrphanReleaseTests(Context& ctx);
 void RunSelectionOrderTests(Context& ctx);
+void RunAnimationTests(Context& ctx);
 void RunTextEditShortcutTests(Context& ctx);
 void RunTextEditFollowTests(Context& ctx);
 void RunExtentFastPathTests(Context& ctx);
