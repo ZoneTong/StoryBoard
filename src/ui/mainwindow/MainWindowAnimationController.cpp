@@ -24,7 +24,14 @@ void MainWindow::ConnectAnimationCard()
     connect(card, &PropertiesPanelAnimationCard::PlayPauseRequested, this,
             [this]() { m_animation->TogglePlayPause(); });
     connect(card, &PropertiesPanelAnimationCard::StopRequested, this, [this]() { m_animation->Stop(); });
-    connect(card, &PropertiesPanelAnimationCard::SeekRequested, this, [this](qreal t) { m_animation->SetTime(t); });
+    connect(card, &PropertiesPanelAnimationCard::SeekRequested, this, [this](qreal t) {
+        m_animation->SetTime(t);
+        // 拖到关键帧刻度就该立刻呈现该帧姿态：这里再显式应用一次（幂等），
+        // 不依赖服务内部"播放态或动画模式"的判定。
+        if (m_scene && m_scene->mode() == ToolMode::ANIMATION) {
+            m_scene->ApplyPoseAt(t);
+        }
+    });
     connect(card, &PropertiesPanelAnimationCard::KeyframeAdded, this, [this](qreal t) {
         if (!m_scene) {
             return;

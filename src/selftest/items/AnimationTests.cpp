@@ -412,6 +412,16 @@ void selftest::RunAnimationTests(Context& ctx)
                       QStringLiteral("A enters animation mode when something is selected"));
             ctx.Check(solo->pos().x() == 0.0, QStringLiteral("Entering animation mode does not move the item"));
 
+            // 滑杆 seek 即预览：拖到 1s 的刻度，图元必须站在那一帧的精确姿态上。
+            animation::Clip seekClip;
+            animation::SetFrame(seekClip.pos, 0.0, QPointF(0.0, 0.0), animation::Easing::LINEAR);
+            animation::SetFrame(seekClip.pos, 1.0, QPointF(120.0, 40.0), animation::Easing::LINEAR);
+            solo->SetAnimation(seekClip);
+            modeWindow.Animation()->SetTime(1.0);
+            ctx.Check(qAbs(solo->pos().x() - 120.0) < 0.001 && qAbs(solo->pos().y() - 40.0) < 0.001,
+                      QStringLiteral("Seeking to a keyframe in animation mode shows that keyframe's pose"),
+                      QStringLiteral("x=%1 y=%2").arg(solo->pos().x()).arg(solo->pos().y()));
+
             solo->setPos(200.0, 0.0);
             modeWindow.ToggleAnimationMode();
             ctx.Check(modeView->mode() == ToolMode::EDIT, QStringLiteral("A leaves animation mode"));
