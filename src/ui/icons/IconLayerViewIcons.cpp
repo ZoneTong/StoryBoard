@@ -158,17 +158,20 @@ void DrawPause(QPainter& painter, IconId)
 
 void DrawFilm(QPainter& painter, IconId)
 {
-    // 影片胶片：外框加上下齿孔，比菱形更能一眼认出"动画"；描边风格跟随其它模式图标。
+    // 照片底片：上下各一排齿孔，中间一条画面带用两条竖线分成三格，像连续几张底片。
     const QColor stroke = painter.pen().color();
     painter.setBrush(Qt::NoBrush);
-    painter.drawRoundedRect(QRectF(4.2, 6.4, 15.6, 11.2), 1.8, 1.8);
+    painter.drawRoundedRect(QRectF(3.2, 5.8, 17.6, 12.4), 1.5, 1.5);
     painter.setPen(Qt::NoPen);
     painter.setBrush(stroke);
     for (int i = 0; i < 4; ++i) {
-        const qreal x = 5.8 + i * 3.6;
-        painter.drawRect(QRectF(x, 7.4, 1.8, 1.6));
-        painter.drawRect(QRectF(x, 14.6, 1.8, 1.6));
+        const qreal x = 4.6 + i * 4.0;
+        painter.drawRect(QRectF(x, 6.9, 2.6, 1.5));
+        painter.drawRect(QRectF(x, 15.6, 2.6, 1.5));
     }
+    painter.setPen(QPen(stroke, 1.4));
+    painter.drawLine(QPointF(9.0, 9.3), QPointF(9.0, 14.7));
+    painter.drawLine(QPointF(15.0, 9.3), QPointF(15.0, 14.7));
 }
 
 constexpr struct IconEntry {
