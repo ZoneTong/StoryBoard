@@ -35,6 +35,10 @@ void ViewStatusController::SetToolMode(ToolMode mode)
     // 从模式面板直接点别的模式离开动画态时，同样先结算，否则姿态覆盖会漏到编辑态。
     if (m_window->IsAnimationMode()) {
         m_window->ExitAnimationMode();
+    } else if (m_window->Scene() && m_window->Scene()->IsPlaybackActive()) {
+        // 编辑态播到末帧会停在"停止态"：不结算就切模式，图元会带着末帧姿态进编辑，
+        // X/Y 显示的和模型里的不是一回事。先还原到静止姿态再切。
+        m_window->StopPlaybackIfAny();
     }
     m_window->m_view->SetMode(mode);
     UpdateModeUi();
