@@ -193,8 +193,7 @@ void UiMenuBuilder::BuildMenus()
     for (QAction* action : m_window->m_modeGroup->actions()) {
         viewMenu->addAction(action);
     }
-    // 动画模式不进互斥模式组（它不是第四个常驻工具），但入口要和模式按钮排在一起才找得到。
-    viewMenu->addAction(m_window->m_animationModeAct);
+    // 动画模式已进互斥模式组，跟着上面的循环一起出现在菜单里；播放/暂停单独跟在模式组之后。
     viewMenu->addAction(m_window->m_playPauseAct);
     viewMenu->addSeparator();
     viewMenu->addAction(m_window->m_fitAct);

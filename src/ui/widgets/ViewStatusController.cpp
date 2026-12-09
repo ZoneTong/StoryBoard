@@ -27,6 +27,15 @@ ViewStatusController::ViewStatusController(MainWindow* window) : m_window(window
 
 void ViewStatusController::SetToolMode(ToolMode mode)
 {
+    // 动画模式是开关而不是第四个可停靠状态：进来要抓姿态快照、退出要按属性结算。
+    if (mode == ToolMode::ANIMATION) {
+        m_window->ToggleAnimationMode();
+        return;
+    }
+    // 从模式面板直接点别的模式离开动画态时，同样先结算，否则姿态覆盖会漏到编辑态。
+    if (m_window->IsAnimationMode()) {
+        m_window->ExitAnimationMode();
+    }
     m_window->m_view->SetMode(mode);
     UpdateModeUi();
 }

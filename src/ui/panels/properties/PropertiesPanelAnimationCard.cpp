@@ -58,6 +58,11 @@ PropertiesPanelAnimationCard::PropertiesPanelAnimationCard(CanvasScene* scene, Q
     playback->addWidget(m_timeLabel);
     layout->addLayout(playback);
 
+    m_modeHint = new QLabel(tr("Read-only here: switch to Animation mode (A) to edit keyframes"), this);
+    m_modeHint->setWordWrap(true);
+    m_modeHint->setVisible(false);
+    layout->addWidget(m_modeHint);
+
     // 滑杆恒为 0–60s：跟随末帧收缩会让"时长为 0"时出不了 0s，第二个关键帧永远打不出来。
     m_slider = new QSlider(Qt::Horizontal, this);
     m_slider->setRange(0, animation::MAX_FRAME_INDEX);
@@ -113,6 +118,7 @@ PropertiesPanelAnimationCard::PropertiesPanelAnimationCard(CanvasScene* scene, Q
         if (!m_refreshing) {
             emit SeekRequested(static_cast<qreal>(value) / animation::FRAMES_PER_SECOND);
         }
+        UpdateTimeLabel();
     });
     // 三个属性行走直改 setter：摆姿势不进撤销，只有打帧才入栈。
     const auto apply = [this]() { ApplyProperties(); };
@@ -146,6 +152,13 @@ void PropertiesPanelAnimationCard::ApplyProperties()
         item->SetDisplayRotationAngle(m_rotation->value());
         item->SetItemOpacity(m_opacity->value() / 100.0);
     }
+}
+
+void PropertiesPanelAnimationCard::UpdateTimeLabel()
+{
+    const qreal t = static_cast<qreal>(m_slider->value()) / animation::FRAMES_PER_SECOND;
+    const qreal end = m_scene ? m_scene->AnimationEndTime() : 0.0;
+    m_timeLabel->setText(QStringLiteral("%1s / %2s").arg(t, 0, 'f', 2).arg(end, 0, 'f', 2));
 }
 
 void PropertiesPanelAnimationCard::AddKeyframe()
@@ -428,7 +441,7 @@ void PropertiesPanelAnimationCard::Refresh()
         m_slider->setValue(animation::FrameIndex(t));
     }
     m_slider->setEnabled(true);
-    m_timeLabel->setText(QStringLiteral("%1s / %2s").arg(t, 0, 'f', 2).arg(end, 0, 'f', 2));
+    UpdateTimeLabel();
 
     const QList<CanvasItem*> items = m_scene->SelectedCanvasItems();
     CanvasItem* source = items.isEmpty() ? nullptr : items.first();
@@ -449,6 +462,8 @@ void PropertiesPanelAnimationCard::Refresh()
 
     m_addKey->setEnabled(hasSelection && animating && !playing && !readOnly);
     m_deleteKey->setEnabled(hasSelection && animating && !playing && !readOnly);
+    // 只读提示只在"有动画但没在动画模式"时出现：撰写态下这张卡看得到，改不了。
+    m_modeHint->setVisible(hasAnimation && !animating);
 
     m_frames->clear();
     for (CanvasItem* item : items) {

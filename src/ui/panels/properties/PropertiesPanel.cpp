@@ -487,9 +487,20 @@ void PropertiesPanel::RefreshAnimationSection()
     const bool animationMode = m_scene && m_scene->mode() == ToolMode::ANIMATION;
     const bool hasAnimation = m_scene && m_scene->HasAnimation();
     // 动画模式必显（无动画时是 0s 形态，打帧按钮必须在那儿）；离开模式按 hasAnimation。
-    // 动画卡与普通属性同时显示：打帧要看得到位置、尺寸这些真实值，藏起来反而要多退一次模式。
     m_animationCard->setVisible(animationMode || hasAnimation);
     m_animationCard->Refresh();
+    if (!animationMode) {
+        return;
+    }
+    // 动画模式下只留动画卡：普通属性行藏起来，避免同一组数值两处可改、也避免误把姿态当文档几何改。
+    // 不套容器，PreferredWidth 仍按直接子项扫描、capRows 照常收口。
+    QLayout* layout = m_contentWidget->layout();
+    for (int index = 0; index < layout->count(); ++index) {
+        QWidget* row = layout->itemAt(index)->widget();
+        if (row && row != m_animationCard) {
+            row->setVisible(false);
+        }
+    }
 }
 
 void PropertiesPanel::RefreshDynamicRows(const ItemPropertySet& common, const QList<CanvasItem*>& items)

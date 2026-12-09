@@ -100,7 +100,9 @@ enum class IconId {
     FUNCTION,
     // 播放控制：实心三角与双竖条，只出现在工具栏的播放按钮上，随播放态互换。
     PLAY,
-    PAUSE
+    PAUSE,
+    // 动画模式：菱形关键帧，给模式条上的第四个模式按钮用。
+    KEYFRAME
 };
 
 namespace IconFactory {

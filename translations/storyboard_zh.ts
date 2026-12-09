@@ -3904,6 +3904,10 @@ Recover them now?</source>
         <source>Animation mode: drag the time slider, change the pose, then click Add keyframe</source>
         <translation>动画模式：先拖时间滑杆，改好姿态，再点「添加关键帧」</translation>
     </message>
+    <message>
+        <source>Read-only here: switch to Animation mode (A) to edit keyframes</source>
+        <translation>此处只读：切到动画模式（A）才能改关键帧</translation>
+    </message>
 
     <message>
         <source>%1 - %2[*] - StoryBoard</source>

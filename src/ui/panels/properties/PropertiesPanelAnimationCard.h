@@ -30,6 +30,8 @@ class PropertiesPanelAnimationCard : public QWidget {
 
   private:
     void ApplyProperties();
+    // 滑杆位置换算成秒写进标签：拖动时就必须跟着变，不能等下一次整卡刷新。
+    void UpdateTimeLabel();
     void AddKeyframe();
     void DeleteKeyframeAtSlider();
     void OnLoopToggled(bool on);
@@ -48,6 +50,8 @@ class PropertiesPanelAnimationCard : public QWidget {
 
     QToolButton* m_playPause = nullptr;
     QToolButton* m_stop = nullptr;
+    // 非动画模式下这张卡是只读的（只有播放可用），用一行小字说明去哪儿改帧。
+    QLabel* m_modeHint = nullptr;
     QCheckBox* m_loop = nullptr;
     QLabel* m_timeLabel = nullptr;
     QSlider* m_slider = nullptr;

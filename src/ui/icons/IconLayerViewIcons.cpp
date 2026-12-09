@@ -156,15 +156,30 @@ void DrawPause(QPainter& painter, IconId)
     painter.drawRoundedRect(QRectF(13.0, 5.4, 3.4, 13.2), 1.0, 1.0);
 }
 
+void DrawKeyframe(QPainter& painter, IconId)
+{
+    // 菱形关键帧，与三角/双竖条区分；描边风格跟随其它模式图标。
+    QPainterPath diamond;
+    diamond.moveTo(12.0, 3.6);
+    diamond.lineTo(20.4, 12.0);
+    diamond.lineTo(12.0, 20.4);
+    diamond.lineTo(3.6, 12.0);
+    diamond.closeSubpath();
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPath(diamond);
+    painter.drawLine(QPointF(12.0, 8.4), QPointF(12.0, 15.6));
+}
+
 constexpr struct IconEntry {
     IconId id;
     void (*draw)(QPainter&, IconId);
 } ENTRIES[] = {
-    {IconId::VIEW, DrawView},        {IconId::LOCK, DrawLock},
-    {IconId::LINK, DrawLink},        {IconId::FULLSCREEN, DrawFullScreen},
-    {IconId::LAYER_UP, DrawLayerUp}, {IconId::LAYER_DOWN, DrawLayerDown},
-    {IconId::ORDER_UP, DrawOrderUp}, {IconId::ORDER_DOWN, DrawOrderDown},
-    {IconId::PLAY, DrawPlay},        {IconId::PAUSE, DrawPause},
+    {IconId::VIEW, DrawView},         {IconId::LOCK, DrawLock},
+    {IconId::LINK, DrawLink},         {IconId::FULLSCREEN, DrawFullScreen},
+    {IconId::LAYER_UP, DrawLayerUp},  {IconId::LAYER_DOWN, DrawLayerDown},
+    {IconId::ORDER_UP, DrawOrderUp},  {IconId::ORDER_DOWN, DrawOrderDown},
+    {IconId::PLAY, DrawPlay},         {IconId::PAUSE, DrawPause},
+    {IconId::KEYFRAME, DrawKeyframe},
 };
 
 } // namespace

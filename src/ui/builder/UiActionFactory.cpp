@@ -250,18 +250,21 @@ void UiActionFactory::Build()
     m_window->m_modeGroup->addAction(m_window->m_editModeAct);
     m_window->m_modeGroup->addAction(m_window->m_brushModeAct);
     // 动画模式与播放/暂停：单字母 A、空格。空格平移已删除，同一物理键不再按画布有无动画变义。
-    m_window->m_animationModeAct = new QAction(MainWindow::tr("Animation mode"), m_window);
+    // 动画模式是第四个模式按钮，进模式条（左栏）和互斥组：模式面板里必须点得到，
+    // 而不是只在视图菜单里。进出仍走 ToggleAnimationMode（进入要抓快照、退出要结算）。
+    m_window->m_animationModeAct =
+        MakeAction(m_window, IconId::KEYFRAME, MainWindow::tr("Animation mode"), QKeySequence(QStringLiteral("A")),
+                   MainWindow::tr("Animation mode: keyframe the selected item's position, rotation and opacity (A)"));
     m_window->m_animationModeAct->setObjectName(QStringLiteral("AnimationModeAction"));
-    m_window->m_animationModeAct->setShortcut(QKeySequence(QStringLiteral("A")));
     m_window->m_animationModeAct->setCheckable(true);
-    m_window->m_animationModeAct->setStatusTip(
-        MainWindow::tr("Animation mode: keyframe the selected item's position, rotation and opacity (A)"));
+    m_window->m_modeGroup->addAction(m_window->m_animationModeAct);
     m_window->m_playPauseAct = new QAction(MainWindow::tr("Play / Pause"), m_window);
     m_window->m_playPauseAct->setObjectName(QStringLiteral("PlayPauseAction"));
     m_window->m_playPauseAct->setShortcut(QKeySequence(Qt::Key_Space));
     m_window->m_playPauseAct->setStatusTip(MainWindow::tr("Play or pause the canvas animation (Space)"));
 
-    QObject::connect(m_window->m_animationModeAct, &QAction::triggered, m_window, &MainWindow::ToggleAnimationMode);
+    // 动画模式不再单独连 ToggleAnimationMode：它已在互斥组里，点击统一走 SetToolMode(ANIMATION)，
+    // 由那里转成开关语义（进入抓快照、退出结算姿态），避免两条路径各切一次。
     QObject::connect(m_window->m_playPauseAct, &QAction::triggered, m_window, [this]() {
         if (!m_window->m_view || m_window->m_view->IsTextEditing()) {
             return;
@@ -279,6 +282,7 @@ void UiActionFactory::Build()
     m_window->m_viewModeAct->setData(static_cast<int>(ToolMode::VIEW));
     m_window->m_brushModeAct->setData(static_cast<int>(ToolMode::BRUSH));
     m_window->m_editModeAct->setData(static_cast<int>(ToolMode::EDIT));
+    m_window->m_animationModeAct->setData(static_cast<int>(ToolMode::ANIMATION));
 
     // Ctrl+T 插入文字：不是模式，直接在当前光标处开一个内联输入框，输入即建文字图元。
     m_window->m_insertTextAct =
