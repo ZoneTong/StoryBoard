@@ -1,5 +1,7 @@
 #include "ui/panels/properties/PropertiesPanelAnimationCard.h"
 
+#include "app/FileOps.h"
+#include "app/Settings.h"
 #include "items/CanvasItem.h"
 #include "items/lines/LineAbstractItem.h"
 #include "scene/AnimationDomain.h"
@@ -9,9 +11,17 @@
 #include "ui/widgets/AnimationTimeSlider.h"
 
 #include <QCheckBox>
+#include <QDir>
 #include <QDoubleSpinBox>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonParseError>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -35,6 +45,39 @@ bool IsBoundLine(const CanvasItem* item)
         return false;
     }
     return !line->StartBinding().isEmpty() || !line->EndBinding().isEmpty();
+}
+
+QString EasingName(animation::Easing easing)
+{
+    return easing == animation::Easing::SMOOTH ? QStringLiteral("smooth") : QStringLiteral("linear");
+}
+
+// 帧的函数调用形态：move/rotate/fade 带实参，读起来像一段动画脚本。
+// 帧行与 .sbanim 的 calls 数组共用这三个生成器，保证两边永远长一个样。
+QString PosCall(const animation::PosFrame& frame)
+{
+    return QStringLiteral("move(%1, %2, %3, %4)")
+        .arg(frame.t, 0, 'f', 2)
+        .arg(frame.v.x(), 0, 'f', 1)
+        .arg(frame.v.y(), 0, 'f', 1)
+        .arg(EasingName(frame.easing));
+}
+
+QString RotationCall(const animation::NumFrame& frame)
+{
+    return QStringLiteral("rotate(%1, %2, %3)")
+        .arg(frame.t, 0, 'f', 2)
+        .arg(frame.v, 0, 'f', 1)
+        .arg(EasingName(frame.easing));
+}
+
+QString OpacityCall(const animation::NumFrame& frame)
+{
+    // 轨道里透明度是 0..1，函数实参按百分数写，跟属性行的口径一致。
+    return QStringLiteral("fade(%1, %2, %3)")
+        .arg(frame.t, 0, 'f', 2)
+        .arg(frame.v * 100.0, 0, 'f', 0)
+        .arg(EasingName(frame.easing));
 }
 
 } // namespace
@@ -105,12 +148,22 @@ PropertiesPanelAnimationCard::PropertiesPanelAnimationCard(CanvasScene* scene, Q
     m_frames->setMaximumHeight(96);
     // 单行可选中：方便看清当前要操作的是哪一帧；重复点同一行不会改轨道。
     m_frames->setSelectionMode(QAbstractItemView::SingleSelection);
+    // 帧列表标题行：导出/导入让动画变成一个可带走、可复用的 .sbanim 文件。
+    auto* frameHeader = new QHBoxLayout;
+    m_exportKey = new QPushButton(tr("Export animation"), this);
+    m_importKey = new QPushButton(tr("Import animation"), this);
+    frameHeader->addWidget(m_exportKey);
+    frameHeader->addWidget(m_importKey);
+    frameHeader->addStretch(1);
+    layout->addLayout(frameHeader);
     layout->addWidget(m_frames);
 
     connect(m_playPause, &QToolButton::clicked, this, &PropertiesPanelAnimationCard::PlayPauseRequested);
     connect(m_stop, &QToolButton::clicked, this, &PropertiesPanelAnimationCard::StopRequested);
     connect(m_addKey, &QPushButton::clicked, this, &PropertiesPanelAnimationCard::AddKeyframe);
     connect(m_deleteKey, &QPushButton::clicked, this, &PropertiesPanelAnimationCard::DeleteKeyframeAtSlider);
+    connect(m_exportKey, &QPushButton::clicked, this, &PropertiesPanelAnimationCard::ExportAnimation);
+    connect(m_importKey, &QPushButton::clicked, this, &PropertiesPanelAnimationCard::ImportAnimation);
     connect(m_loop, &QCheckBox::toggled, this, &PropertiesPanelAnimationCard::OnLoopToggled);
     // 双击帧行切换该帧缓动：linear ↔ smooth。缓动只能改已存在的帧，不新建。
     connect(m_frames, &QListWidget::itemDoubleClicked, this, &PropertiesPanelAnimationCard::ToggleEasingAt);
@@ -301,6 +354,105 @@ void PropertiesPanelAnimationCard::DeleteKeyframeAtSlider()
     if (!m_scene->HasAnimation()) {
         emit AnimationCleared();
     }
+}
+
+void PropertiesPanelAnimationCard::ExportAnimation()
+{
+    const QList<CanvasItem*> items = m_scene ? m_scene->SelectedCanvasItems() : QList<CanvasItem*>{};
+    if (items.size() != 1) {
+        emit StatusMessage(tr("Select exactly one item to export its animation"));
+        return;
+    }
+    const animation::Clip& clip = items.first()->Animation();
+    if (clip.IsEmpty()) {
+        emit StatusMessage(tr("The selected item has no keyframes to export"));
+        return;
+    }
+    const QString suggestion =
+        QDir(AppSettings::CanvasesDir()).filePath(items.first()->Name() + QStringLiteral(".sbanim"));
+    QString path =
+        QFileDialog::getSaveFileName(this, tr("Export animation"), suggestion, tr("Storyboard animations (*.sbanim)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    // Windows 上手敲后缀大小写不一：一律不区分大小写补齐，别导出个没后缀的文件。
+    if (!path.endsWith(QStringLiteral(".sbanim"), Qt::CaseInsensitive)) {
+        path += QStringLiteral(".sbanim");
+    }
+
+    // 文件正文：clip 走 ToJson（roundtrip 已有自检背书），calls 只是给人读的函数调用文本。
+    QJsonObject root;
+    root.insert(QStringLiteral("format"), QStringLiteral("StoryBoardAnimation"));
+    root.insert(QStringLiteral("version"), 1);
+    root.insert(QStringLiteral("clip"), animation::ToJson(clip));
+    QJsonArray calls;
+    for (const animation::PosFrame& frame : clip.pos) {
+        calls.append(PosCall(frame));
+    }
+    for (const animation::NumFrame& frame : clip.rotation) {
+        calls.append(RotationCall(frame));
+    }
+    for (const animation::NumFrame& frame : clip.opacity) {
+        calls.append(OpacityCall(frame));
+    }
+    root.insert(QStringLiteral("calls"), calls);
+
+    const FileOps::WriteOutcome outcome = FileOps::WriteFile(path, QJsonDocument(root).toJson(QJsonDocument::Indented));
+    if (outcome != FileOps::WriteOutcome::OK) {
+        emit StatusMessage(tr("Could not write the animation file"));
+        return;
+    }
+    emit StatusMessage(tr("Animation exported: %1").arg(QFileInfo(path).fileName()));
+}
+
+void PropertiesPanelAnimationCard::ImportAnimation()
+{
+    const QList<CanvasItem*> items = m_scene ? m_scene->SelectedCanvasItems() : QList<CanvasItem*>{};
+    if (items.isEmpty()) {
+        emit StatusMessage(tr("Select an item before importing animation"));
+        return;
+    }
+    const QString path = QFileDialog::getOpenFileName(this, tr("Import animation"), AppSettings::CanvasesDir(),
+                                                      tr("Storyboard animations (*.sbanim)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        emit StatusMessage(tr("Could not read the animation file"));
+        return;
+    }
+    QJsonParseError parseError{};
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
+    // 格式与版本不做宽容：对不上就整份拒绝，免得半新半旧文件悄悄丢帧。
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject() ||
+        doc.object().value(QStringLiteral("format")).toString() != QLatin1String("StoryBoardAnimation") ||
+        doc.object().value(QStringLiteral("version")).toInt() != 1) {
+        emit StatusMessage(tr("Not a StoryBoard animation file"));
+        return;
+    }
+    const animation::Clip clip = animation::FromJson(doc.object().value(QStringLiteral("clip")).toObject());
+    if (clip.IsEmpty()) {
+        emit StatusMessage(tr("The animation file has no usable frames"));
+        return;
+    }
+    QUndoStack* undo = m_scene->UndoStack();
+    // 整体替换语义：多选时同一份动画进每个图元，一个宏包住、一步撤销。
+    if (undo && items.size() > 1) {
+        undo->beginMacro(tr("Import animation"));
+    }
+    for (CanvasItem* item : items) {
+        if (undo) {
+            undo->push(new ItemAnimationCommand(m_scene, item, item->Animation(), clip, tr("Import animation")));
+        } else {
+            item->SetAnimation(clip);
+        }
+    }
+    if (undo && items.size() > 1) {
+        undo->endMacro();
+    }
+    Refresh();
+    emit StatusMessage(tr("Animation imported to %1 item(s)").arg(items.size()));
 }
 
 CanvasItem* PropertiesPanelAnimationCard::ItemByUid(const QString& uid) const
@@ -543,33 +695,26 @@ void PropertiesPanelAnimationCard::Refresh()
 
     m_addKey->setEnabled(hasSelection && animating && !playing && !readOnly);
     m_deleteKey->setEnabled(hasSelection && animating && !playing && !readOnly);
+    // 导出要求单选且那条图元真有帧；导入只要有选中就行（每个选中图元都拿同一份动画）。
+    const bool singleAnimated = source && items.size() == 1 && !source->Animation().IsEmpty();
+    m_exportKey->setEnabled(singleAnimated && !playing && !readOnly);
+    m_importKey->setEnabled(hasSelection && !playing && !readOnly);
 
     m_frames->clear();
     for (CanvasItem* item : items) {
         const animation::Clip& clip = item->Animation();
         for (const animation::PosFrame& frame : clip.pos) {
-            auto* row =
-                new QListWidgetItem(QStringLiteral("%1  pos  %2s  %3")
-                                        .arg(item->Name())
-                                        .arg(frame.t, 0, 'f', 3)
-                                        .arg(frame.easing == animation::Easing::SMOOTH ? QStringLiteral("smooth")
-                                                                                       : QStringLiteral("linear")));
+            auto* row = new QListWidgetItem(QStringLiteral("%1  %2").arg(item->Name(), PosCall(frame)));
             row->setData(FRAME_ROLE, QVariantList{item->Uid(), static_cast<int>(animation::Prop::POS), frame.t});
             m_frames->addItem(row);
         }
         for (const animation::NumFrame& frame : clip.rotation) {
-            auto* row = new QListWidgetItem(QStringLiteral("%1  rotation  %2s  %3")
-                                                .arg(item->Name())
-                                                .arg(frame.t, 0, 'f', 3)
-                                                .arg(frame.v, 0, 'f', 1));
+            auto* row = new QListWidgetItem(QStringLiteral("%1  %2").arg(item->Name(), RotationCall(frame)));
             row->setData(FRAME_ROLE, QVariantList{item->Uid(), static_cast<int>(animation::Prop::ROTATION), frame.t});
             m_frames->addItem(row);
         }
         for (const animation::NumFrame& frame : clip.opacity) {
-            auto* row = new QListWidgetItem(QStringLiteral("%1  opacity  %2s  %3")
-                                                .arg(item->Name())
-                                                .arg(frame.t, 0, 'f', 3)
-                                                .arg(frame.v, 0, 'f', 2));
+            auto* row = new QListWidgetItem(QStringLiteral("%1  %2").arg(item->Name(), OpacityCall(frame)));
             row->setData(FRAME_ROLE, QVariantList{item->Uid(), static_cast<int>(animation::Prop::OPACITY), frame.t});
             m_frames->addItem(row);
         }

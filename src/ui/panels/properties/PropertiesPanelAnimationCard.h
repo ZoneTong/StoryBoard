@@ -14,6 +14,10 @@ class QListWidgetItem;
 class QPushButton;
 class QToolButton;
 
+namespace animation {
+struct Clip;
+}
+
 // 动画卡：播放区 + 三属性行 + 时间滑杆 + 打帧/删帧 + 帧列表 + 循环开关。
 // 属性行走"直改 setter、不入栈"的口径；打帧/删帧才产生命令。
 // 这张卡只在动画模式出现：普通模式下连带播放按钮一起收掉，不与普通属性混排。
@@ -33,6 +37,8 @@ class PropertiesPanelAnimationCard : public QWidget {
     void AnimationCleared();
     // 打完一帧后播报时刻：让"加了却没反应"变成看得见的一句话（时长仍为 0 时也说得清）。
     void KeyframeAdded(qreal t);
+    // 导出/导入的状态与错误都走这条：卡片不摸状态栏，由 MainWindow 统一播报。
+    void StatusMessage(const QString& message);
 
   private:
     void ApplyProperties();
@@ -44,6 +50,10 @@ class PropertiesPanelAnimationCard : public QWidget {
     void SyncSliderMarkers();
     void AddKeyframe();
     void DeleteKeyframeAtSlider();
+    // 导出：单选且有动画时，把三轨写成 .sbanim（version + clip JSON + calls 函数调用文本）。
+    void ExportAnimation();
+    // 导入：读 .sbanim，逐选中图元整体替换动画（ItemAnimationCommand，一个宏、一步撤销）。
+    void ImportAnimation();
     void OnLoopToggled(bool on);
     // 双击帧行：只把该帧的缓动翻面，值不动。
     void ToggleEasingAt(QListWidgetItem* row);
@@ -71,5 +81,7 @@ class PropertiesPanelAnimationCard : public QWidget {
     QDoubleSpinBox* m_opacity = nullptr;
     QPushButton* m_addKey = nullptr;
     QPushButton* m_deleteKey = nullptr;
+    QPushButton* m_exportKey = nullptr;
+    QPushButton* m_importKey = nullptr;
     QListWidget* m_frames = nullptr;
 };

@@ -444,7 +444,7 @@ void selftest::RunAnimationTests(Context& ctx)
         }
     }
 
-    // 二十二、时间滑杆的量程：默认 10 秒，临近末尾续 5 秒，封顶 60 秒。
+    // 二十三、时间滑杆的量程：默认 10 秒，临近末尾续 5 秒，封顶 60 秒。
     {
         AnimationTimeSlider slider;
         ctx.Check(slider.maximum() == 10 * animation::FRAMES_PER_SECOND,
@@ -458,5 +458,53 @@ void selftest::RunAnimationTests(Context& ctx)
         ctx.Check(slider.maximum() == animation::MAX_FRAME_INDEX,
                   QStringLiteral("The span never grows past sixty seconds"),
                   QStringLiteral("max=%1").arg(slider.maximum()));
+    }
+
+    // 二十四、动画导出/导入：clip 往返不丢轨道与缓动；导入命令可撤销、重做可恢复。
+    {
+        MainWindow ioWindow;
+        CanvasScene* ioScene = ioWindow.Scene();
+        if (ioScene) {
+            ShapeAbstractItem* author = ShapeFactory::Create(ShapeType::RECTANGLE);
+            ioScene->AddItemsWithUndo({author}, QStringLiteral("Add"));
+            animation::Clip original;
+            animation::SetFrame(original.pos, 0.0, QPointF(0.0, 0.0), animation::Easing::LINEAR);
+            animation::SetFrame(original.pos, 1.0, QPointF(120.0, 40.0), animation::Easing::SMOOTH);
+            animation::SetFrame(original.rotation, 0.5, 45.0, animation::Easing::SMOOTH);
+            animation::SetFrame(original.opacity, 2.0, 0.8, animation::Easing::LINEAR);
+            author->SetAnimation(original);
+            // 导出走 ToJson → FromJson 这条已验证的路径：三条轨道、数值与缓动都必须原样过桥。
+            const animation::Clip roundtrip = animation::FromJson(animation::ToJson(original));
+            ctx.Check(roundtrip.pos.size() == 2 && roundtrip.rotation.size() == 1 && roundtrip.opacity.size() == 1,
+                      QStringLiteral("The exported clip keeps every track"),
+                      QStringLiteral("pos=%1 rot=%2 opa=%3")
+                          .arg(roundtrip.pos.size())
+                          .arg(roundtrip.rotation.size())
+                          .arg(roundtrip.opacity.size()));
+            ctx.Check(qAbs(roundtrip.pos.last().v.x() - 120.0) < 1e-9 &&
+                          qAbs(roundtrip.pos.last().v.y() - 40.0) < 1e-9 &&
+                          roundtrip.pos.last().easing == animation::Easing::SMOOTH,
+                      QStringLiteral("The exported clip keeps values and easing"),
+                      QStringLiteral("x=%1 easing=%2")
+                          .arg(roundtrip.pos.isEmpty() ? -1.0 : roundtrip.pos.last().v.x())
+                          .arg(roundtrip.pos.isEmpty() ? -1 : static_cast<int>(roundtrip.pos.last().easing)));
+
+            // 导入语义：同一个 clip 经 ItemAnimationCommand 整体落到第二个图元，一步撤销、一步重做。
+            ShapeAbstractItem* receiver = ShapeFactory::Create(ShapeType::RECTANGLE);
+            ioScene->AddItemsWithUndo({receiver}, QStringLiteral("Add"));
+            QUndoStack* ioUndo = ioScene->UndoStack();
+            if (ioUndo) {
+                ioUndo->push(new ItemAnimationCommand(ioScene, receiver, receiver->Animation(), roundtrip,
+                                                      QStringLiteral("Import animation")));
+                ctx.Check(receiver->Animation().pos.size() == 2 && !receiver->Animation().rotation.isEmpty() &&
+                              !receiver->Animation().opacity.isEmpty(),
+                          QStringLiteral("Importing applies the whole clip to the target"));
+                ioUndo->undo();
+                ctx.Check(receiver->Animation().IsEmpty(), QStringLiteral("Undoing the import removes the animation"));
+                ioUndo->redo();
+                ctx.Check(receiver->Animation().pos.size() == 2,
+                          QStringLiteral("Redo restores the imported animation"));
+            }
+        }
     }
 }

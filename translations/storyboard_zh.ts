@@ -4034,6 +4034,55 @@ Recover them now?</source>
         <source>Change easing</source>
         <translation>反转缓动</translation>
     </message>
+
+    <message>
+        <source>Export animation</source>
+        <translation>导出动画</translation>
+    </message>
+    <message>
+        <source>Import animation</source>
+        <translation>导入动画</translation>
+    </message>
+    <message>
+        <source>Storyboard animations (*.sbanim)</source>
+        <translation>StoryBoard 动画 (*.sbanim)</translation>
+    </message>
+    <message>
+        <source>Select exactly one item to export its animation</source>
+        <translation>导出动画需要恰好选中一个图元</translation>
+    </message>
+    <message>
+        <source>The selected item has no keyframes to export</source>
+        <translation>选中的图元没有可导出的关键帧</translation>
+    </message>
+    <message>
+        <source>Could not write the animation file</source>
+        <translation>无法写入动画文件</translation>
+    </message>
+    <message>
+        <source>Animation exported: %1</source>
+        <translation>动画已导出：%1</translation>
+    </message>
+    <message>
+        <source>Select an item before importing animation</source>
+        <translation>请先选中图元再导入动画</translation>
+    </message>
+    <message>
+        <source>Could not read the animation file</source>
+        <translation>无法读取动画文件</translation>
+    </message>
+    <message>
+        <source>Not a StoryBoard animation file</source>
+        <translation>这不是 StoryBoard 动画文件</translation>
+    </message>
+    <message>
+        <source>The animation file has no usable frames</source>
+        <translation>动画文件里没有可用的帧</translation>
+    </message>
+    <message>
+        <source>Animation imported to %1 item(s)</source>
+        <translation>动画已导入到 %1 个图元</translation>
+    </message>
 </context>
 <context>
     <name>QCoreApplication</name><message>
