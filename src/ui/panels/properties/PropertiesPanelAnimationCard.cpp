@@ -25,6 +25,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMap>
 #include <QMenu>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -35,7 +36,7 @@
 
 namespace {
 
-// 帧列表每行携带定位信息：uid + 属性 + 帧时刻，双击改缓动时据此回写。
+// 帧列表每行携带定位信息：uid + 帧时刻（同刻多轨合并成一行，行内调用自含属性）。
 constexpr int FRAME_ROLE = Qt::UserRole + 1;
 
 bool IsBoundLine(const CanvasItem* item)
@@ -52,11 +53,12 @@ QString EasingName(animation::Easing easing)
     return easing == animation::Easing::SMOOTH ? QStringLiteral("smooth") : QStringLiteral("linear");
 }
 
-// 帧的函数调用形态：move/rotate/fade 带实参，读起来像一段动画脚本。
+// 帧的函数调用形态：实参用 JSON 对象写法，键名清晰、键值类型一目了然。
 // 帧行与 .sbanim 的 calls 数组共用这三个生成器，保证两边永远长一个样。
+// 帧轨道存的都是目标姿态：toX/toY 是目标坐标，toDeg 是目标角，toPercent 是目标不透明度。
 QString PosCall(const animation::PosFrame& frame)
 {
-    return QStringLiteral("move(%1, %2, %3, %4)")
+    return QStringLiteral("move({\"t\": %1, \"toX\": %2, \"toY\": %3, \"easing\": \"%4\"})")
         .arg(frame.t, 0, 'f', 2)
         .arg(frame.v.x(), 0, 'f', 1)
         .arg(frame.v.y(), 0, 'f', 1)
@@ -65,7 +67,7 @@ QString PosCall(const animation::PosFrame& frame)
 
 QString RotationCall(const animation::NumFrame& frame)
 {
-    return QStringLiteral("rotate(%1, %2, %3)")
+    return QStringLiteral("rotate({\"t\": %1, \"toDeg\": %2, \"easing\": \"%3\"})")
         .arg(frame.t, 0, 'f', 2)
         .arg(frame.v, 0, 'f', 1)
         .arg(EasingName(frame.easing));
@@ -73,11 +75,51 @@ QString RotationCall(const animation::NumFrame& frame)
 
 QString OpacityCall(const animation::NumFrame& frame)
 {
-    // 轨道里透明度是 0..1，函数实参按百分数写，跟属性行的口径一致。
-    return QStringLiteral("fade(%1, %2, %3)")
+    // 轨道里透明度是 0..1，实参按百分数写，跟属性行的口径一致。
+    return QStringLiteral("fade({\"t\": %1, \"toPercent\": %2, \"easing\": \"%3\"})")
         .arg(frame.t, 0, 'f', 2)
         .arg(frame.v * 100.0, 0, 'f', 0)
         .arg(EasingName(frame.easing));
+}
+
+// 每个图元每个时刻只出一条：把同一帧号的三轨调用合并成一行"脚本语句"。
+QStringList MergedFrameCalls(const animation::Clip& clip)
+{
+    QMap<int, QStringList> byIndex;
+    for (const animation::PosFrame& frame : clip.pos) {
+        byIndex[animation::FrameIndex(frame.t)].append(PosCall(frame));
+    }
+    for (const animation::NumFrame& frame : clip.rotation) {
+        byIndex[animation::FrameIndex(frame.t)].append(RotationCall(frame));
+    }
+    for (const animation::NumFrame& frame : clip.opacity) {
+        byIndex[animation::FrameIndex(frame.t)].append(OpacityCall(frame));
+    }
+    QStringList calls;
+    for (auto it = byIndex.constBegin(); it != byIndex.constEnd(); ++it) {
+        calls.append(it.value().join(QLatin1Char(' ')));
+    }
+    return calls;
+}
+
+// 与 MergedFrameCalls 一一对应的时刻序列（同帧号去重、按时间升序）。
+QList<qreal> MergedFrameTimes(const animation::Clip& clip)
+{
+    QMap<int, qreal> byIndex;
+    for (const animation::PosFrame& frame : clip.pos) {
+        byIndex.insert(animation::FrameIndex(frame.t), frame.t);
+    }
+    for (const animation::NumFrame& frame : clip.rotation) {
+        byIndex.insert(animation::FrameIndex(frame.t), frame.t);
+    }
+    for (const animation::NumFrame& frame : clip.opacity) {
+        byIndex.insert(animation::FrameIndex(frame.t), frame.t);
+    }
+    QList<qreal> times;
+    for (auto it = byIndex.constBegin(); it != byIndex.constEnd(); ++it) {
+        times.append(animation::FrameTime(it.key()));
+    }
+    return times;
 }
 
 } // namespace
@@ -380,20 +422,15 @@ void PropertiesPanelAnimationCard::ExportAnimation()
         path += QStringLiteral(".sbanim");
     }
 
-    // 文件正文：clip 走 ToJson（roundtrip 已有自检背书），calls 只是给人读的函数调用文本。
+    // 文件正文：clip 走 ToJson（roundtrip 已有自检背书），calls 只是给人读的函数调用文本，
+    // 与帧列表同一套合并口径：每个时刻一条。
     QJsonObject root;
     root.insert(QStringLiteral("format"), QStringLiteral("StoryBoardAnimation"));
     root.insert(QStringLiteral("version"), 1);
     root.insert(QStringLiteral("clip"), animation::ToJson(clip));
     QJsonArray calls;
-    for (const animation::PosFrame& frame : clip.pos) {
-        calls.append(PosCall(frame));
-    }
-    for (const animation::NumFrame& frame : clip.rotation) {
-        calls.append(RotationCall(frame));
-    }
-    for (const animation::NumFrame& frame : clip.opacity) {
-        calls.append(OpacityCall(frame));
+    for (const QString& call : MergedFrameCalls(clip)) {
+        calls.append(call);
     }
     root.insert(QStringLiteral("calls"), calls);
 
@@ -475,11 +512,11 @@ void PropertiesPanelAnimationCard::SeekToFrameRow(QListWidgetItem* row)
         return;
     }
     const QVariantList key = row->data(FRAME_ROLE).toList();
-    if (key.size() != 3) {
+    if (key.size() != 2) {
         return;
     }
     // 只挪滑杆，不动轨道：播放态下等同 seek，编辑态下等同 scrub。
-    emit SeekRequested(animation::FrameTime(animation::FrameIndex(key.at(2).toDouble())));
+    emit SeekRequested(animation::FrameTime(animation::FrameIndex(key.at(1).toDouble())));
     m_frames->setCurrentItem(row);
 }
 
@@ -489,29 +526,20 @@ void PropertiesPanelAnimationCard::DeleteFrameRow(QListWidgetItem* row)
         return;
     }
     const QVariantList key = row->data(FRAME_ROLE).toList();
-    if (key.size() != 3) {
+    if (key.size() != 2) {
         return;
     }
     CanvasItem* target = ItemByUid(key.at(0).toString());
     if (!target) {
         return;
     }
-    const animation::Prop prop = static_cast<animation::Prop>(key.at(1).toInt());
-    const qreal t = key.at(2).toDouble();
+    // 一行代表一个时刻的全部轨道：删除要一次清掉该时刻的 move/rotate/fade。
+    const qreal t = key.at(1).toDouble();
     const animation::Clip before = target->Animation();
     animation::Clip after = before;
-    bool changed = false;
-    switch (prop) {
-    case animation::Prop::POS:
-        changed = animation::RemoveFrame(after.pos, t);
-        break;
-    case animation::Prop::ROTATION:
-        changed = animation::RemoveFrame(after.rotation, t);
-        break;
-    case animation::Prop::OPACITY:
-        changed = animation::RemoveFrame(after.opacity, t);
-        break;
-    }
+    bool changed = animation::RemoveFrame(after.pos, t);
+    changed = animation::RemoveFrame(after.rotation, t) || changed;
+    changed = animation::RemoveFrame(after.opacity, t) || changed;
     if (!changed) {
         return;
     }
@@ -556,7 +584,7 @@ void PropertiesPanelAnimationCard::ToggleEasingAt(QListWidgetItem* row)
         return;
     }
     const QVariantList key = row->data(FRAME_ROLE).toList();
-    if (key.size() != 3) {
+    if (key.size() != 2) {
         return;
     }
     CanvasItem* target = nullptr;
@@ -567,27 +595,34 @@ void PropertiesPanelAnimationCard::ToggleEasingAt(QListWidgetItem* row)
             break;
         }
     }
-    const animation::Prop prop = static_cast<animation::Prop>(key.at(1).toInt());
-    const qreal t = key.at(2).toDouble();
+    // 一行代表一个时刻：反转缓动作用于该时刻的全部轨道（打帧时三轨本就同刻同缓动）。
+    const qreal t = key.at(1).toDouble();
     if (!target) {
         return;
     }
 
-    // 先找出这一帧的当前缓动；找不到就直接返回，双击不会凭空造帧。
+    // 先找出这一时刻任一轨道的当前缓动；找不到就直接返回，双击不会凭空造帧。
     animation::Easing current = animation::Easing::LINEAR;
     bool found = false;
-    if (prop == animation::Prop::POS) {
-        for (const animation::PosFrame& frame : target->Animation().pos) {
+    const animation::Clip& clip = target->Animation();
+    for (const animation::PosFrame& frame : clip.pos) {
+        if (animation::FrameIndex(frame.t) == animation::FrameIndex(t)) {
+            current = frame.easing;
+            found = true;
+            break;
+        }
+    }
+    if (!found) {
+        for (const animation::NumFrame& frame : clip.rotation) {
             if (animation::FrameIndex(frame.t) == animation::FrameIndex(t)) {
                 current = frame.easing;
                 found = true;
                 break;
             }
         }
-    } else {
-        const QList<animation::NumFrame>& track =
-            prop == animation::Prop::ROTATION ? target->Animation().rotation : target->Animation().opacity;
-        for (const animation::NumFrame& frame : track) {
+    }
+    if (!found) {
+        for (const animation::NumFrame& frame : clip.opacity) {
             if (animation::FrameIndex(frame.t) == animation::FrameIndex(t)) {
                 current = frame.easing;
                 found = true;
@@ -604,18 +639,19 @@ void PropertiesPanelAnimationCard::ToggleEasingAt(QListWidgetItem* row)
     const animation::Easing next =
         current == animation::Easing::SMOOTH ? animation::Easing::LINEAR : animation::Easing::SMOOTH;
     // 值原样写回，只换缓动；SetFrame 对同帧同值会判"无变化"，所以这里绕开它直接改。
-    if (prop == animation::Prop::POS) {
-        for (animation::PosFrame& frame : after.pos) {
-            if (animation::FrameIndex(frame.t) == animation::FrameIndex(t)) {
-                frame.easing = next;
-            }
+    for (animation::PosFrame& frame : after.pos) {
+        if (animation::FrameIndex(frame.t) == animation::FrameIndex(t)) {
+            frame.easing = next;
         }
-    } else {
-        QList<animation::NumFrame>& track = prop == animation::Prop::ROTATION ? after.rotation : after.opacity;
-        for (animation::NumFrame& frame : track) {
-            if (animation::FrameIndex(frame.t) == animation::FrameIndex(t)) {
-                frame.easing = next;
-            }
+    }
+    for (animation::NumFrame& frame : after.rotation) {
+        if (animation::FrameIndex(frame.t) == animation::FrameIndex(t)) {
+            frame.easing = next;
+        }
+    }
+    for (animation::NumFrame& frame : after.opacity) {
+        if (animation::FrameIndex(frame.t) == animation::FrameIndex(t)) {
+            frame.easing = next;
         }
     }
 
@@ -703,19 +739,12 @@ void PropertiesPanelAnimationCard::Refresh()
     m_frames->clear();
     for (CanvasItem* item : items) {
         const animation::Clip& clip = item->Animation();
-        for (const animation::PosFrame& frame : clip.pos) {
-            auto* row = new QListWidgetItem(QStringLiteral("%1  %2").arg(item->Name(), PosCall(frame)));
-            row->setData(FRAME_ROLE, QVariantList{item->Uid(), static_cast<int>(animation::Prop::POS), frame.t});
-            m_frames->addItem(row);
-        }
-        for (const animation::NumFrame& frame : clip.rotation) {
-            auto* row = new QListWidgetItem(QStringLiteral("%1  %2").arg(item->Name(), RotationCall(frame)));
-            row->setData(FRAME_ROLE, QVariantList{item->Uid(), static_cast<int>(animation::Prop::ROTATION), frame.t});
-            m_frames->addItem(row);
-        }
-        for (const animation::NumFrame& frame : clip.opacity) {
-            auto* row = new QListWidgetItem(QStringLiteral("%1  %2").arg(item->Name(), OpacityCall(frame)));
-            row->setData(FRAME_ROLE, QVariantList{item->Uid(), static_cast<int>(animation::Prop::OPACITY), frame.t});
+        // 同一时刻最多三条轨道调用合并成一行：列表是"每帧一条"，不是"每轨道一条"。
+        const QStringList calls = MergedFrameCalls(clip);
+        const QList<qreal> times = MergedFrameTimes(clip);
+        for (int i = 0; i < calls.size() && i < times.size(); ++i) {
+            auto* row = new QListWidgetItem(QStringLiteral("%1  %2").arg(item->Name(), calls.at(i)));
+            row->setData(FRAME_ROLE, QVariantList{item->Uid(), times.at(i)});
             m_frames->addItem(row);
         }
     }
