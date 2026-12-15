@@ -99,13 +99,6 @@ void CanvasItemInteraction::BeginMove(const QPointF& scenePos)
     if (m_item->m_before.isEmpty()) {
         m_item->m_before.append({m_item, m_item->pos(), m_item->m_size});
     }
-    // 文字拖动结束时可能改归属：先把拖动前的完整文字状态留下来。
-    m_hasTextSnapshot = false;
-    if (auto* text = dynamic_cast<TextItem*>(m_item)) {
-        m_hasTextSnapshot = true;
-        m_textBefore = text->State();
-        m_textContainerBefore = text->ContainerUid();
-    }
 }
 
 void CanvasItemInteraction::ApplyMove(const QPointF& scenePos)
@@ -138,6 +131,24 @@ void CanvasItemInteraction::BeginResize(int handle, const QPointF& scenePos)
     m_lineCustomDrag = nullptr;
     m_polygonCustomDrag = nullptr;
     m_hasLineKnots = false;
+
+    // 容器文字等比缩放快照：拖文字自身角柄改自己的字号（对角锚定、距离比定 k）；
+    // 缩放容器时按容器宽比带动内部绑定文字的字号。字号走真实字体，撤销经属性命令。
+    m_textScales.clear();
+    m_textSelfScale = false;
+    if (auto* text = dynamic_cast<TextItem*>(m_item); text && !text->ContainerUid().isEmpty()) {
+        m_textSelfScale = true;
+        m_textScales.append({text, text->TextFont()});
+    } else if (m_item->Category() == ItemCategory::SHAPE && !m_item->Uid().isEmpty()) {
+        if (CanvasScene* canvas = m_item->canvasScene()) {
+            for (CanvasItem* item : canvas->CanvasItems()) {
+                auto* bound = qobject_cast<TextItem*>(item);
+                if (bound && bound->ContainerUid() == m_item->Uid()) {
+                    m_textScales.append({bound, bound->TextFont()});
+                }
+            }
+        }
+    }
 
     if (handle < CanvasItem::CUSTOM_0) {
         return;
@@ -179,6 +190,13 @@ void CanvasItemInteraction::ApplyResize(const QPointF& scenePos, Qt::KeyboardMod
 
     if (m_customDrag) {
         m_item->ApplyCustomHandleDrag(handle, scenePos);
+        return;
+    }
+
+    // 容器文字自身等比缩放：字号按指针相对锚角（被拖角的对面角）的距离比缩放，
+    // 折行宽由容器 / 侧位规则决定，不走外接框缩放（宽度不由手柄决定）。
+    if (m_textSelfScale) {
+        ApplyContainerTextSelfScale(scenePos);
         return;
     }
 
@@ -245,6 +263,20 @@ void CanvasItemInteraction::ApplyResize(const QPointF& scenePos, Qt::KeyboardMod
 
     const qreal scaleX = startFrame.width() > 0.0 ? rect.width() / startFrame.width() : 1.0;
     const qreal scaleY = startFrame.height() > 0.0 ? rect.height() / startFrame.height() : 1.0;
+    // 缩放容器图形：内部绑定文字的字号随宽比等比缩放（真实字号，撤销与几何合成宏）。
+    if (!m_textScales.isEmpty() && startFrame.width() > 0.0) {
+        const qreal k = rect.width() / startFrame.width();
+        for (const TextScaleSnapshot& snapshot : std::as_const(m_textScales)) {
+            if (!snapshot.text) {
+                continue;
+            }
+            QFont font = snapshot.startFont;
+            font.setPointSizeF(qMax(1.0, font.pointSizeF() * k));
+            if (font != snapshot.text->TextFont()) {
+                snapshot.text->SetTextFont(font);
+            }
+        }
+    }
     QSizeF size(m_item->m_dragStartSize.width() * scaleX, m_item->m_dragStartSize.height() * scaleY);
     size = size.expandedTo(QSizeF(MINIMUM_SIDE, MINIMUM_SIDE));
 
@@ -253,6 +285,59 @@ void CanvasItemInteraction::ApplyResize(const QPointF& scenePos, Qt::KeyboardMod
     const QPointF frameOffset = startFrame.topLeft();
     m_item->setPos(rect.topLeft() - QPointF(frameOffset.x() * scaleX, frameOffset.y() * scaleY));
     m_item->SetContentSize(size);
+}
+
+void CanvasItemInteraction::ApplyContainerTextSelfScale(const QPointF& scenePos)
+{
+    auto* text = static_cast<TextItem*>(m_item);
+    const int handle = m_item->m_resizeHandle;
+    // 等比缩放只认角柄：边柄不改变字号，容器文字的宽由容器 / 侧位规则决定。
+    if (!IsCornerHandle(handle) || m_textScales.isEmpty()) {
+        return;
+    }
+    // 锚角 = 被拖角的对面角（起始帧场景坐标），缩放系数取指针到锚角的距离比；
+    // 始终从起始快照推字号，不逐帧复合，避免浮点漂移。
+    const QRectF startFrameScene(m_item->m_dragStartFrame.topLeft() + m_item->m_dragStartPos,
+                                 m_item->m_dragStartFrame.size());
+    QPointF anchor(startFrameScene.center());
+    anchor.setX(IsLeftHandle(handle)    ? startFrameScene.right()
+                : IsRightHandle(handle) ? startFrameScene.left()
+                                        : anchor.x());
+    anchor.setY(IsTopHandle(handle)      ? startFrameScene.bottom()
+                : IsBottomHandle(handle) ? startFrameScene.top()
+                                         : anchor.y());
+    const qreal startDist = QLineF(m_item->m_dragStartScene, anchor).length();
+    if (startDist < 1e-6) {
+        return;
+    }
+    const qreal k = QLineF(scenePos, anchor).length() / startDist;
+    QFont font = m_textScales.constFirst().startFont;
+    font.setPointSizeF(qMax(1.0, font.pointSizeF() * k));
+    if (font == text->TextFont()) {
+        return;
+    }
+    const QRectF oldContent = text->mapRectToScene(text->ContentRect());
+    const qreal localLeft = text->ContentRect().left();
+    const qreal localTop = text->ContentRect().top();
+    text->SetTextFont(font);
+    CanvasScene* canvas = m_item->canvasScene();
+    CanvasItem* container = canvas ? canvas->ItemByUid(text->ContainerUid()) : nullptr;
+    if (!container) {
+        return;
+    }
+    const QRectF rect = container->mapRectToScene(container->ContentRect());
+    const bool beside = oldContent.right() < rect.left() || oldContent.left() > rect.right();
+    const QSizeF size = text->ContainerLayoutSize(beside ? text->NaturalSize().width() : rect.width());
+    text->SetContentSize(size);
+    // 锚角对齐：被拖角对面的内容边保持不动，高度 / 侧位宽度变化都由锚角一侧承担。
+    QPointF pos = text->pos();
+    if (IsTopHandle(handle)) {
+        pos.ry() += oldContent.bottom() - size.height() - oldContent.top();
+    }
+    if (beside && IsLeftHandle(handle)) {
+        pos.rx() += oldContent.right() - size.width() - oldContent.left();
+    }
+    text->setPos(pos);
 }
 
 void CanvasItemInteraction::BeginRotate(const QPointF& scenePos)
@@ -301,9 +386,8 @@ void CanvasItemInteraction::FinishInteraction()
     const bool hasBindingSnapshot = m_hasBindingSnapshot;
     const QJsonObject startBindingBefore = m_startBindingBefore;
     const QJsonObject endBindingBefore = m_endBindingBefore;
-    const bool hasTextSnapshot = m_hasTextSnapshot;
-    const TextItemState textBefore = m_textBefore;
-    const QString textContainerBefore = m_textContainerBefore;
+    const QVector<TextScaleSnapshot> textScales = m_textScales;
+    const bool textSelfScale = m_textSelfScale;
     m_item->m_drag = CanvasItem::DragKind::NONE;
     m_item->m_resizeHandle = CanvasItem::NO_HANDLE;
     m_customDrag = false;
@@ -312,7 +396,8 @@ void CanvasItemInteraction::FinishInteraction()
     m_polygonCustomDrag = nullptr;
     m_hasLineKnots = false;
     m_hasBindingSnapshot = false;
-    m_hasTextSnapshot = false;
+    m_textScales.clear();
+    m_textSelfScale = false;
 
     if (wasRotate) {
         if (CanvasScene* canvas = m_item->canvasScene()) {
@@ -388,29 +473,7 @@ void CanvasItemInteraction::FinishInteraction()
         }
     } else if (!m_item->m_before.isEmpty()) {
         CanvasScene* canvas = m_item->canvasScene();
-        // 文字松手：落在图形里就绑定，原本绑着又被拖到图形外就解绑；
-        // 拖回原容器不算位移，交给 SyncContainerTexts 拉回容器中心。
-        if (TextItem* text = dynamic_cast<TextItem*>(m_item); text && hasTextSnapshot && canvas) {
-            const QString currentUid = text->ContainerUid();
-            CanvasItem* target = canvas->ContainerShapeForText(text);
-            const QString targetUid = target ? target->Uid() : QString();
-            if (!currentUid.isEmpty() || !targetUid.isEmpty()) {
-                if (targetUid != currentUid) {
-                    QString label = CanvasItem::tr("Bind text");
-                    if (!currentUid.isEmpty() && targetUid.isEmpty()) {
-                        label = CanvasItem::tr("Detach text");
-                    } else if (!currentUid.isEmpty()) {
-                        label = CanvasItem::tr("Rebind text");
-                    }
-                    canvas->SetTextContainer(text, targetUid, textContainerBefore, textBefore, label);
-                } else {
-                    // 拖回原容器：位置由容器决定，松手就拉回中心，也不留空位移记录。
-                    canvas->SyncContainerText(text);
-                }
-                m_item->m_before.clear();
-                return;
-            }
-        }
+        // 拖拽永不改变绑定关系：文字落在哪里都只是普通位移，归属只由显式入口改。
         ItemPlacementList after;
         after.reserve(m_item->m_before.size());
         for (const ItemPlacement& geometry : std::as_const(m_item->m_before)) {
@@ -418,7 +481,35 @@ void CanvasItemInteraction::FinishInteraction()
                 after.append({geometry.item, geometry.item->pos(), geometry.item->ContentSize()});
             }
         }
-        if (CanvasScene* canvas = m_item->canvasScene()) {
+        // 容器文字等比缩放：字号真变了就和几何合成一条宏撤销；没变走普通 PushGeometry。
+        QList<CanvasItem*> fontItems;
+        QList<QMap<PropertyKey, QVariant>> fontBeforeList;
+        QList<QMap<PropertyKey, QVariant>> fontAfterList;
+        if (wasResize) {
+            for (const TextScaleSnapshot& snapshot : textScales) {
+                if (!snapshot.text) {
+                    continue;
+                }
+                QMap<PropertyKey, QVariant> before;
+                before.insert(ItemProperty::TEXT_FONT, snapshot.startFont);
+                QMap<PropertyKey, QVariant> afterProps;
+                afterProps.insert(ItemProperty::TEXT_FONT, snapshot.text->TextFont());
+                if (before.first() == afterProps.first()) {
+                    continue;
+                }
+                fontItems.append(snapshot.text);
+                fontBeforeList.append(before);
+                fontAfterList.append(afterProps);
+            }
+        }
+        if (canvas && canvas->UndoStack() && !fontItems.isEmpty()) {
+            const QString label = textSelfScale ? CanvasItem::tr("Scale text") : CanvasItem::tr("Resize item");
+            canvas->UndoStack()->beginMacro(label);
+            canvas->PushGeometry(m_item->m_before, after, label);
+            canvas->UndoStack()->push(new ItemPropertyCommand(canvas, fontItems, fontBeforeList, fontAfterList,
+                                                              CanvasItem::tr("Scale text")));
+            canvas->UndoStack()->endMacro();
+        } else if (canvas) {
             canvas->PushGeometry(m_item->m_before, after,
                                  wasResize ? CanvasItem::tr("Resize item") : CanvasItem::tr("Move item"));
         }

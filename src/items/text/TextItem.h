@@ -41,6 +41,19 @@ class TextItem : public CanvasItem, public TextAttributes {
     // 同步的早退条件（宽度没变、位置没变）察觉不到，靠这个标记驱动一次重排。
     bool IsContainerLayoutDirty() const { return m_containerLayoutDirty; }
     void SetContainerLayoutDirty(bool dirty) { m_containerLayoutDirty = dirty; }
+    // 边档预设（上 / 下 / 左 / 右）文字块与容器边缘的呼吸间隙。
+    static constexpr qreal CONTAINER_TEXT_EDGE_GAP = 4.0;
+    // 派生偏移的锚点：上一次同步时的容器 ContentRect（场景坐标），只在内存里。
+    // 序列化只落 pos（CanvasItem::BaseJson），首次同步与撤销恢复 pos 后都能
+    // 按“当前 pos 相对锚点”重新派生偏移，不需要额外落盘字段。
+    QRectF LastContainerRect() const { return m_lastContainerRect; }
+    bool HasLastContainerRect() const { return m_hasLastContainerRect; }
+    void SetLastContainerRect(const QRectF& rect)
+    {
+        m_lastContainerRect = rect;
+        m_hasLastContainerRect = true;
+    }
+    void ClearLastContainerRect() { m_hasLastContainerRect = false; }
     // 容器文字的排版尺寸：宽度取容器内宽，高度按换行后的行数算，供容器同步使用。
     QSizeF ContainerLayoutSize(qreal width) const;
     // 按容器宽度折行后的正文行，容器文字绘制与字形轮廓共用同一份结果。
@@ -59,4 +72,6 @@ class TextItem : public CanvasItem, public TextAttributes {
   private:
     QString m_containerUid;
     bool m_containerLayoutDirty = false;
+    QRectF m_lastContainerRect;
+    bool m_hasLastContainerRect = false;
 };

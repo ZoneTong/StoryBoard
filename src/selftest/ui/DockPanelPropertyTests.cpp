@@ -729,6 +729,31 @@ void selftest::RunDockPanelPropertyTests(Context& ctx)
         QApplication::processEvents();
         ctx.Check(containerText->ContainerUid() == containerUidBeforeUnbind,
                   QStringLiteral("Undo restores the container text ownership"));
+
+        // 位置预设：选“上边”把文字贴到容器上缘外 4px，撤销回容器中心排版。
+        QComboBox* placementCombo = propertiesDock->findChild<QComboBox*>(QStringLiteral("ItemContainerPlacement"));
+        ctx.Check(placementCombo && placementCombo->isVisible(),
+                  QStringLiteral("The placement combo shows while container text is selected"));
+        const QPointF centeredPos = containerText->pos();
+        if (placementCombo) {
+            // 第 1 项是“上边”（0 为占位）；activated 只由用户触发，测试里手动补发。
+            placementCombo->setCurrentIndex(1);
+            emit placementCombo->activated(1);
+            QApplication::processEvents();
+        }
+        const QRectF containerRect2 = containerShape->mapRectToScene(containerShape->ContentRect());
+        const qreal textBottom = containerText->mapRectToScene(containerText->ContentRect()).bottom();
+        ctx.Check(qAbs(textBottom - (containerRect2.top() - 4.0)) < 1.0,
+                  QStringLiteral("Choosing Top pins the text above the container with the 4px gap"),
+                  QStringLiteral("bottom=%1 top=%2").arg(textBottom).arg(containerRect2.top()));
+        const int indexAfterPlace = dockScene->UndoStack()->index();
+        dockScene->UndoStack()->undo();
+        QApplication::processEvents();
+        ctx.Check(dockScene->UndoStack()->index() == indexAfterPlace - 1 &&
+                      qAbs(containerText->pos().x() - centeredPos.x()) < 0.5 &&
+                      qAbs(containerText->pos().y() - centeredPos.y()) < 0.5,
+                  QStringLiteral("Placing the text is one undo entry back to centre"),
+                  QStringLiteral("index=%1->%2").arg(indexAfterPlace).arg(dockScene->UndoStack()->index()));
     }
     qunsetenv("STORYBOARD_CONFIG");
 }

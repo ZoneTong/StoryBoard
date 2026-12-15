@@ -29,6 +29,9 @@
         <source>Resize item</source>
         <translation>缩放图元</translation>
     </message><message>
+        <source>Scale text</source>
+        <translation>缩放文字</translation>
+    </message><message>
         <source>Adjust inner angle</source>
         <translation>调整内角</translation>
     </message><message>
@@ -647,6 +650,27 @@
     </message><message>
         <source>Unbind</source>
         <translation>解绑</translation>
+    </message><message>
+        <source>Place at</source>
+        <translation>置于</translation>
+    </message><message>
+        <source>Top</source>
+        <translation>上边</translation>
+    </message><message>
+        <source>Bottom</source>
+        <translation>下边</translation>
+    </message><message>
+        <source>Center</source>
+        <translation>中心</translation>
+    </message><message>
+        <source>Left</source>
+        <translation>左边</translation>
+    </message><message>
+        <source>Right</source>
+        <translation>右边</translation>
+    </message><message>
+        <source>Place text</source>
+        <translation>摆放文字</translation>
     </message><message>
         <source>Unbind text</source>
         <translation>解绑文字</translation>

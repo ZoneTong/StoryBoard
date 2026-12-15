@@ -14,6 +14,7 @@
 #include <Qt>
 
 class CanvasItem;
+class TextItem;
 class PolygonItem;
 class QGraphicsSceneHoverEvent;
 class QGraphicsSceneMouseEvent;
@@ -29,6 +30,7 @@ class CanvasItemInteraction {
     void ApplyMove(const QPointF& scenePos);
     void BeginResize(int handle, const QPointF& scenePos);
     void ApplyResize(const QPointF& scenePos, Qt::KeyboardModifiers modifiers);
+    void ApplyContainerTextSelfScale(const QPointF& scenePos);
     void BeginRotate(const QPointF& scenePos);
     void ApplyRotate(const QPointF& scenePos);
     void FinishInteraction();
@@ -60,8 +62,12 @@ class CanvasItemInteraction {
     // 多边形顶点拖动改的是路径与尺寸，属性快照与几何命令都回放不了，单独存一份路径快照。
     PolygonItem* m_polygonCustomDrag = nullptr;
     PolygonPathState m_polygonPathBefore;
-    // 文字拖动：松手时按落点决定绑定哪个图形，撤销要回到拖动前的完整文字状态。
-    bool m_hasTextSnapshot = false;
-    TextItemState m_textBefore;
-    QString m_textContainerBefore;
+    // 容器文字等比缩放：BeginResize 快照起始字号，ApplyResize 按比例写真实字号
+    // （拖文字自身角柄按指针距离比，缩放容器按宽比带动），撤销与几何合成一条宏。
+    struct TextScaleSnapshot {
+        TextItem* text = nullptr;
+        QFont startFont;
+    };
+    QVector<TextScaleSnapshot> m_textScales;
+    bool m_textSelfScale = false;
 };

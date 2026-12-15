@@ -460,7 +460,11 @@ void selftest::RunBindingBehaviorTests(Context& ctx)
             QStringLiteral("Container wrap test: this is a long run of text that must wrap to the container width."),
             text->TextFont(), QColor(QStringLiteral("#1E293B")));
         text->SetContainerUid(rect->Uid());
-        text->setPos(QPointF(0.0, 0.0));
+        // 新契约：容器文字的位置由 pos 派生偏移决定，绑定不再强制居中；
+        // 测试把文字先放到容器中心，让折行宽与居中断言在“偏移为零”的前提上成立。
+        const QRectF containerRect0 = rect->mapRectToScene(rect->ContentRect());
+        text->setPos(containerRect0.center() -
+                     QPointF(text->NaturalSize().width() / 2.0, text->NaturalSize().height() / 2.0));
         scene.AddItemsWithUndo({text}, QStringLiteral("Add text"));
 
         scene.SyncContainerTexts();
@@ -644,7 +648,7 @@ void selftest::RunBindingBehaviorTests(Context& ctx)
                       .arg(groupId));
     }
 
-    // 已绑定的文字拖回原容器内：松手立刻拉回容器中心，不产生位移撤销记录。
+    // 已绑定的文字在容器内拖动：松手就是普通位移，归属不变，入一条 Move item 记录。
     {
         CanvasScene scene;
         scene.ApplyCanvasSize(QSizeF(800.0, 600.0));
@@ -669,21 +673,23 @@ void selftest::RunBindingBehaviorTests(Context& ctx)
         drag.BeginMove(startCenter);
         drag.ApplyMove(startCenter + QPointF(26.0, 18.0));
         drag.FinishInteraction();
-        const QRectF containerRect = rect->mapRectToScene(rect->ContentRect());
         const QPointF endCenter = text->mapToScene(text->ContentRect().center());
-        ctx.Check(qAbs(endCenter.x() - containerRect.center().x()) < 1.0 &&
-                      qAbs(endCenter.y() - containerRect.center().y()) < 1.0,
-                  QStringLiteral("Dropping it back into the container snaps it to the centre"),
-                  QStringLiteral("center=(%1,%2) expected=(%3,%4)")
+        ctx.Check(qAbs(endCenter.x() - (startCenter.x() + 26.0)) < 0.5 &&
+                      qAbs(endCenter.y() - (startCenter.y() + 18.0)) < 0.5,
+                  QStringLiteral("Dragging container text keeps the dropped position"),
+                  QStringLiteral("center=(%1,%2) start=(%3,%4)")
                       .arg(endCenter.x())
                       .arg(endCenter.y())
-                      .arg(containerRect.center().x())
-                      .arg(containerRect.center().y()));
-        ctx.Check(undo.index() == indexBefore, QStringLiteral("That snap leaves no move record"),
+                      .arg(startCenter.x())
+                      .arg(startCenter.y()));
+        ctx.Check(text->ContainerUid() == rect->Uid(), QStringLiteral("Dragging it back does not change the binding"),
+                  QStringLiteral("uid=%1").arg(text->ContainerUid()));
+        ctx.Check(undo.index() == indexBefore + 1 && undo.text(undo.index() - 1) == CanvasItem::tr("Move item"),
+                  QStringLiteral("Dragging inside the container records a plain move"),
                   QStringLiteral("index=%1->%2").arg(indexBefore).arg(undo.index()));
     }
 
-    // 交互路径：拖住容器文字往外拖时，移动中的容器同步不再把它拉回，松手后解绑。
+    // 交互路径：拖住容器文字往外拖，拖拽全程与松手都不改归属，位移照常入撤销。
     {
         CanvasScene scene;
         scene.ApplyCanvasSize(QSizeF(800.0, 600.0));
@@ -714,19 +720,37 @@ void selftest::RunBindingBehaviorTests(Context& ctx)
         move.setScenePos(dragScene);
         move.setButtons(Qt::LeftButton);
         QApplication::sendEvent(&scene, &move);
-        // 视图在拖动过程中每帧都会同步容器文字，这里模拟同一步。
-        scene.SyncContainerTexts();
         const QPointF centerDuringDrag = text->mapToScene(text->ContentRect().center());
-        ctx.Check(centerDuringDrag.y() > 200.0, QStringLiteral("Dragging container text does not snap it back"),
+        ctx.Check(qAbs(centerDuringDrag.y() - dragScene.y()) < 0.5,
+                  QStringLiteral("Dragging container text moves it anywhere"),
                   QStringLiteral("centerY=%1").arg(centerDuringDrag.y()));
 
         QGraphicsSceneMouseEvent release(QEvent::GraphicsSceneMouseRelease);
         release.setScenePos(dragScene);
         release.setButton(Qt::LeftButton);
         QApplication::sendEvent(&scene, &release);
-        ctx.Check(text->ContainerUid().isEmpty(),
-                  QStringLiteral("Leaving the container on release unbinds automatically"),
+        ctx.Check(text->ContainerUid() == rect->Uid(),
+                  QStringLiteral("Dragging container text out never changes the binding"),
                   QStringLiteral("uid=%1").arg(text->ContainerUid()));
+        const int undoIndex = undo.index();
+        ctx.Check(undoIndex > 0 && undo.text(undoIndex - 1) == CanvasItem::tr("Move item"),
+                  QStringLiteral("Dragging container text records a plain move"),
+                  QStringLiteral("text=%1").arg(undoIndex > 0 ? undo.text(undoIndex - 1) : QString()));
+
+        // 容器移动：文字按派生偏移跟随，相对容器的落点不变。
+        const QPointF offsetBefore =
+            text->mapToScene(text->ContentRect().center()) - rect->mapRectToScene(rect->ContentRect()).center();
+        rect->setPos(rect->pos() + QPointF(60.0, 30.0));
+        scene.SyncContainerTexts();
+        const QPointF offsetAfter =
+            text->mapToScene(text->ContentRect().center()) - rect->mapRectToScene(rect->ContentRect()).center();
+        ctx.Check(qAbs(offsetAfter.x() - offsetBefore.x()) < 0.5 && qAbs(offsetAfter.y() - offsetBefore.y()) < 0.5,
+                  QStringLiteral("Moving the container keeps the text offset"),
+                  QStringLiteral("before=%1,%2 after=%3,%4")
+                      .arg(offsetBefore.x())
+                      .arg(offsetBefore.y())
+                      .arg(offsetAfter.x())
+                      .arg(offsetAfter.y()));
     }
 
     // 交互路径：自由文字拖进图形内部松手后绑定，并按容器宽度折行。
@@ -762,17 +786,133 @@ void selftest::RunBindingBehaviorTests(Context& ctx)
         release.setButton(Qt::LeftButton);
         QApplication::sendEvent(&scene, &release);
 
-        ctx.Check(text->ContainerUid() == rect->Uid(), QStringLiteral("Dropping free text into a shape binds it"),
+        ctx.Check(text->ContainerUid().isEmpty(), QStringLiteral("Dropping free text into a shape never binds it"),
                   QStringLiteral("uid=%1 rect=%2").arg(text->ContainerUid(), rect->Uid()));
-        const QRectF containerRect = rect->mapRectToScene(rect->ContentRect());
         const QPointF endCenter = text->mapToScene(text->ContentRect().center());
-        ctx.Check(qAbs(endCenter.x() - containerRect.center().x()) < 1.0 &&
-                      qAbs(text->ContentSize().width() - containerRect.width()) < 1.0,
-                  QStringLiteral("Once bound the text centres and wraps to the container width"),
-                  QStringLiteral("centerX=%1 w=%2 containerW=%3")
+        ctx.Check(qAbs(endCenter.x() - dropScene.x()) < 0.5 && qAbs(endCenter.y() - dropScene.y()) < 0.5,
+                  QStringLiteral("The free text stays where it was dropped"),
+                  QStringLiteral("center=%1,%2 drop=%3,%4")
                       .arg(endCenter.x())
-                      .arg(text->ContentSize().width())
-                      .arg(containerRect.width()));
+                      .arg(endCenter.y())
+                      .arg(dropScene.x())
+                      .arg(dropScene.y()));
+    }
+
+    // 侧位折行：文字整块在容器左 / 右外侧时按自然宽折行，回到容器上下方恢复容器宽。
+    {
+        CanvasScene scene;
+        scene.ApplyCanvasSize(QSizeF(800.0, 600.0));
+        scene.SetMode(ToolMode::EDIT);
+        QUndoStack undo;
+        scene.SetUndoStack(&undo);
+
+        auto* rect = ShapeFactory::Create(ShapeType::RECTANGLE);
+        rect->SetContentSize(QSizeF(200.0, 120.0));
+        rect->setPos(QPointF(100.0, 80.0));
+        auto* text = new TextItem();
+        text->SetTextFormat(QStringLiteral("Side label"), text->TextFont(), QColor(QStringLiteral("#1E293B")));
+        text->SetContainerUid(rect->Uid());
+        scene.AddItemsWithUndo({rect, text}, QStringLiteral("Add container and side text"));
+        scene.SyncContainerTexts();
+
+        const qreal naturalWidth = text->NaturalSize().width();
+        // 整块挪到容器左侧外：折行宽换成自然宽（紧凑侧标签）。
+        text->setPos(QPointF(100.0 - 40.0 - text->ContentSize().width(), 140.0 - text->ContentSize().height() / 2.0));
+        scene.SyncContainerTexts();
+        ctx.Check(qAbs(text->ContentSize().width() - naturalWidth) < 1.0,
+                  QStringLiteral("A text beside the container wraps to its natural width"),
+                  QStringLiteral("w=%1 natural=%2").arg(text->ContentSize().width()).arg(naturalWidth));
+
+        // 拖回容器正上方（横向与容器重叠）：恢复容器宽折行。
+        text->setPos(QPointF(120.0, 40.0 - text->ContentSize().height()));
+        scene.SyncContainerTexts();
+        ctx.Check(qAbs(text->ContentSize().width() - 200.0) < 1.0,
+                  QStringLiteral("Back over the container it wraps to the container width"),
+                  QStringLiteral("w=%1").arg(text->ContentSize().width()));
+    }
+
+    // 等比缩放（驱动 1）：拖容器文字角柄按距离比改真实字号，撤销字号与几何一起回退。
+    {
+        CanvasScene scene;
+        scene.ApplyCanvasSize(QSizeF(800.0, 600.0));
+        scene.SetMode(ToolMode::EDIT);
+        QUndoStack undo;
+        scene.SetUndoStack(&undo);
+
+        auto* rect = ShapeFactory::Create(ShapeType::RECTANGLE);
+        rect->SetContentSize(QSizeF(200.0, 120.0));
+        rect->setPos(QPointF(100.0, 80.0));
+        auto* text = new TextItem();
+        text->SetTextFormat(QStringLiteral("Scale me"), text->TextFont(), QColor(QStringLiteral("#1E293B")));
+        text->SetContainerUid(rect->Uid());
+        scene.AddItemsWithUndo({rect, text}, QStringLiteral("Add container and text"));
+        scene.SyncContainerTexts();
+
+        const qreal startPt = text->TextFont().pointSizeF();
+        const QRectF frame = text->mapRectToScene(text->FrameRect());
+        CanvasItemInteraction drag(text);
+        drag.BeginResize(CanvasItem::TOP_LEFT, frame.topLeft());
+        drag.ApplyResize(frame.topLeft() + QPointF(-10.0, -10.0), Qt::NoModifier);
+        drag.FinishInteraction();
+        // 锚角在右下：距离比 = 新指针到右下角 / 起始指针到右下角。
+        const qreal anchorDist = QLineF(frame.topLeft(), frame.bottomRight()).length();
+        const qreal expectPt =
+            startPt * QLineF(frame.topLeft() + QPointF(-10.0, -10.0), frame.bottomRight()).length() / anchorDist;
+        ctx.Check(
+            qAbs(text->TextFont().pointSizeF() - expectPt) < 0.6 && text->TextFont().pointSizeF() > startPt,
+            QStringLiteral("Dragging the text corner scales the real font size"),
+            QStringLiteral("pt=%1 expect=%2 start=%3").arg(text->TextFont().pointSizeF()).arg(expectPt).arg(startPt));
+        const int indexAfter = undo.index();
+        undo.undo();
+        ctx.Check(qAbs(text->TextFont().pointSizeF() - startPt) < 0.01,
+                  QStringLiteral("Undo restores the font size with the geometry"),
+                  QStringLiteral("pt=%1 start=%2").arg(text->TextFont().pointSizeF()).arg(startPt));
+        ctx.Check(undo.index() == indexAfter - 1, QStringLiteral("Font scaling commits as one undo entry"),
+                  QStringLiteral("index=%1->%2").arg(indexAfter).arg(undo.index()));
+    }
+
+    // 等比缩放（驱动 2）：缩放容器图形时内部文字字号随宽比缩放，撤销一体回退。
+    {
+        CanvasScene scene;
+        scene.ApplyCanvasSize(QSizeF(900.0, 700.0));
+        scene.SetMode(ToolMode::EDIT);
+        QUndoStack undo;
+        scene.SetUndoStack(&undo);
+
+        auto* rect = ShapeFactory::Create(ShapeType::RECTANGLE);
+        rect->SetContentSize(QSizeF(200.0, 120.0));
+        rect->setPos(QPointF(100.0, 80.0));
+        auto* text = new TextItem();
+        text->SetTextFormat(QStringLiteral("Follow me"), text->TextFont(), QColor(QStringLiteral("#1E293B")));
+        text->SetContainerUid(rect->Uid());
+        scene.AddItemsWithUndo({rect, text}, QStringLiteral("Add container and text"));
+        scene.SyncContainerTexts();
+
+        const qreal startPt = text->TextFont().pointSizeF();
+        const QRectF frame = rect->mapRectToScene(rect->FrameRect());
+        CanvasItemInteraction drag(rect);
+        drag.BeginResize(CanvasItem::BOTTOM_RIGHT, frame.bottomRight());
+        drag.ApplyResize(frame.bottomRight() + QPointF(100.0, 60.0), Qt::NoModifier);
+        scene.SyncContainerTexts();
+        drag.FinishInteraction();
+        ctx.Check(qAbs(rect->ContentSize().width() - 300.0) < 1.0,
+                  QStringLiteral("Resizing the container reaches the new width"),
+                  QStringLiteral("w=%1").arg(rect->ContentSize().width()));
+        ctx.Check(qAbs(text->TextFont().pointSizeF() - startPt * 1.5) < 0.01,
+                  QStringLiteral("Resizing the container scales the bound text font"),
+                  QStringLiteral("pt=%1 expect=%2 start=%3")
+                      .arg(text->TextFont().pointSizeF())
+                      .arg(startPt * 1.5)
+                      .arg(startPt));
+        const int indexAfter = undo.index();
+        undo.undo();
+        ctx.Check(qAbs(text->TextFont().pointSizeF() - startPt) < 0.01 &&
+                      qAbs(rect->ContentSize().width() - 200.0) < 1.0,
+                  QStringLiteral("Undo restores the container and its text font together"),
+                  QStringLiteral("pt=%1 start=%2 w=%3")
+                      .arg(text->TextFont().pointSizeF())
+                      .arg(startPt)
+                      .arg(rect->ContentSize().width()));
     }
 
     // 直线箭头绑定图形后，图形移动时端点跟随，笔迹仍保持笔直（控制柄按新弦重排）。

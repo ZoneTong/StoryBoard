@@ -127,6 +127,8 @@ void TextItem::SetContainerUid(const QString& uid)
         return;
     }
     m_containerUid = trimmed;
+    // 归属变了，派生偏移的锚点作废：首次同步按“当前 pos 相对新容器”重新派生。
+    ClearLastContainerRect();
     // 容器文字沿用旧的居中排版，除非用户显式选过对齐；容器也不支持竖排。
     if (!trimmed.isEmpty()) {
         m_vertical = false;

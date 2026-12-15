@@ -106,6 +106,24 @@ PropertiesPanelIdentityCard::PropertiesPanelIdentityCard(QWidget* parent) : QWid
             emit ContainerUnbindChosen();
         }
     });
+    // 位置预设：选中即落位并立刻归位到占位项。位置可被自由拖到任意处，
+    // 下拉只表达动作，不表达当前状态，因此不做选中回显。
+    m_containerPlacement = new QComboBox(m_containerRow);
+    m_containerPlacement->setObjectName(QStringLiteral("ItemContainerPlacement"));
+    m_containerPlacement->addItem(PropertiesPanel::tr("Place at"), -1);
+    m_containerPlacement->addItem(PropertiesPanel::tr("Top"), static_cast<int>(ContainerTextPlacement::Top));
+    m_containerPlacement->addItem(PropertiesPanel::tr("Bottom"), static_cast<int>(ContainerTextPlacement::Bottom));
+    m_containerPlacement->addItem(PropertiesPanel::tr("Center"), static_cast<int>(ContainerTextPlacement::Center));
+    m_containerPlacement->addItem(PropertiesPanel::tr("Left"), static_cast<int>(ContainerTextPlacement::Left));
+    m_containerPlacement->addItem(PropertiesPanel::tr("Right"), static_cast<int>(ContainerTextPlacement::Right));
+    containerLayout->addWidget(m_containerPlacement);
+    connect(m_containerPlacement, &QComboBox::activated, this, [this](int index) {
+        const int placement = m_containerPlacement->itemData(index).toInt();
+        if (!m_refreshing && m_item && placement >= 0) {
+            emit ContainerPlacementChosen(placement);
+        }
+        m_containerPlacement->setCurrentIndex(0);
+    });
     m_containerRow->setVisible(false);
     layout->addWidget(m_containerRow);
 

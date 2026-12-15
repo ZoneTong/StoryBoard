@@ -535,34 +535,39 @@ void CanvasScene::SyncContainerText(TextItem* text)
         return;
     }
     const QRectF rect = container->mapRectToScene(container->ContentRect());
-    // 拖动任一图元时鼠标每动一像素都会走到这里：容器宽度与落点都没变就别再重排一次，
-    // 否则每个绑定文字每帧都要做一遍折行测量。
-    // 脏标记优先：字体 / 正文改过而容器未动时，宽度和位置都没变但折行已过期，必须重排。
+    // 派生偏移：文字中心相对“上一次锚定的容器中心”的位移就是它在容器上的落点。
+    // 锚点没建立（首次同步 / 归属刚变）时按当前 pos 派生，pos 本身就是事实；
+    // 拖到容器外任意远处都成立，撤销恢复 pos 后派生值自动归位。
+    const QRectF anchorRect = text->HasLastContainerRect() ? text->LastContainerRect() : rect;
+    const QPointF offset = text->mapToScene(text->ContentRect().center()) - anchorRect.center();
+    // 整块文字在容器左 / 右外侧时按文字自然宽折行（紧凑侧标签），其余位置按容器宽折行。
+    const QRectF textRect = text->mapRectToScene(text->ContentRect());
+    const bool beside = textRect.right() < rect.left() || textRect.left() > rect.right();
+    const qreal wrapWidth = beside ? text->NaturalSize().width() : rect.width();
+    // 拖动任一图元时鼠标每动一像素都会走到这里：容器没动、折行宽没变就别再重排，
+    // 否则每个绑定文字每帧都要做一遍折行测量。脏标记优先：字体 / 正文改过而容器
+    // 未动时必须强制重排一次。
     if (text->IsContainerLayoutDirty()) {
         text->SetContainerLayoutDirty(false);
-    } else {
-        const QPointF targetPos(rect.left(), rect.center().y() - text->ContentSize().height() / 2.0);
-        if (qFuzzyCompare(rect.width(), text->ContentSize().width()) && text->pos() == targetPos) {
-            return;
-        }
+    } else if (qFuzzyCompare(wrapWidth, text->ContentSize().width()) && rect == anchorRect) {
+        return;
     }
-    const QSizeF size = text->ContainerLayoutSize(rect.width());
+    const QSizeF size = text->ContainerLayoutSize(wrapWidth);
     text->SetContentSize(size);
-    text->setPos(QPointF(rect.left(), rect.center().y() - size.height() / 2.0));
+    text->setPos(rect.center() - QPointF(size.width(), size.height()) / 2.0 + offset);
+    text->SetLastContainerRect(rect);
 }
 
 void CanvasScene::SyncContainerTexts()
 {
-    // 正在被拖动的容器文字先不动：用户可能正把它拖出图形来解绑，松手后再由交互层定归属。
-    const QGraphicsItem* grabbed = mouseGrabberItem();
+    // 派生偏移下同步是幂等的：正在被拖动的容器文字 pos 变了，偏移就跟着变，
+    // 重锚结果与拖动落点一致，不需要再豁免 mouseGrabberItem。
     // 这里只需要"场景里所有图元"，不需要叠放顺序：CanvasItems() 每次会按栈序排序，
     // 拖拽时每帧调用就是一次 O(n log n)，换成 items() 的原始遍历。
     const QList<QGraphicsItem*> allItems = items();
     for (QGraphicsItem* graphicsItem : allItems) {
         if (auto* text = dynamic_cast<TextItem*>(graphicsItem)) {
-            if (text != grabbed) {
-                SyncContainerText(text);
-            }
+            SyncContainerText(text);
         }
     }
 }

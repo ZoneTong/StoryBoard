@@ -194,6 +194,8 @@ PropertiesPanel::PropertiesPanel(CanvasScene* scene, QWidget* parent) : QWidget(
     connect(m_identityCard, &PropertiesPanelIdentityCard::RemarkChosen, this, &PropertiesPanel::ApplyItemRemark);
     connect(m_identityCard, &PropertiesPanelIdentityCard::ContainerUnbindChosen, this,
             &PropertiesPanel::ApplyTextContainerUnbind);
+    connect(m_identityCard, &PropertiesPanelIdentityCard::ContainerPlacementChosen, this,
+            &PropertiesPanel::ApplyTextContainerPlacement);
     connect(m_geometryCard, &PropertiesPanelGeometryCard::geometryChosen, this, &PropertiesPanel::ApplyItemPlacement);
     connect(m_geometryCard, &PropertiesPanelGeometryCard::rotationChosen, this, &PropertiesPanel::ApplyItemRotation);
     connect(m_geometryCard, &PropertiesPanelGeometryCard::centerChosen, this, &PropertiesPanel::ApplyItemCenter);

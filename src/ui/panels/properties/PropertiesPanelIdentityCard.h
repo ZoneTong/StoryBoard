@@ -15,6 +15,15 @@ class QToolButton;
 class TextValueRow;
 class QWidget;
 
+// 容器文字位置预设：中心回到容器中心，四个边档把文字贴到容器对应边外缘。
+enum class ContainerTextPlacement {
+    Center = 0,
+    Top,
+    Bottom,
+    Left,
+    Right
+};
+
 // 编辑面板的类型 / 名称 / 图层与层内高度三行：与属性窗的身份区同源，
 // 直接给出目标值而不只是 ±1 微调；类型行只对扇形 / 弧线 / 角度线开放，
 // 用于三型互换。名称 / 类型 / 图层 / 链接只对单图元开放，多选时隐藏；
@@ -38,6 +47,7 @@ class PropertiesPanelIdentityCard : public QWidget {
     void layerChosen(int layerId);
     void heightChosen(int height);
     void ContainerUnbindChosen();
+    void ContainerPlacementChosen(int placement);
     void LockChosen(bool locked);
     void LinkChosen(const QString& link);
     void RemarkChosen(const QString& remark);
@@ -48,6 +58,7 @@ class PropertiesPanelIdentityCard : public QWidget {
     QWidget* m_containerRow = nullptr;
     QLabel* m_containerLabel = nullptr;
     QToolButton* m_containerUnbind = nullptr;
+    QComboBox* m_containerPlacement = nullptr;
     QWidget* m_lockRow = nullptr;
     QCheckBox* m_lockCheck = nullptr;
     QWidget* m_linkRow = nullptr;

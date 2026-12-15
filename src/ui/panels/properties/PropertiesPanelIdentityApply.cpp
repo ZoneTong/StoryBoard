@@ -8,6 +8,8 @@
 #include "scene/Commands.h"
 #include "scene/ItemTypeConversion.h"
 #include "ui/panels/properties/PropertiesPanel.h"
+#include "ui/panels/properties/PropertiesPanelIdentityCard.h"
+
 
 void PropertiesPanel::ApplyItemType(const QString& kind)
 {
@@ -38,6 +40,51 @@ void PropertiesPanel::ApplyTextContainerUnbind()
     if (m_scene->SetTextContainer(texts.first(), QString(), tr("Unbind text"))) {
         Refresh();
     }
+}
+
+void PropertiesPanel::ApplyTextContainerPlacement(int placement)
+{
+    const QList<TextItem*> texts = SelectedTexts();
+    if (texts.size() != 1 || !m_scene || placement < 0) {
+        return;
+    }
+    TextItem* text = texts.first();
+    CanvasItem* container = m_scene->ItemByUid(text->ContainerUid());
+    if (!container || container->Category() != ItemCategory::SHAPE) {
+        return;
+    }
+    using Placement = ContainerTextPlacement;
+    const QRectF rect = container->mapRectToScene(container->ContentRect());
+    // 左 / 右档是侧标签：先按文字自然宽重排，尺寸参与落点；其余档按容器宽折行。
+    const bool beside =
+        placement == static_cast<int>(Placement::Left) || placement == static_cast<int>(Placement::Right);
+    const QSizeF size = text->ContainerLayoutSize(beside ? text->NaturalSize().width() : rect.width());
+    const qreal gap = TextItem::CONTAINER_TEXT_EDGE_GAP;
+    QPointF center = rect.center();
+    switch (static_cast<Placement>(placement)) {
+    case Placement::Top:
+        center = QPointF(rect.center().x(), rect.top() - gap - size.height() / 2.0);
+        break;
+    case Placement::Bottom:
+        center = QPointF(rect.center().x(), rect.bottom() + gap + size.height() / 2.0);
+        break;
+    case Placement::Left:
+        center = QPointF(rect.left() - gap - size.width() / 2.0, rect.center().y());
+        break;
+    case Placement::Right:
+        center = QPointF(rect.right() + gap + size.width() / 2.0, rect.center().y());
+        break;
+    case Placement::Center:
+    default:
+        break;
+    }
+    // 位置预设只是普通几何落点：偏移由派生同步从 pos 推出，撤销 / 动画模式与位移同口径。
+    const ItemPlacement before{text, text->pos(), text->ContentSize()};
+    text->SetContentSize(size);
+    text->setPos(center - QPointF(size.width(), size.height()) / 2.0);
+    const ItemPlacement after{text, text->pos(), text->ContentSize()};
+    m_scene->PushGeometry({before}, {after}, tr("Place text"));
+    Refresh();
 }
 
 void PropertiesPanel::ApplyItemName(const QString& name)

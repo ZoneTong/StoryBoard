@@ -135,6 +135,7 @@ class PropertiesPanel : public QWidget {
     void ApplyItemType(const QString& kind);
     // 文字解绑：清空 containerId，文字保留当前位置与尺寸，撤销可回到容器内。
     void ApplyTextContainerUnbind();
+    void ApplyTextContainerPlacement(int placement);
     void ApplyItemLayer(int layerId);
     void ApplyItemHeight(int height);
     void ApplyItemPlacement(const QPointF& position, const QSizeF& size);
