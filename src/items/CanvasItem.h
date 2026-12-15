@@ -12,6 +12,7 @@
 #include <QGraphicsObject>
 #include <QJsonObject>
 #include <QMap>
+#include <QPair>
 #include <QSizeF>
 #include <QString>
 
@@ -81,6 +82,10 @@ class CanvasItem : public QGraphicsObject {
     // 按属性键存取：公共属性转回枚举，动态属性读写本图元注册过的扩展值。
     QVariant PropertyValueByKey(PropertyKey property) const;
     void SetPropertyValueByKey(PropertyKey property, const QVariant& value);
+    // 输出日志 / 推撤销命令前统一从这里检测图元哪些属性有变化：
+    // 传入快照（键 → 旧值），返回 (变化键的旧值表, 新值表)；未变化的键不出现。
+    QPair<QMap<PropertyKey, QVariant>, QMap<PropertyKey, QVariant>>
+    ChangedProperties(const QMap<PropertyKey, QVariant>& before) const;
     // 图元专属参数的注册入口；注册后自动进入 Properties()，无需改枚举或面板分支。
     void RegisterDynamicProperty(PropertyKey property, const QVariant& value);
     // 多属性原子提交：默认逐项委托给属性键写回，子类需要保证组合一致时可整体覆写。

@@ -796,6 +796,22 @@ QVariant CanvasItem::PropertyValueByKey(PropertyKey property) const
     return it != m_dynamicProperties.constEnd() ? it.value() : QVariant();
 }
 
+QPair<QMap<PropertyKey, QVariant>, QMap<PropertyKey, QVariant>>
+CanvasItem::ChangedProperties(const QMap<PropertyKey, QVariant>& before) const
+{
+    QMap<PropertyKey, QVariant> beforeChanged;
+    QMap<PropertyKey, QVariant> afterChanged;
+    for (auto it = before.constBegin(); it != before.constEnd(); ++it) {
+        const QVariant now = PropertyValueByKey(it.key());
+        if (now == it.value()) {
+            continue;
+        }
+        beforeChanged.insert(it.key(), it.value());
+        afterChanged.insert(it.key(), now);
+    }
+    return {beforeChanged, afterChanged};
+}
+
 void CanvasItem::SetPropertyValueByKey(PropertyKey property, const QVariant& value)
 {
     if (!property.IsValid()) {

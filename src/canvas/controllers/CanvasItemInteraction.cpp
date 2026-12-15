@@ -412,16 +412,7 @@ void CanvasItemInteraction::FinishInteraction()
                                                                endBindingBefore != lineCustomDrag->EndBinding());
             // 角度线 / 弧线的端点拖拽改的是起角、扫角这类属性，几何状态看不出
             // 具体属性名；按属性快照补一条差异，避免日志只有“Move endpoint”。
-            QMap<PropertyKey, QVariant> propertiesBefore;
-            QMap<PropertyKey, QVariant> propertiesAfter;
-            for (auto it = customBefore.constBegin(); it != customBefore.constEnd(); ++it) {
-                const QVariant now = m_item->PropertyValueByKey(it.key());
-                if (now == it.value()) {
-                    continue;
-                }
-                propertiesBefore.insert(it.key(), it.value());
-                propertiesAfter.insert(it.key(), now);
-            }
+            const auto [propertiesBefore, propertiesAfter] = m_item->ChangedProperties(customBefore);
             const bool propertiesChanged = !propertiesBefore.isEmpty();
             QList<QPointF> beforeKnots;
             QList<QPointF> afterKnots;
@@ -523,16 +514,7 @@ void CanvasItemInteraction::PushCustomHandleChange(const QMap<PropertyKey, QVari
     if (!canvas || !canvas->UndoStack()) {
         return;
     }
-    QMap<PropertyKey, QVariant> beforeChanged;
-    QMap<PropertyKey, QVariant> afterChanged;
-    for (auto it = before.constBegin(); it != before.constEnd(); ++it) {
-        const QVariant now = m_item->PropertyValueByKey(it.key());
-        if (now == it.value()) {
-            continue;
-        }
-        beforeChanged.insert(it.key(), it.value());
-        afterChanged.insert(it.key(), now);
-    }
+    const auto [beforeChanged, afterChanged] = m_item->ChangedProperties(before);
     if (beforeChanged.isEmpty()) {
         return;
     }
