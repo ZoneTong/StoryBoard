@@ -237,7 +237,7 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
     }
 
     // 10) 软链接本身也是内容：顶层与子目录里的链接都要搬链接本体，旧目录清掉时不丢入口。
-    //     Windows 建链接要权限，建不出来时会话只校验「源链接原样保留、算失败」。
+    //     Windows 建链接要权限；建不出来时链接从未存在，会话只校验迁移干净完成、不残留链接文件。
     {
         QTemporaryDir dir;
         const QString fileTarget = dir.filePath(QStringLiteral("shared/pic.png"));
@@ -273,10 +273,16 @@ void selftest::RunCanvasDirectoryTests(Context& ctx)
                 QStringLiteral("A relative link into the moved tree is re-pointed at the new tree"),
                 QStringLiteral("target=%1 expected=%2").arg(QFileInfo(movedRelative).symLinkTarget(), expectedTarget));
         } else {
-            ctx.Check(
-                QFileInfo(topLink).isSymLink() && outcome.failed >= 1,
-                QStringLiteral("A link that cannot be recreated stays put and counts as failed"),
-                QStringLiteral("failed=%1 kept=%2").arg(outcome.failed).arg(QFileInfo(topLink).isSymLink() ? 1 : 0));
+            // 建不出链接的会话里链接从未存在（创建与搬移走同一 Win32 API，能建就能搬），
+            // 迁移应当干净完成：不报失败，也不残留任何链接文件。
+            ctx.Check(outcome.failed == 0 && !QFileInfo::exists(topLink) && !QFileInfo::exists(nestedLink) &&
+                          !QFileInfo::exists(relativeLink),
+                      QStringLiteral("Without link permission the migration completes cleanly and leaves no links"),
+                      QStringLiteral("failed=%1 top=%2 nested=%3 relative=%4")
+                          .arg(outcome.failed)
+                          .arg(QFileInfo::exists(topLink) ? 1 : 0)
+                          .arg(QFileInfo::exists(nestedLink) ? 1 : 0)
+                          .arg(QFileInfo::exists(relativeLink) ? 1 : 0));
         }
     }
 }
